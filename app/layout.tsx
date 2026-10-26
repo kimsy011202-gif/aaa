@@ -3,8 +3,8 @@ import type { Metadata, Viewport } from 'next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: '멍냥 마음 통역소 | 초보 보호자 마음 처방전',
-  description: '강아지의 행동을 이해하고, 더 좋은 보호자가 되는 1:1 마음 통역소입니다.',
+  title: '우리 집 반려동물 통역기',
+  description: '초보 보호자 방문 교육 편. 훈련사와 함께 반려동물의 몸짓을 읽어 보는 비주얼노벨 스타일 웹 게임이에요.',
   generator: 'v0.app',
   icons: {
     icon: [
@@ -26,11 +26,9 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  colorScheme: 'light dark',
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: 'white' },
-    { media: '(prefers-color-scheme: dark)', color: 'black' },
-  ],
+  colorScheme: 'dark',
+  themeColor: '#1f1a24',
+  viewportFit: 'cover',
 }
 
 export default function RootLayout({
