@@ -160,6 +160,9 @@
     { id: 'resource', when: (S) => S.dog.problem === 'resource', t: '"사람이 다가오면 잃는다"는 예상 때문에 {obj:을/를} 지키려는 행동일 수 있어요.', s: (S) => (S.flags.takeaway ? 3 : 2), basis: ['g_what', 'response'] },
     { id: 'envOften', when: (S) => S.answers.d_freq === 'often', t: '잦은 초인종 자극 때문에 경계하는 습관이 굳어졌을 수 있어요.', s: () => 2, basis: ['d_freq'] },
     { id: 'envRare', when: (S) => S.answers.d_freq === 'rare', t: '방문객이 드물어 낯선 소리·사람에 익숙해질 기회가 적었을 수 있어요.', s: () => 1, basis: ['d_freq'] },
+    { id: 'alone', when: (S) => S.dog.problem === 'alone', t: '보호자와 떨어지는 것 자체를 큰 위협으로 느껴 불안이 커지는 것일 수 있어요.', s: (S) => (S.flags.bigGoodbye || S.answers.a_time === 'long' ? 3 : 2), basis: ['a_goodbye', 'a_time'] },
+    { id: 'goodbye', when: (S) => S.answers.a_goodbye === 'big' || S.answers.a_goodbye === 'sneak', t: '외출 방식이 외출을 더 큰 사건으로 만들고 있을 수 있어요.', s: () => 2, basis: ['a_goodbye'] },
+    { id: 'longAlone', when: (S) => S.answers.a_time === 'long', t: '혼자 있는 시간이 길어 지루함과 불안이 함께 쌓였을 수 있어요.', s: () => 2, basis: ['a_time'] },
     { id: 'senior', when: (S) => S.dog.age === 'senior', t: '나이가 들며 청력·시력이 변해 더 쉽게 놀랄 수 있어요.', s: () => 1, basis: [] },
     { id: 'puppy', when: (S) => S.dog.age === 'puppy', t: '아직 어려서 충동을 조절하는 힘이 자라는 중이에요.', s: () => 2, basis: [] },
   ]
@@ -169,6 +172,7 @@
     doorbell: '초인종 후 진정할 때까지 걸리는 시간',
     jumping: '뛰어오르기 직전에 보이는 신호 (꼬리·자세·소리)',
     resource: '어떤 대상, 어떤 사람에게 가장 강하게 반응하는지',
+    alone: '보호자가 나간 뒤 몇 분 만에 행동이 시작되는지',
   }
 
   function analysis(S) {
@@ -227,10 +231,14 @@
     add(C, S.answers.rest === 'noplace' ? 2 : 0, '정해진 휴식 공간이 없어요')
     add(C, S.flags.soothe || S.flags.reinforced ? 1 : 0, '보호자 반응을 일관되게 바꿀 필요가 있어요')
     add(C, p === 'doorbell' ? 1 : 0, '돌아갈 안정 공간이 있으면 경계가 줄어요')
+    add(C, p === 'alone' ? 2 : 0, '담담한 외출·귀가와 혼자 쉬는 자리가 핵심이에요')
+    add(C, S.flags.bigGoodbye ? 2 : 0, '외출 인사 방식부터 바꿔야 해요')
+    add(B, p === 'alone' ? 1 : 0, '짧은 외출부터 단계적으로 늘릴 수 있어요')
     const Dd = { id: 'D', score: 0, reasons: [] }
     add(Dd, S.answers.walk === 'w0' ? 5 : S.answers.walk === 'wfew' ? 3 : 0, '산책·활동량이 부족해요')
     add(Dd, Math.ceil(t.energy / 2), '활동과 휴식의 균형 점검이 필요해요')
     add(Dd, S.dog.age === 'puppy' ? 1 : 0, '어린 나이라 활동 욕구가 커요')
+    add(Dd, S.answers.a_time === 'long' ? 2 : 0, '혼자 있는 시간이 길어 활동량 보충이 필요해요')
     for (const s of [A, B, C, Dd]) if (!s.reasons.length) s.reasons.push('기본 관리로 함께 쓰기 좋아요')
     const list = [A, B, C, Dd].sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
     return list.map((s, i) => ({ ...s, fit: i === 0 ? 'best' : i === 1 ? 'good' : 'ok' }))
@@ -369,7 +377,7 @@
 
   function buildHomework(S) {
     const H = D.HOMEWORK
-    const out = [H.strategy[S.strategy], H.problem[S.dog.problem]]
+    const out = [H.strategy[S.strategy + '_' + S.dog.problem] || H.strategy[S.strategy], H.problem[S.dog.problem]]
     const picked = (fl) => S.tr.picks.some((p) => p.flags.includes(fl))
     const weak =
       S.flags.punish || picked('punish') ? H.weak.punish

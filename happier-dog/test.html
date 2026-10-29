@@ -22,6 +22,7 @@
 <script src="js/art.js"></script>
 <script src="js/data.js"></script>
 <script src="js/rules.js"></script>
+<script src="js/observe.js"></script>
 <script>
 (async function () {
   const { rules: R, data: D } = HG
@@ -43,8 +44,8 @@
     for (const qid of R.questionQueue(problem)) if (!S.answers[qid]) R.applyAnswer(S, qid, answers[qid])
     return S
   }
-  const CALM = { r_body: 'distance', r_history: 'none', d_react: 'greet', d_freq: 'sometimes', j_when: 'home', j_people: 'mixed', g_what: 'bowl', g_signal: 'stiff', walk: 'w2', rest: 'good', response: 'away', health: 'ok' }
-  const HARD = { r_body: 'fear', r_history: 'attacked', d_react: 'fear', d_freq: 'often', j_when: 'play', j_people: 'accept', g_what: 'chew', g_signal: 'bite', walk: 'w0', rest: 'follow', response: 'scold', health: 'sudden' }
+  const CALM = { r_body: 'distance', r_history: 'none', d_react: 'greet', d_freq: 'sometimes', j_when: 'home', j_people: 'mixed', g_what: 'bowl', g_signal: 'stiff', a_time: 'short', a_goodbye: 'calm', walk: 'w2', rest: 'good', response: 'away', health: 'ok' }
+  const HARD = { r_body: 'fear', r_history: 'attacked', d_react: 'fear', d_freq: 'often', j_when: 'play', j_people: 'accept', g_what: 'chew', g_signal: 'bite', a_time: 'long', a_goodbye: 'big', walk: 'w0', rest: 'follow', response: 'scold', health: 'sudden' }
 
   /* ---------- 1. 규칙 단위 테스트 ---------- */
   section('1. 규칙 단위 테스트')
@@ -88,6 +89,29 @@
   ok(R.risk(danger.stats, {}) === 'high', '불안 85 → 위험 수준 높음')
   ok(R.choicesFor(danger, D.TRAINING.jumping.rounds[1]).some((c) => (c.flags || []).includes('stop')), '위험 수준 높음 + 종료 선택지 없음 → 안전 종료 선택지 자동 추가')
   ok(R.choicesFor(sT, D.TRAINING.jumping.rounds[1]).every((c) => c !== D.SAFE_EXIT), '위험하지 않으면 자동 안전 선택지 없음')
+
+  ok(R.detectProblem('출근하고 혼자 있으면 하울링하고 방석을 물어뜯어요') === 'alone', '자유 서술 → 분리불안 분류')
+  ok(R.detectAnswers('출근하면 9시간 혼자 있어요', 'alone').a_time === 'long' && R.detectAnswers('하루 2시간 정도 혼자 있어요', 'alone').a_time === 'short', '혼자 있는 시간 추출 (9시간 → 길다, 2시간 → 짧다)')
+
+  /* ---------- 관찰 카메라 영상 생성 ---------- */
+  section('1-2. 관찰 카메라 영상 생성')
+  const OBS = HG.observe
+  for (const problem of Object.keys(D.PROBLEMS)) {
+    const a = OBS.before(consult(problem, HARD)), b = OBS.before(consult(problem, HARD)), c = OBS.before(consult(problem, CALM))
+    ok(JSON.stringify(a) === JSON.stringify(b), `[${problem}] 같은 신청 내용 → 같은 영상`)
+    ok(JSON.stringify(a.map((e) => e.cap + e.dog.mood)) !== JSON.stringify(c.map((e) => e.cap + e.dog.mood)), `[${problem}] 신청 값이 다르면 영상 속 행동·자막이 달라짐`)
+    ok(a.length >= 5 && a.every((e) => e.cap && e.say && e.cam && !/\{|undefined/.test(e.cap + e.say)), `[${problem}] 장면 ${a.length}개, 자막·해설 모두 채워짐`)
+    ok(a.filter((e) => e.signal).length >= 2, `[${problem}] 포착할 문제 신호 ${a.filter((e) => e.signal).length}개`)
+    ok(a.some((e) => e.tone === 'bad') && c.filter((e) => e.tone === 'bad').length < a.filter((e) => e.tone === 'bad').length, `[${problem}] 어려운 사연일수록 '좋지 않아요' 장면이 많음`)
+    for (const g of ['great', 'part', 'retry']) {
+      const af = OBS.after(consult(problem, CALM), g)
+      if (!(af.length === 4 && af.every((e) => !/\{|undefined/.test(e.cap + e.say)))) ok(false, `[${problem}] 2주 후 영상(${g}) 생성 실패`)
+    }
+  }
+  const sAl = consult('alone', HARD)
+  ok(OBS.before(sAl).some((e) => /분리불안/.test(e.say) && e.dog.mood === 'howl'), '분리불안: 하울링 장면에서 "분리불안 증세" 해설')
+  ok(OBS.before(consult('alone', CALM)).every((e) => e.dog.mood !== 'howl'), '분리불안: 가벼운 사연이면 하울링 대신 서성이기')
+  ok(OBS.after(sAl, 'great')[2].tone === 'good' && OBS.after(sAl, 'retry')[2].tone === 'warn', '2주 후 영상이 평가 결과에 따라 달라짐')
 
   /* ---------- 2. 모든 선택 경로 시뮬레이션 ---------- */
   section('2. 모든 선택 경로 시뮬레이션 (문제 4 × 상담 프로필 2 × 전략 4 × 모든 선택 조합)')
@@ -241,11 +265,66 @@
       return grade
     }
 
+    async function runObserve(problem, plan) {
+      await load()
+      await click($('[data-act="observe-new"]'))
+      ok(st().mode === 'observe' && st().phase === 'apply' && $('#board').textContent.includes('사연 신청서'), `[관찰·${problem}] 관찰 카메라 모드 → 사연 신청서`)
+      await click($('[data-act="apply-submit"]'))
+      ok(st().phase === 'apply' && /비어 있어요/.test($('#board').textContent), `[관찰·${problem}] 빈 신청서는 제출되지 않음`)
+      const nm = $('#applyName'); nm.value = '콩이'; nm.dispatchEvent(new W.Event('input', { bubbles: true }))
+      await click($('[data-af="breed"][data-v="maltese"]'))
+      await click($(`[data-af="problem"][data-v="${problem}"]`))
+      for (const qid of R.questionQueue(problem)) {
+        const btns = $$(`[data-af="q:${qid}"]`)
+        await click(btns[plan === 'hard' ? btns.length - 1 : 0])
+      }
+      await click($('[data-act="apply-submit"]'))
+      ok(st().phase === 'observe' && visible($('#cctv')) && st().dog.problem === problem, `[관찰·${problem}] 신청 → 관찰 카메라 화면`)
+      await click($('[data-act="ob-start"]'))
+      const ob = () => st().ob
+      let guard = 0
+      while (!ob().done && guard++ < 15) {
+        const e = ob().events[ob().i]
+        ok($('#cCap').textContent === e.cap && $('#bubbleText').textContent.length > 0 && $('#cDog .dog').dataset.mood === e.dog.mood, `[관찰·${problem}] 장면 ${ob().i + 1}: 자막·해설·강아지 행동 표시 (${e.dog.mood})`)
+        if (e.signal) { doc.dispatchEvent(new W.KeyboardEvent('keydown', { key: 's', bubbles: true })); await sleep(40) }
+        await click($('[data-act="ob-next"]'))
+      }
+      const total = ob().events.filter((e) => e.signal).length
+      ok(ob().done && ob().found.length === total, `[관찰·${problem}] 신호 포착 ${ob().found.length}/${total} (S 키)`)
+      await click($('[data-act="ob-done"]'))
+      ok(st().phase === 'analysis' && $('#board').textContent.includes('관찰 카메라에서 확인된 장면'), `[관찰·${problem}] 진단 브리핑에 영상 근거 표시`)
+      await click($('[data-act="strategy"]'))
+      await click($('.s-card'))
+      await click($('[data-act="train"]'))
+      ok(st().phase === 'training' && /영상 잘 봤어요/.test(st().line.text) && !visible($('#cctv')), `[관찰·${problem}] 훈련사 방문 장면`)
+      await click($('[data-act="round"]'))
+      for (let i = 0; i < 3 && st().phase === 'training'; i++) {
+        const rc = R.choicesFor(st(), R.roundAt(st(), st().tr.i))
+        const target = rc.find((c) => c.kind === (plan === 'hard' ? 'bad' : 'good')) || rc[0]
+        const btns = $$('#dock .choice')
+        await click(btns[btns.map((b) => b.querySelector('.txt').textContent).indexOf(R.f(st(), target.t))])
+        await click($('[data-act="next"]') || $('[data-act="finish"]'))
+      }
+      ok(st().phase === 'after' && st().ob.kind === 'after' && visible($('#cctv')), `[관찰·${problem}] 훈련 후 → 2주 후 재촬영`)
+      await click($('[data-act="ob-start"]'))
+      guard = 0
+      while (!st().ob.done && guard++ < 8) await click($('[data-act="ob-next"]'))
+      await click($('[data-act="ob-done"]'))
+      ok(st().phase === 'result' && $('#board').textContent.includes('관찰 카메라 전후 비교') && $$('#board .homework li').length === 3, `[관찰·${problem}] 결과: 전후 비교 + 숙제 (${$('#board .grade').textContent})`)
+      return $('#board .grade').textContent
+    }
+
     try {
       const g1 = await run('reactive', '산책하다 다른 강아지를 보면 너무 흥분해서 짖고 달려들어요. 산책은 하루 한 번 해요.', ['good', 'good', 'good'], 'A', true)
       const g2 = await run('doorbell', '택배 기사가 초인종을 누르면 현관으로 달려가서 계속 짖어요', ['bad', 'bad', 'bad'], 'B', false)
       await run('jumping', '퇴근하고 들어오면 너무 흥분해서 뛰어올라요', ['good', 'safe', 'safe'], 'C', false)
       await run('resource', '그냥 좀 걱정돼요', ['good', 'safe', 'good'], 'D', false)
+      const og = []
+      for (const p of Object.keys(D.PROBLEMS)) og.push(await runObserve(p, p === 'doorbell' ? 'hard' : 'easy'))
+      await load()
+      await click($('[data-act="records"]'))
+      ok($$('.record').length >= 9 && $('#board').textContent.includes('📹'), '관찰 카메라 기록도 이전 기록에 함께 저장')
+      ok(og[1] === '재훈련 필요', `관찰 모드: 어려운 사연 + 나쁜 대응 → ${og[1]}`)
       ok(g1 !== g2, `좋은 대응만 한 경우(${g1})와 나쁜 대응만 한 경우(${g2})의 평가가 다름`)
       // 키보드: 숫자 키로 전략 카드 고르기
       ok(errors.length === 0, `게임 화면 콘솔 오류 없음 ${errors.length ? '— ' + errors.join(' | ') : ''}`)

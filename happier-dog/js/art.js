@@ -107,6 +107,11 @@
           <path d="M136,147 L139,153 L142,148 Z M164,147 L161,153 L158,148 Z" fill="#fff"/>
           <ellipse cx="150" cy="168" rx="11" ry="5" fill="#ff8b8e"/>
         </g>
+        <g class="m m-howl">
+          <path d="M150,138 L150,142" stroke="#3a2418" stroke-width="2.6" stroke-linecap="round"/>
+          <ellipse cx="150" cy="152" rx="8" ry="10" fill="#561d18"/>
+          <ellipse cx="150" cy="157" rx="5" ry="3.5" fill="#ff8b8e"/>
+        </g>
         <g class="m m-tight">
           <path d="M150,138 L150,144 M136,148 C143,145 157,145 164,148" stroke="#3a2418" stroke-width="2.6" fill="none" stroke-linecap="round"/>
           <ellipse class="d-lick" cx="150" cy="149" rx="5" ry="4" fill="#ff8b8e"/>
@@ -445,6 +450,21 @@
       <rect x="0" y="702" width="1600" height="12" fill="#d9b07c"/>
       <ellipse cx="800" cy="820" rx="300" ry="50" fill="#f7c9b8" opacity=".7"/>`,
   }
+
+  // 관찰 카메라 모니터실 (특정 방송 세트를 본뜨지 않은 일반적인 관제실)
+  SCENES.studio = `
+    <defs><linearGradient id="stWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c3d5c"/><stop offset="1" stop-color="#1e2b43"/></linearGradient>
+    <radialGradient id="stGlow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#8fd0ff" stop-opacity=".35"/><stop offset="1" stop-color="#8fd0ff" stop-opacity="0"/></radialGradient></defs>
+    <rect width="1600" height="900" fill="url(#stWall)"/>
+    <g stroke="#3a4f73" stroke-width="3" opacity=".6"><path d="M0,120 H1600 M0,260 H1600"/></g>
+    <ellipse cx="560" cy="380" rx="620" ry="340" fill="url(#stGlow)"/>
+    ${[0, 1, 2].map((i) => `<g transform="translate(${1120 + i * 150} ${70 + (i % 2) * 20})"><rect width="130" height="84" rx="8" fill="#0f1726" stroke="#4b6290" stroke-width="5"/><rect x="8" y="8" width="114" height="68" rx="4" fill="${['#6f9fc8', '#8bb88a', '#c9a77a'][i]}" opacity=".55"/><circle cx="114" cy="16" r="4" fill="#ff5a5a"/></g>`).join('')}
+    <g transform="translate(1180 230)"><rect width="300" height="54" rx="27" fill="#141d2e" stroke="#ff6b6b" stroke-width="4"/><circle cx="40" cy="27" r="11" fill="#ff5a5a"/><text x="168" y="37" text-anchor="middle" font-size="28" fill="#ffd6d6" font-family="Jua, 'Malgun Gothic', sans-serif">관찰 중</text></g>
+    <rect x="0" y="700" width="1600" height="200" fill="#3d2f24"/>
+    <rect x="0" y="690" width="1600" height="22" rx="6" fill="#6b5238"/>
+    <g fill="#24324c"><rect x="120" y="640" width="180" height="56" rx="10"/><rect x="1240" y="630" width="220" height="66" rx="10"/></g>
+    <g fill="#8fd0ff" opacity=".7"><circle cx="160" cy="668" r="5"/><circle cx="184" cy="668" r="5"/><circle cx="1290" cy="662" r="6"/></g>
+    <g transform="translate(1530 690)"><path d="M-36,0 L-28,-70 L28,-70 L36,0 Z" fill="#a46e47"/><g fill="#5fae58"><ellipse cx="-20" cy="-120" rx="16" ry="44" transform="rotate(-24 -20 -120)"/><ellipse cx="20" cy="-124" rx="16" ry="44" transform="rotate(24 20 -124)"/><ellipse cx="0" cy="-140" rx="16" ry="50"/></g></g>`
 
   function sceneSVG(kind) {
     return `<svg class="scene-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs>${commonDefs}</defs>${SCENES[kind] || SCENES.center}</svg>`

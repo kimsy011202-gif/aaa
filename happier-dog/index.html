@@ -41,6 +41,18 @@
         <div class="actor actor-other" id="other"><div class="dog" data-mood="happy"></div></div>
         <div class="actor actor-guardian guardian" id="guardian" data-mood="neutral"></div>
         <svg class="leash" id="leash" aria-hidden="true"><path d=""/></svg>
+        <div class="cctv" id="cctv" hidden aria-label="관찰 카메라 영상">
+          <div class="c-scene" id="cctvScene"></div>
+          <div class="c-actor c-other" id="cOther"><div class="dog" data-mood="happy"></div></div>
+          <div class="c-actor c-guard guardian" id="cGuard" data-mood="neutral"></div>
+          <div class="c-actor c-dog" id="cDog"><div class="dog" data-mood="happy"></div></div>
+          <div class="c-fx" id="cFx"></div>
+          <div class="c-overlay" aria-hidden="true"></div>
+          <div class="c-top"><span class="c-rec">● REC</span><span class="c-cam" id="cCam"></span><span class="c-time" id="cTime"></span></div>
+          <span class="c-tone" id="cTone"></span>
+          <span class="c-found" id="cFound"></span>
+          <div class="c-cap" id="cCap" aria-live="polite"></div>
+        </div>
         <div class="fx-layer" id="fx"></div>
       </div>
       <div class="bubble" id="bubble" role="status" aria-live="polite" tabindex="0">
@@ -59,6 +71,7 @@
   <script src="js/art.js"></script>
   <script src="js/data.js"></script>
   <script src="js/rules.js"></script>
+  <script src="js/observe.js"></script>
   <script src="js/sfx.js"></script>
   <script src="js/game.js"></script>
 </body>

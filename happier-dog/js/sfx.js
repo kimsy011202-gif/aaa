@@ -53,6 +53,7 @@
     bad: () => { tone(330, 0.18, { type: 'sawtooth', vol: 0.05 }); tone(262, 0.24, { type: 'sawtooth', vol: 0.05, at: 0.14 }) },
     bark: () => { tone(420, 0.09, { type: 'square', vol: 0.06, slide: -180 }); tone(400, 0.1, { type: 'square', vol: 0.06, slide: -180, at: 0.18 }) },
     bell: () => { tone(988, 0.35, { vol: 0.1 }); tone(784, 0.5, { vol: 0.1, at: 0.32 }) },
+    whine: () => { tone(880, 0.35, { vol: 0.05, slide: -260 }); tone(820, 0.4, { vol: 0.05, slide: -300, at: 0.4 }) },
     growl: () => tone(110, 0.6, { type: 'sawtooth', vol: 0.04, slide: -20 }),
     door: () => tone(180, 0.12, { type: 'square', vol: 0.05 }),
     fanfare: () => [523, 659, 784, 1047].forEach((n, i) => tone(n, 0.22, { type: 'triangle', at: i * 0.12 })),
