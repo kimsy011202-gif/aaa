@@ -14,8 +14,9 @@
 
 | 방법 | 하는 법 |
 |---|---|
-| GitHub Pages | 저장소 Pages를 켜면 `…/happier-dog/` 주소에서 바로 실행돼요. 모든 경로가 상대 경로(`./`)예요. |
-| 로컬 서버 | `cd happier-dog` → `python -m http.server 8765` → <http://127.0.0.1:8765/> |
+| Vercel | 저장소를 연결하면 빌드 없이 루트의 `index.html`이 바로 배포돼요 (`vercel.json`에서 프레임워크 없음·빌드 없음으로 지정). 도메인은 Vercel 프로젝트 설정에서 연결해요. |
+| GitHub Pages | 저장소 Pages를 켜면 루트 주소에서 바로 실행돼요. 모든 경로가 상대 경로(`./`)예요. |
+| 로컬 서버 | 저장소 폴더에서 `python -m http.server 8765` → <http://127.0.0.1:8765/> |
 | 파일로 열기 | `index.html`을 더블클릭해도 동작해요 (ES 모듈을 쓰지 않아 `file://`에서도 CORS 오류가 없어요). |
 
 - 외부에서 불러오는 것은 Google Fonts뿐이고, 없으면 시스템 글꼴로 대신 보여요.
@@ -138,9 +139,10 @@ HumanoidCharacter (CharacterGroup)            ← 훈련사 · 보호자(플레�
 ## 📁 파일 구조
 
 ```
-happier-dog/
+(저장소 루트)
 ├─ index.html              게임 화면
 ├─ test.html               자동 테스트 (규칙 단위 + 3D 화면 E2E)
+├─ vercel.json             Vercel 정적 배포 설정 (빌드 없음)
 ├─ css/style.css           HUD · 대사창 · CCTV 오버레이 · 실습 패널
 ├─ vendor/three.min.js     Three.js r149 (MIT, THREE-LICENSE.txt)
 ├─ js/core/                DOM·3D와 무관한 순수 로직
@@ -177,7 +179,6 @@ happier-dog/
 ## 🧪 테스트
 
 ```
-cd happier-dog
 python -m http.server 8765
 ```
 
@@ -194,4 +195,4 @@ python -m http.server 8765
 
 - 게임 속 수치는 시뮬레이션 지표예요. 실제 반려견의 심리를 측정한 값이 아니고, 행동 유형도 의학적 진단이 아니에요.
 - 심한 공격성·분리불안이 있다면 수의사나 전문 훈련사와 꼭 상담해 주세요.
-- 이전 2D 버전(상담 모드·2D 1인칭 모드)은 git 기록(`913918f`)에 남아 있어요.
+- 이전 2D 버전(상담 모드·2D 1인칭 모드)은 git 기록(`913918f`)에, 예전 Next.js 앱(반려동물 통역기)은 그 이전 커밋에 남아 있어요.
