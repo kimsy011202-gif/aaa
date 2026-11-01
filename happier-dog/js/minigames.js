@@ -1,5 +1,5 @@
 /* 1인칭 현장 실습 미니게임. 모두 Promise<'perfect'|'good'|'miss'>를 돌려준다.
-   - block   보디블로킹 스텝: A/D로 강아지가 달려오는 줄에 서고, 파란 원 안에 들어오면 Space로 한 발 나선다
+   - block   보디블로킹 스텝(실시간): WASD로 강아지가 달려오는 길목에 직접 서면 막는다. 직전에 Space면 PERFECT
    - palm    손바닥 거절 시그널: 강아지가 나를 볼 때(👀) Space/마우스를 누른 채로 버텨 앉힌다
    - leash   리드줄 텐션 조절: 걷다가 줄이 붉게 팽팽해지기 전에 Space/마우스를 눌러 멈춰 선다
    - clicker 클리커 보상: 목표 행동(앉기·눈맞춤·켄넬·내려놓기)이 나온 순간 C/클릭
@@ -70,70 +70,78 @@
        보디블로킹 스텝
        ========================================================= */
     async function block() {
-      const LANES = [-0.85, 0, 0.85]
-      const order = [2, 0, 1] // 결정적 순서
-      const baseZ = -4.55
-      let lane = 1
+      // 실시간 보디블로킹: 강아지가 현관으로 돌진하는 길목을 WASD로 직접 막아선다
+      const player = cast.player
+      const door = V(0, -5.35)
+      const starts = [V(-2.4, 1.0), V(2.3, 0.6), V(0.3, 1.7)]
       let hits = 0, perfect = 0, misses = 0
-      W.placePlayer(V(0, baseZ), new T.Vector3(0, 0.4, 1))
+      W.placePlayer(V(0.95, -3.4), new T.Vector3(0, 0.4, 0.5))
       hands.setPose('block')
-      const unbind = bindInput({ a: 'left', arrowleft: 'left', d: 'right', arrowright: 'right', space: 'step' })
-      const zone = fx.ring(V(0, baseZ + 1.45), 0.45, 0x3e85c8)
-      const ui = () => panel('🛡 보디블로킹 스텝', `${dots(3, hits, misses)}<div class="sk-lanes">${LANES.map((_, i) => `<i class="${i === lane ? 'me' : ''}"></i>`).join('')}</div>
-        <div class="sk-btns"><button type="button" data-in="left">◀ A</button><button type="button" class="big" data-in="step">막기! <kbd>Space</kbd></button><button type="button" data-in="right">D ▶</button></div>`)
+      const unbind = bindInput({ space: 'step' })
+      const zone = fx.ring(V(0, -3.6), 0.5, 0x3e85c8)
+      const ui = (msg = '') => panel('🛡 보디블로킹 스텝 (실시간)', `${dots(3, hits, misses)}
+        <div class="sk-sub">WASD로 강아지가 달려오는 <b>길목</b>에 서세요. 파란 원 안이면 막을 수 있어요. 막기 직전에 Space를 누르면 PERFECT!</div>
+        <div class="sk-sub sk-msg">${msg}</div>
+        <div class="sk-btns"><button type="button" class="big" data-in="step">✋ 한 발 나서기 <kbd>Space</kbd></button></div>`)
       ui()
-      let px = 0
-      const stopMove = W.add((dt) => {
-        px = K.damp(px, LANES[lane], 12, dt)
-        W.player.pos.x = px
-        zone.move(V(px, baseZ + 1.45))
-      })
       for (let r = 0; r < 3; r++) {
-        const target = order[r]
-        const lx = LANES[target]
-        dog.place(lx, 1.6, Math.PI).setPose('alert', 'angry')
+        const st = starts[r]
+        dog.place(st.x, st.z, 0).faceTo(door, true).setPose('alert', 'angry')
         dog.lookAt(null)
         fx.emote(dog.emoteAnchor, 'alert')
         dog.bark(1)
-        await W.wait(1.0)
-        dog.setPose('lunge', 'angry')
         let result = null
-        dog.moveTo(V(lx, baseZ + 0.15), { max: 2.6, accel: 4, keepSpeed: true })
-        // 매 프레임 판정
+        let stepT = -9
+        let phase = 'wait'
+        let waitT = 0
         await new Promise((res) => {
-          const off = W.add(() => {
-            const z = dog.root.position.z
-            const dz = z - (baseZ + 1.45)
-            const inZone = Math.abs(dz) < 0.45
-            const laneOk = lane === target
-            el.dataset.want = !laneOk ? (lane < target ? 'right' : 'left') : inZone ? 'space' : 'none'
-            const p = take()
-            if (p === 'left' && lane > 0) { lane -= 1; ui() }
-            if (p === 'right' && lane < 2) { lane += 1; ui() }
-            if (p === 'step') {
-              if (laneOk && inZone) result = Math.abs(dz) < 0.2 ? 'perfect' : 'good'
-              else if (laneOk && dz > 0) result = 'early'
-              else result = 'miss'
-            }
-            if (!result && z < baseZ + 0.75) result = 'miss'
+          const off = W.add((dt) => {
+            const d = dog.root.position
+            const toDoor = new T.Vector3(door.x - d.x, 0, door.z - d.z)
+            const remain = toDoor.length()
+            const u = toDoor.normalize()
+            const p = W.player.pos
+            const w = new T.Vector3(p.x - d.x, 0, p.z - d.z)
+            const along = w.dot(u)
+            const lat = Math.abs(w.x * u.z - w.z * u.x)
+            // 막을 수 있는 자리 = 강아지 앞길 위, 1.8m 앞 (문보다 앞)
+            const ahead = Math.min(1.8, Math.max(0.6, remain - 0.5))
+            const spot = new T.Vector3(d.x + u.x * ahead, 0, d.z + u.z * ahead)
+            zone.move(phase === 'wait' ? spot : V(d.x + u.x * 0.9, d.z + u.z * 0.9))
+            const inPath = along > 0.2 && along < 1.15 && lat < 0.5 && remain > 0.3
+            zone.set(inPath ? 0x3fbf62 : 0x3e85c8)
+            if (take() === 'step') { stepT = W.time; hands.setPose('palm'); setTimeout(() => hands.setPose('block'), 250) }
+            if (phase === 'wait') {
+              waitT += dt
+              if (waitT > 1.4) { phase = 'run'; dog.setPose('lunge', 'angry'); dog.moveTo(door, { max: 2.0, accel: 3, keepSpeed: true }) }
+            } else if (inPath && along < 0.8) {
+              result = W.time - stepT < 0.7 ? 'perfect' : 'good'
+            } else if (along < 0.05 && lat < 0.6) {
+              result = 'miss' // 옆을 스쳐 지나갔다
+            } else if (remain < 0.35) result = 'miss'
+            // 테스트 드라이버용 안내: 가야 할 방향 키 → 막을 자리에 서면 Space
+            const keys = player.keysToward(phase === 'wait' ? spot : V(d.x + u.x * 1.0, d.z + u.z * 1.0))
+            el.dataset.want = keys && W.player.pos.distanceTo(new T.Vector3(spot.x, W.EYE, spot.z)) > 0.25 && !(inPath && along < 1.15) ? 'move:' + keys : inPath ? 'space' : 'none'
             if (result) { off(); res() }
           })
         })
         dog.stop()
-        if (result === 'perfect' || result === 'good') {
+        el.dataset.want = 'none'
+        if (result !== 'miss') {
           hits++
           if (result === 'perfect') perfect++
-          // 한 발 나서며 막는다
-          W.walkTo(V(px, baseZ + 0.35), { speed: 2.4 })
+          hands.setPose('palm')
           sfx.block()
           fx.wave(dog.root.position)
-          W.shake(0.04)
+          W.shake(0.045)
           W.punch(62, 70)
-          dog.setPose('stand', 'anxious')
-          await dog.moveTo(V(lx, dog.root.position.z + 0.7), { max: 0.8, back: true })
-          dog.setPose('sit', 'calm').lookAt(W.fpCam)
+          dog.setPose('stand', 'anxious').lookAt(W.fpCam)
+          fx.emote(dog.emoteAnchor, 'anxious', { particles: false })
+          const d = dog.root.position
+          await dog.moveTo(V(d.x - (W.player.pos.x - d.x) * 0.6, d.z - (W.player.pos.z - d.z) * 0.6), { max: 0.8, back: true })
+          dog.setPose('sit', 'calm')
           fx.emote(dog.emoteAnchor, 'curious')
-          await W.walkTo(V(px, baseZ), { speed: 1.5 })
+          ui(result === 'perfect' ? '⭐ PERFECT! 완벽한 타이밍이에요' : '👍 막았어요!')
         } else {
           misses++
           sfx.bad()
@@ -141,12 +149,11 @@
           dog.bark(2)
           fx.emote(dog.emoteAnchor, 'angry')
           W.shake(0.03)
-          await W.wait(0.9)
+          ui('😣 놓쳤어요. 강아지가 달려오는 길 앞에 서 보세요')
         }
-        ui()
-        await W.wait(0.4)
+        hands.setPose('block')
+        await W.wait(1.1)
       }
-      stopMove()
       zone.remove()
       const grade = hits === 3 && perfect >= 2 ? 'perfect' : hits >= 2 ? 'good' : 'miss'
       return done(grade, unbind)
@@ -236,6 +243,7 @@
        리드줄 텐션 조절
        ========================================================= */
     async function leashWalk() {
+      cast.player.lock(true)
       W.setLocation('park')
       let a = Math.PI / 2 + 0.6 // 트랙 위 각도 (시계 반대 방향으로 감소하며 걷는다)
       const R = W.TRACK_R
@@ -285,6 +293,7 @@
         })
       })
       dog.stop()
+      cast.player.lock(false)
       W.player.walking = 0
       W.player.bob = 0
       const ratio = green / DUR

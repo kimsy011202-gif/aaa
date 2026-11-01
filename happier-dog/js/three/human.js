@@ -1,34 +1,50 @@
-/* 관절이 살아 있는 3D 사람 (훈련사 · 보호자 · 손님).
-   계층: root → hips → [골반, 다리 L/R(엉덩이→무릎→발), spine → [상체, 조끼, head, 팔 L/R(어깨→팔꿈치→손)]]
-   캐릭터는 +z를 바라본다. 팔·다리 rotation.x 가 -면 앞으로, +면 뒤로. 팔 벌림(abd)은 바깥쪽이 +.
-   자세는 목표값만 바꾸고, 매 프레임 damp로 따라가 끊김 없이 이어진다. */
+/* HumanoidCharacter: 곡선 위주의 다관절 3D 사람 (훈련사 · 보호자 · 손님).
+   관절 트리 (캐릭터는 +z를 바라본다)
+     CharacterGroup(root)
+     └─ pelvis(골반)
+        ├─ hip L/R(고관절) → thigh(허벅지) → calf(종아리·무릎) → foot(발)
+        └─ spine(상체·가슴) ─┬─ neck(목) → head(머리: 머리카락·귀·코·눈·눈꺼풀·눈썹·입)
+                              └─ shoulder L/R(어깨) → upperArm(상완) → forearm(전완·팔꿈치) → hand(손바닥·손가락 뭉치)
+   회전 규칙: 팔·다리 x 회전이 -면 앞으로, +면 뒤로. 무릎(calf)은 +가 굽힘, 팔꿈치(forearm)는 -가 굽힘. 벌림(abd)은 바깥쪽이 +.
+
+   매 프레임 목표 자세(POSES) + 걷기/달리기 사이클 + 절차적 동작(호흡·체중 이동·눈 깜빡임·시선)을
+   지수 감쇠(damp)로 섞어서, 자세가 바뀌어도 끊기지 않는다. */
 (function () {
   const HG = (window.HG = window.HG || {})
   const K = HG.kit
   const T = THREE
-  const { mesh, group, toon, sphere, capsule, box, cyl, torus } = K
+  const { mesh, group, toon, sphere, capsule, box, cyl, torus, cone } = K
 
-  const SKIN = 0xf6cfa8
+  const SKIN = 0xf4c9a0
   const LOOKS = {
-    // 훈련사: 남색 티셔츠 + 카키 훈련 조끼(주머니·패치) + 카고 팬츠 + 간식 파우치
-    trainer: { shirt: 0x2f3b52, vest: 0x6f7a4a, vestDark: 0x58613a, pants: 0x8a8166, pantsDark: 0x6d6650, shoes: 0x2b2b2e, hair: 0x1f1a19, hairStyle: 'short', vestOn: true, pouch: true, brows: 0x1f1a19 },
-    guardian: { shirt: 0xf3e8d5, vest: null, pants: 0x6f93c4, pantsDark: 0x5b7aa8, shoes: 0xfbfaf7, hair: 0x6b3f25, hairStyle: 'bun', hood: true, brows: 0x6b3f25 },
-    guest: { shirt: 0x6fa3d8, vest: null, pants: 0x4a4f5a, pantsDark: 0x3a3f48, shoes: 0x3b3b3b, hair: 0x2d2a33, hairStyle: 'cap', brows: 0x2d2a33 },
+    // 훈련사: 네이비 셔츠(걷어 올린 소매) + 카키 멀티 포켓 조끼 + 호루라기 + 간식 파우치 벨트 + 카고 팬츠 + 워커 + 짧은 머리·수염
+    trainer: { shirt: 0x2c3a55, vest: 0x7a7f4e, vestDark: 0x5f633a, pants: 0x8b8268, pantsDark: 0x6f6852, shoes: 0x5a3b26, sole: 0x2b2420, hair: 0x221b18, hairStyle: 'short', vestOn: true, belt: true, rolled: true, beard: true, boots: true },
+    // 보호자: 크림색 후드티 + 청바지 + 스니커즈 + 올림머리
+    guardian: { shirt: 0xf1e3cc, shirtDark: 0xdcc9ab, pants: 0x5f84b8, pantsDark: 0x4c6d9c, shoes: 0xfbfaf7, sole: 0xe07a6a, hair: 0x6b3f25, hairStyle: 'bun', hoodie: true },
+    // 손님(택배 기사·친구): 하늘색 재킷 + 캡모자
+    guest: { shirt: 0x6fa3d8, shirtDark: 0x5689c0, pants: 0x4a4f5a, pantsDark: 0x3a3f48, shoes: 0x3b3b3b, sole: 0x222222, hair: 0x2d2a33, hairStyle: 'cap' },
   }
 
-  // 자세: hipsY, spine(숙임), head, legs [L, R] = [허벅지, 무릎, 벌림], arms [L, R] = [어깨 앞뒤, 벌림, 팔꿈치, 손목]
+  // 자세표. arm = [벌림, 앞뒤 흔들기, 팔꿈치, 손목, 손가락 굽힘], leg = [허벅지, 무릎, 발목, 벌림]
+  const P = (o) => ({ hipsY: 0, spine: 0.02, spineZ: 0, neck: 0, head: 0, arms: [[0.12, 0.04, -0.18, 0, 0.35], [0.12, 0.04, -0.18, 0, 0.35]], legs: [[0, 0, 0, 0.03], [0, 0, 0, 0.03]], ...o })
   const POSES = {
-    idle: { hipsY: 0, spine: 0.02, head: 0, legs: [[0, 0, 0.02], [0, 0, 0.02]], arms: [[0.05, 0.1, -0.2, 0], [0.05, 0.1, -0.2, 0]] },
-    block: { hipsY: -0.08, spine: 0.16, head: -0.1, legs: [[-0.35, 0.55, 0.16], [0.15, 0.3, 0.14]], arms: [[-0.5, 0.45, -0.3, 0], [-1.3, 0.12, -0.15, -1.2]] },
-    palm: { hipsY: -0.02, spine: 0.08, head: 0, legs: [[-0.1, 0.15, 0.1], [0.05, 0.1, 0.08]], arms: [[0.05, 0.12, -0.2, 0], [-1.35, 0.1, -0.1, -1.3]] },
-    kneel: { hipsY: -0.52, spine: 0.3, head: -0.25, legs: [[-1.55, 2.2, 0.1], [-0.15, 2.0, 0.12]], arms: [[-0.2, 0.15, -1.0, 0], [-0.9, 0.05, -0.4, 0]] },
-    sit: { hipsY: -0.46, spine: -0.12, head: 0.08, legs: [[-1.5, 1.45, 0.06], [-1.5, 1.45, 0.06]], arms: [[-0.3, 0.12, -0.9, 0], [-0.3, 0.12, -0.9, 0]] },
-    phone: { hipsY: -0.46, spine: 0.05, head: 0.45, legs: [[-1.5, 1.45, 0.06], [-1.5, 1.45, 0.06]], arms: [[-0.55, 0.05, -1.6, 0], [-0.55, 0.05, -1.6, 0]] },
-    scold: { hipsY: 0, spine: 0.12, head: 0.2, legs: [[-0.15, 0.1, 0.06], [0.1, 0.05, 0.06]], arms: [[0.05, 0.25, -0.5, 0], [-2.2, 0.2, -0.3, 0]] },
-    hug: { hipsY: -0.5, spine: 0.45, head: 0.2, legs: [[-1.5, 2.2, 0.15], [-1.5, 2.2, 0.15]], arms: [[-1.2, 0.2, -0.9, 0], [-1.2, 0.2, -0.9, 0]] },
-    reach: { hipsY: -0.2, spine: 0.6, head: 0.3, legs: [[-0.5, 0.6, 0.08], [0.1, 0.25, 0.08]], arms: [[0.1, 0.15, -0.2, 0], [-1.1, 0.1, -0.1, 0]] },
-    leash: { hipsY: 0, spine: 0.04, head: 0.1, legs: [[0, 0, 0.02], [0, 0, 0.02]], arms: [[0.05, 0.1, -0.2, 0], [-0.55, 0.08, -0.7, 0]] },
-    pulled: { hipsY: -0.03, spine: 0.3, head: -0.1, legs: [[-0.3, 0.2, 0.05], [0.25, 0.1, 0.05]], arms: [[0.1, 0.3, -0.3, 0], [-1.3, 0.05, -0.05, 0]] },
+    idle: P({}),
+    // 보디블로킹 스텝: 무릎을 낮추고 넓게 서서, 손바닥을 세워 앞으로
+    block: P({ hipsY: -0.1, spine: 0.16, head: -0.12, legs: [[-0.42, 0.62, -0.2, 0.2], [0.22, 0.38, -0.14, 0.18]], arms: [[0.55, -0.45, -0.35, 0, 0.3], [0.08, -1.25, -0.06, -1.25, 0]] }),
+    // 단호한 제지 시그널: 팔꿈치를 펴고 손바닥을 세운다
+    palm: P({ spine: 0.06, legs: [[-0.12, 0.12, 0, 0.08], [0.06, 0.06, 0, 0.06]], arms: [[0.12, 0.04, -0.2, 0, 0.35], [0.05, -1.45, -0.02, -1.45, 0]] }),
+    // 무릎 굽혀 교감: 한쪽 무릎을 꿇고 강아지 눈높이로
+    kneel: P({ hipsY: -0.47, spine: 0.22, head: -0.18, legs: [[-1.5, 1.55, 0.05, 0.12], [-0.12, 1.62, 0.6, 0.1]], arms: [[0.2, -0.2, -1.1, 0, 0.3], [0.1, -0.85, -0.45, 0.2, 0.2]] }),
+    kneelPet: P({ hipsY: -0.47, spine: 0.32, head: 0.15, legs: [[-1.5, 1.55, 0.05, 0.12], [-0.12, 1.62, 0.6, 0.1]], arms: [[0.2, -0.2, -1.1, 0, 0.3], [0.08, -1.05, -0.35, 0.5, 0.05]] }),
+    sit: P({ hipsY: -0.47, spine: -0.1, head: 0.05, legs: [[-1.5, 1.5, 0, 0.06], [-1.5, 1.5, 0, 0.06]], arms: [[0.15, -0.3, -0.9, 0, 0.3], [0.15, -0.3, -0.9, 0, 0.3]] }),
+    phone: P({ hipsY: -0.47, spine: 0.05, head: 0.42, legs: [[-1.5, 1.5, 0, 0.06], [-1.5, 1.5, 0, 0.06]], arms: [[0.05, -0.55, -1.6, 0, 0.5], [0.05, -0.55, -1.6, 0, 0.5]] }),
+    scold: P({ spine: 0.12, head: 0.18, legs: [[-0.15, 0.1, 0, 0.06], [0.1, 0.05, 0, 0.06]], arms: [[0.25, 0.05, -0.5, 0, 0.4], [0.2, -2.2, -0.3, 0, 0]] }),
+    hug: P({ hipsY: -0.47, spine: 0.42, head: 0.2, legs: [[-1.5, 1.55, 0.05, 0.15], [-0.12, 1.62, 0.6, 0.12]], arms: [[0.2, -1.2, -0.9, 0, 0.2], [0.2, -1.2, -0.9, 0, 0.2]] }),
+    reach: P({ hipsY: -0.18, spine: 0.55, head: 0.25, legs: [[-0.5, 0.6, -0.1, 0.08], [0.1, 0.25, 0, 0.08]], arms: [[0.15, 0.1, -0.2, 0, 0.35], [0.1, -1.1, -0.1, 0, 0.1]] }),
+    leash: P({ head: 0.1, arms: [[0.12, 0.04, -0.18, 0, 0.35], [0.08, -0.55, -0.7, 0, 1]] }),
+    pulled: P({ hipsY: -0.03, spine: 0.3, head: -0.1, legs: [[-0.3, 0.2, 0, 0.05], [0.25, 0.1, 0, 0.05]], arms: [[0.3, 0.1, -0.3, 0, 0.3], [0.05, -1.3, -0.05, 0, 1]] }),
+    treat: P({ spine: 0.12, head: 0.2, arms: [[0.12, 0.04, -0.18, 0, 0.35], [0.1, -0.9, -0.5, 1.2, 0.2]] }),
+    clicker: P({ head: 0.12, arms: [[0.12, 0.04, -0.18, 0, 0.35], [0.1, -0.6, -1.0, 0, 0.8]] }),
   }
 
   class Human {
@@ -36,105 +52,197 @@
       this.world = world
       this.L = LOOKS[look]
       this.look = look
-      this.root = group({ name: look })
+      this.root = group({ name: 'CharacterGroup:' + look })
       world.scene.add(this.root)
       this.pose = 'idle'
       this.mood = 'normal'
       this.speed = 0
+      this.ext = null // 외부(플레이어 조작)에서 주는 이동 속도
       this.phase = 0
       this.talking = false
       this.move = null
       this.cur = null
+      this.lookTarget = null
+      this.blinkT = 2 + Math.random() * 2
       this.build()
       world.add((dt, t) => this.update(dt, t))
     }
 
+    /* ---------- 모델링 ---------- */
     build() {
       const L = this.L
-      const shirt = toon(L.shirt), pants = toon(L.pants), pantsDark = toon(L.pantsDark), skin = toon(SKIN), shoe = toon(L.shoes)
-      const hips = group({ name: 'hips', pos: [0, 0.92, 0], parent: this.root })
-      this.hips = hips
-      mesh(capsule(0.16, 0.12, 4, 12), pants, { rot: [0, 0, Math.PI / 2], pos: [0, 0, 0], scale: [1, 1, 0.75], parent: hips })
-      // 다리
+      const skin = toon(SKIN)
+      const shirt = toon(L.shirt)
+      const shirtDark = toon(L.shirtDark || L.shirt)
+      const pants = toon(L.pants)
+      const pantsDark = toon(L.pantsDark)
+      const shoe = toon(L.shoes)
+      const sole = toon(L.sole)
+      const J = {} // 관절 이름표 (테스트·디버그용)
+
+      const pelvis = group({ name: 'Pelvis', pos: [0, 0.94, 0], parent: this.root })
+      J.pelvis = this.pelvis = pelvis
+      mesh(sphere(1, 20, 14), pants, { scale: [0.165, 0.12, 0.125], parent: pelvis })
+      if (L.belt) {
+        mesh(torus(0.155, 0.018, 8, 28), toon(0x3b2a1e), { rot: [Math.PI / 2, 0, 0], pos: [0, 0.07, 0], scale: [1, 0.82, 1], parent: pelvis })
+        mesh(box(0.05, 0.035, 0.012), toon(0xc9a24a), { pos: [0, 0.07, 0.128], parent: pelvis })
+        // 간식 파우치
+        const pouch = group({ pos: [0.15, 0.0, 0.06], rot: [0, 0.5, 0], parent: pelvis })
+        mesh(capsule(0.045, 0.05, 4, 10), toon(0x4a3a2a), { rot: [0, 0, Math.PI / 2], scale: [1, 1, 0.75], parent: pouch })
+        mesh(capsule(0.03, 0.06, 4, 8), toon(0xc58a2a), { rot: [0, 0, Math.PI / 2], pos: [0, 0.04, 0.012], scale: [1, 0.4, 0.6], parent: pouch })
+      }
+
+      // 다리: 고관절 → 허벅지 → 종아리 → 발
       this.legs = [1, -1].map((sx) => {
-        const hip = group({ pos: [sx * 0.1, -0.04, 0], parent: hips })
-        mesh(capsule(0.075, 0.3, 4, 10), pants, { pos: [0, -0.21, 0], parent: hip })
-        if (this.look === 'trainer') mesh(box(0.05, 0.14, 0.12), pantsDark, { pos: [sx * 0.075, -0.24, 0], parent: hip }) // 카고 주머니
-        const knee = group({ pos: [0, -0.43, 0], parent: hip })
-        mesh(capsule(0.065, 0.3, 4, 10), pants, { pos: [0, -0.2, 0], parent: knee })
-        mesh(box(0.13, 0.08, 0.26), shoe, { pos: [0, -0.43, 0.05], parent: knee })
-        return { hip, knee, sx }
+        const hip = group({ name: (sx > 0 ? 'L' : 'R') + 'Hip', pos: [sx * 0.095, -0.03, 0], parent: pelvis })
+        const thigh = group({ name: (sx > 0 ? 'L' : 'R') + 'Thigh', parent: hip })
+        mesh(cyl(0.083, 0.064, 0.4, 16), pants, { pos: [0, -0.2, 0], parent: thigh })
+        mesh(sphere(0.083, 14, 10), pants, { pos: [0, -0.01, 0], parent: thigh })
+        if (this.look === 'trainer') {
+          mesh(capsule(0.035, 0.07, 4, 8), pantsDark, { pos: [sx * 0.07, -0.22, 0.01], scale: [0.6, 1, 1.4], parent: thigh }) // 카고 주머니
+          mesh(box(0.012, 0.02, 0.05), pantsDark, { pos: [sx * 0.078, -0.16, 0.01], parent: thigh })
+        }
+        const calf = group({ name: (sx > 0 ? 'L' : 'R') + 'Calf', pos: [0, -0.41, 0], parent: thigh })
+        mesh(sphere(0.066, 12, 10), pants, { parent: calf })
+        mesh(cyl(0.064, 0.048, 0.38, 14), pants, { pos: [0, -0.19, 0], parent: calf })
+        mesh(capsule(0.048, 0.04, 4, 10), L.boots ? shoe : skin, { pos: [0, -0.37, 0], parent: calf }) // 발목
+        const foot = group({ name: (sx > 0 ? 'L' : 'R') + 'Foot', pos: [0, -0.39, 0], parent: calf })
+        mesh(sphere(1, 16, 12), shoe, { pos: [0, -0.03, 0.045], scale: [0.062, 0.045, 0.125], parent: foot })
+        mesh(sphere(1, 14, 8), sole, { pos: [0, -0.06, 0.045], scale: [0.066, 0.016, 0.13], parent: foot })
+        if (L.boots) mesh(cyl(0.056, 0.06, 0.09, 14), shoe, { pos: [0, 0.01, 0], parent: foot })
+        return { hip, thigh, calf, foot, sx }
       })
+
       // 상체
-      const spine = group({ name: 'spine', pos: [0, 0.06, 0], parent: hips })
-      this.spine = spine
-      mesh(capsule(0.19, 0.3, 6, 14), shirt, { pos: [0, 0.27, 0], scale: [1, 1, 0.72], parent: spine })
+      const spine = group({ name: 'Spine', pos: [0, 0.08, 0], parent: pelvis })
+      J.spine = this.spine = spine
+      const chest = group({ parent: spine })
+      this.chest = chest
+      mesh(cyl(0.15, 0.16, 0.16, 18), shirt, { pos: [0, 0.07, 0], scale: [1, 1, 0.78], parent: chest }) // 허리
+      mesh(sphere(1, 22, 16), shirt, { pos: [0, 0.27, 0], scale: [0.205, 0.235, 0.14], parent: chest }) // 가슴
       if (L.vestOn) {
         const vest = toon(L.vest), vd = toon(L.vestDark)
-        mesh(capsule(0.205, 0.22, 6, 14), vest, { pos: [0, 0.3, 0], scale: [1, 1, 0.76], parent: spine })
-        ;[-1, 1].forEach((sx) => {
-          mesh(box(0.11, 0.1, 0.03), vd, { pos: [sx * 0.09, 0.2, 0.15], parent: spine })
-          mesh(box(0.08, 0.07, 0.03), vd, { pos: [sx * 0.1, 0.38, 0.145], parent: spine })
+        // 조끼 몸판: 가슴보다 조금 큰 곡면 + 앞 가운데는 셔츠가 보이도록 V자 안감
+        mesh(sphere(1, 22, 16), vest, { pos: [0, 0.25, -0.004], scale: [0.218, 0.225, 0.152], parent: chest })
+        mesh(cone(0.06, 0.2, 3), shirt, { pos: [0, 0.4, 0.13], rot: [Math.PI + 0.25, 0, 0], scale: [1, 1, 0.3], parent: chest })
+        // 멀티 포켓
+        ;[[-1, 0.16], [1, 0.16], [-1, 0.3], [1, 0.3]].forEach(([sx, y], i) => {
+          const pk = group({ pos: [sx * 0.095, y, 0.135 - (y - 0.16) * 0.15], rot: [-0.15 + (y > 0.2 ? -0.25 : 0), sx * 0.25, 0], parent: chest })
+          mesh(capsule(0.03, 0.035, 4, 8), vd, { rot: [0, 0, Math.PI / 2], scale: [1, i > 1 ? 0.8 : 1.15, 0.4], parent: pk })
+          mesh(box(0.075, 0.012, 0.02), vd, { pos: [0, 0.03, 0.006], parent: pk })
         })
-        mesh(box(0.02, 0.4, 0.02), toon(0x3a3f28), { pos: [0, 0.3, 0.158], parent: spine })
-        mesh(cyl(0.04, 0.04, 0.01, 14), toon(0xf3dca8), { rot: [Math.PI / 2, 0, 0], pos: [-0.1, 0.42, 0.16], parent: spine }) // 발바닥 패치
+        mesh(box(0.012, 0.22, 0.01), toon(0x3a3f28), { pos: [0.045, 0.22, 0.142], rot: [-0.05, 0, 0], parent: chest }) // 지퍼
+        mesh(cyl(0.028, 0.028, 0.008, 16), toon(0xf3dca8), { rot: [Math.PI / 2 - 0.3, 0, 0], pos: [-0.1, 0.36, 0.13], parent: chest }) // 발바닥 패치
+        // 호루라기 + 목줄
+        mesh(torus(0.085, 0.006, 6, 24, Math.PI), toon(0xd84a3a), { rot: [0.25, 0, Math.PI], pos: [0, 0.43, 0.06], scale: [1, 1.5, 1], parent: chest })
+        const whistle = group({ pos: [0.0, 0.31, 0.15], parent: chest })
+        mesh(capsule(0.014, 0.03, 4, 8), toon(0xe9e9ef), { rot: [0, 0, Math.PI / 2], parent: whistle })
+        mesh(cyl(0.008, 0.008, 0.02, 8), toon(0xe9e9ef), { rot: [0, 0, Math.PI / 2], pos: [0.03, 0.005, 0], parent: whistle })
       }
-      if (L.hood) mesh(torus(0.13, 0.05, 8, 18), toon(0xdccbb0), { rot: [Math.PI / 2 - 0.3, 0, 0], pos: [0, 0.52, -0.04], parent: spine })
-      if (L.pouch) {
-        mesh(box(0.14, 0.12, 0.09), toon(0x4a3a2a), { pos: [0.2, -0.02, 0.06], parent: hips })
-        mesh(box(0.15, 0.03, 0.1), toon(0xc58a2a), { pos: [0.2, 0.05, 0.06], parent: hips })
+      if (L.hoodie) {
+        // 후드: 목 뒤로 늘어진 모자 + 끈 + 캥거루 주머니
+        mesh(sphere(1, 18, 12), shirtDark, { pos: [0, 0.44, -0.1], scale: [0.15, 0.1, 0.1], parent: chest })
+        mesh(torus(0.1, 0.03, 8, 20), shirtDark, { rot: [Math.PI / 2 - 0.35, 0, 0], pos: [0, 0.46, -0.01], parent: chest })
+        ;[-1, 1].forEach((sx) => mesh(capsule(0.006, 0.1, 3, 6), toon(0xffffff), { pos: [sx * 0.035, 0.34, 0.135], rot: [0.15, 0, 0], parent: chest }))
+        mesh(capsule(0.05, 0.13, 4, 10), shirtDark, { rot: [0, 0, Math.PI / 2], pos: [0, 0.13, 0.115], scale: [1, 1, 0.4], parent: chest })
+        mesh(torus(0.16, 0.02, 6, 24), shirtDark, { rot: [Math.PI / 2, 0, 0], pos: [0, 0.0, 0], scale: [1, 0.8, 1], parent: chest }) // 밑단 시보리
       }
-      // 머리
-      const head = group({ name: 'head', pos: [0, 0.6, 0], parent: spine })
-      this.head = head
-      mesh(cyl(0.06, 0.07, 0.1, 12), skin, { pos: [0, -0.03, 0], parent: head })
-      mesh(sphere(0.15, 20, 16), skin, { pos: [0, 0.12, 0.01], scale: [0.95, 1.05, 0.95], parent: head })
-      ;[-1, 1].forEach((sx) => mesh(sphere(0.035, 8, 8), skin, { pos: [sx * 0.14, 0.11, 0], parent: head }))
-      const hair = toon(L.hair)
-      if (L.hairStyle === 'short') {
-        mesh(K.geo('SphereGeometry', 0.155, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), hair, { pos: [0, 0.14, -0.005], scale: [1, 0.85, 1.02], parent: head })
-        mesh(box(0.22, 0.05, 0.08), hair, { pos: [0, 0.24, 0.1], rot: [0.4, 0, 0], parent: head })
-      } else if (L.hairStyle === 'bun') {
-        mesh(sphere(0.158, 18, 12), hair, { pos: [0, 0.16, -0.025], scale: [1, 0.9, 1], parent: head })
-        mesh(sphere(0.075, 12, 10), hair, { pos: [0, 0.3, -0.07], parent: head })
-      } else {
-        mesh(sphere(0.157, 18, 12), toon(0x3b6fb0), { pos: [0, 0.18, 0], scale: [1, 0.7, 1], parent: head })
-        mesh(box(0.2, 0.02, 0.12), toon(0x3b6fb0), { pos: [0, 0.18, 0.16], parent: head })
-      }
-      // 얼굴: 눈, 눈썹(표정), 입(웃음/일자), 볼
-      const face = group({ pos: [0, 0.12, 0.135], parent: head })
-      ;[-1, 1].forEach((sx) => {
-        mesh(sphere(0.022, 10, 8), toon(0x2e211b), { pos: [sx * 0.05, 0.01, 0], scale: [1, 1.2, 0.5], parent: face })
-        mesh(sphere(0.007, 6, 6), K.basic(0xffffff), { pos: [sx * 0.05 - 0.006, 0.02, 0.01], cast: false, parent: face })
-        mesh(sphere(0.02, 8, 6), toon(0xffa08f), { pos: [sx * 0.085, -0.04, -0.01], scale: [1, 0.55, 0.4], cast: false, parent: face })
-      })
-      this.browL = mesh(box(0.06, this.look === 'trainer' ? 0.02 : 0.012, 0.012), toon(L.brows), { pos: [0.05, 0.06, 0.005], parent: face })
-      this.browR = mesh(box(0.06, this.look === 'trainer' ? 0.02 : 0.012, 0.012), toon(L.brows), { pos: [-0.05, 0.06, 0.005], parent: face })
-      mesh(sphere(0.015, 8, 6), toon(0xe8b08a), { pos: [0, -0.02, 0.015], parent: face })
-      this.smile = mesh(torus(0.03, 0.007, 6, 12, Math.PI), toon(0x8a4636), { pos: [0, -0.05, 0.004], rot: [0, 0, Math.PI], parent: face })
-      this.line = mesh(box(0.05, 0.008, 0.01), toon(0x8a4636), { pos: [0, -0.06, 0.004], parent: face })
-      this.mouthO = mesh(sphere(0.018, 8, 6), toon(0x7a2f26), { pos: [0, -0.06, 0.004], scale: [1.2, 1, 0.4], parent: face })
-      // 팔
+
+      // 목 → 머리
+      const neck = group({ name: 'Neck', pos: [0, 0.47, 0], parent: spine })
+      J.neck = this.neck = neck
+      mesh(cyl(0.05, 0.058, 0.1, 12), skin, { pos: [0, 0.03, 0], parent: neck })
+      const head = group({ name: 'Head', pos: [0, 0.08, 0.005], parent: neck })
+      J.head = this.head = head
+      this.buildHead(head, skin)
+
+      // 팔: 어깨 → 상완 → 전완 → 손
       this.arms = [1, -1].map((sx) => {
-        const sh = group({ pos: [sx * 0.24, 0.47, 0], parent: spine })
-        mesh(sphere(0.07, 10, 8), shirt, { parent: sh })
-        mesh(capsule(0.055, 0.2, 4, 10), shirt, { pos: [0, -0.15, 0], parent: sh })
-        const el = group({ pos: [0, -0.3, 0], parent: sh })
-        mesh(capsule(0.045, 0.2, 4, 10), this.look === 'trainer' ? skin : shirt, { pos: [0, -0.13, 0], parent: el })
-        const wr = group({ pos: [0, -0.28, 0], parent: el })
-        // 손: 손바닥 + 손가락 4개 + 엄지 (손바닥 펴기 제지용)
-        const hand = group({ parent: wr })
-        mesh(box(0.08, 0.09, 0.03), skin, { pos: [0, -0.045, 0], parent: hand })
-        for (let f = 0; f < 4; f++) mesh(capsule(0.009, 0.045, 3, 6), skin, { pos: [-0.03 + f * 0.02, -0.11, 0], parent: hand })
-        mesh(capsule(0.01, 0.035, 3, 6), skin, { pos: [sx * -0.05, -0.05, 0.01], rot: [0, 0, sx * 0.7], parent: hand })
-        return { sh, el, wr, hand, sx }
+        const shoulder = group({ name: (sx > 0 ? 'L' : 'R') + 'Shoulder', pos: [sx * 0.2, 0.42, 0], parent: spine })
+        mesh(sphere(0.062, 14, 12), L.vestOn ? toon(L.vest) : shirt, { scale: [1.0, 0.9, 1], parent: shoulder }) // 둥근 어깨
+        const upper = group({ name: (sx > 0 ? 'L' : 'R') + 'UpperArm', parent: shoulder })
+        mesh(cyl(0.056, 0.05, 0.27, 14), shirt, { pos: [0, -0.14, 0], parent: upper })
+        const fore = group({ name: (sx > 0 ? 'L' : 'R') + 'Forearm', pos: [0, -0.28, 0], parent: upper })
+        mesh(sphere(0.05, 12, 10), L.rolled ? shirt : shirt, { parent: fore })
+        if (L.rolled) {
+          // 걷어 올린 소매 + 맨팔
+          mesh(torus(0.05, 0.018, 8, 18), shirtDark, { rot: [Math.PI / 2, 0, 0], pos: [0, -0.025, 0], parent: fore })
+          mesh(cyl(0.044, 0.036, 0.24, 12), skin, { pos: [0, -0.13, 0], parent: fore })
+        } else {
+          mesh(cyl(0.05, 0.044, 0.22, 12), shirt, { pos: [0, -0.11, 0], parent: fore })
+          mesh(torus(0.04, 0.012, 6, 16), shirtDark, { rot: [Math.PI / 2, 0, 0], pos: [0, -0.22, 0], parent: fore }) // 소맷부리
+          mesh(cyl(0.034, 0.034, 0.04, 10), skin, { pos: [0, -0.245, 0], parent: fore })
+        }
+        const hand = group({ name: (sx > 0 ? 'L' : 'R') + 'Hand', pos: [0, -0.27, 0], parent: fore })
+        // 손바닥(손등이 바깥) + 손가락 뭉치 + 엄지
+        mesh(sphere(1, 14, 10), skin, { pos: [0, -0.045, 0], scale: [0.042, 0.052, 0.022], parent: hand })
+        const fingers = group({ pos: [0, -0.085, 0], parent: hand })
+        for (let f = 0; f < 4; f++) mesh(capsule(0.0095, 0.035, 3, 6), skin, { pos: [-0.024 + f * 0.016, -0.02, 0], parent: fingers })
+        const thumb = group({ pos: [sx * -0.035, -0.035, 0.012], rot: [0.3, 0, sx * 0.6], parent: hand })
+        mesh(capsule(0.011, 0.03, 3, 6), skin, { pos: [0, -0.02, 0], parent: thumb })
+        return { shoulder, upper, fore, hand, fingers, thumb, sx }
       })
-      // 오른손에 쥐는 물건 자리
-      this.grip = group({ pos: [0, -0.1, 0.03], parent: this.arms[1].wr })
+      // 오른손에 쥐는 물건 자리 (리드줄 등)
+      this.grip = group({ pos: [0, -0.1, 0.02], parent: this.arms[1].hand })
+      this.joints = J
     }
 
+    buildHead(head, skin) {
+      const L = this.L
+      const hair = toon(L.hair)
+      mesh(sphere(1, 24, 18), skin, { pos: [0, 0.14, 0.01], scale: [0.148, 0.16, 0.15], parent: head })
+      mesh(sphere(1, 16, 12), skin, { pos: [0, 0.075, 0.05], scale: [0.11, 0.08, 0.1], parent: head }) // 턱선
+      ;[-1, 1].forEach((sx) => {
+        mesh(sphere(1, 10, 8), skin, { pos: [sx * 0.145, 0.13, 0], scale: [0.025, 0.04, 0.03], parent: head }) // 귀
+        mesh(sphere(1, 8, 6), toon(0xe8ad8a), { pos: [sx * 0.15, 0.13, 0.004], scale: [0.012, 0.022, 0.015], parent: head })
+      })
+      // 얼굴
+      const face = group({ name: 'Face', pos: [0, 0.13, 0.142], parent: head })
+      this.face = face
+      mesh(sphere(1, 10, 8), toon(0xe9b08a), { pos: [0, -0.02, 0.012], scale: [0.017, 0.022, 0.018], parent: face }) // 코
+      this.eyes = [-1, 1].map((sx) => {
+        const e = group({ pos: [sx * 0.05, 0.015, 0], parent: face })
+        mesh(sphere(1, 12, 10), toon(0x2a1c16), { scale: [0.017, 0.024, 0.01], parent: e })
+        mesh(sphere(0.0065, 6, 6), K.basic(0xffffff), { pos: [-0.005, 0.009, 0.008], cast: false, parent: e })
+        const lid = mesh(sphere(1, 12, 8), skin, { pos: [0, 0.012, 0.004], scale: [0.021, 0.004, 0.012], parent: e })
+        return { e, lid }
+      })
+      ;[-1, 1].forEach((sx) => mesh(sphere(1, 8, 6), toon(0xffa08f), { pos: [sx * 0.085, -0.035, -0.012], scale: [0.022, 0.012, 0.008], cast: false, parent: face })) // 볼
+      const browMat = toon(L.hair)
+      this.brows = [-1, 1].map((sx) => mesh(capsule(this.look === 'trainer' ? 0.008 : 0.005, 0.035, 3, 6), browMat, { pos: [sx * 0.05, 0.056, 0.002], rot: [0, 0, Math.PI / 2], parent: face }))
+      // 입: 웃음(호) · 일자 · 찡그림(호 뒤집기) · 벌림(말하기)
+      const lip = toon(0x9a4a3a)
+      this.mouth = {
+        smile: mesh(torus(0.022, 0.0055, 6, 14, Math.PI), lip, { pos: [0, -0.045, 0.004], rot: [0, 0, Math.PI], parent: face }),
+        line: mesh(capsule(0.005, 0.03, 3, 6), lip, { pos: [0, -0.052, 0.004], rot: [0, 0, Math.PI / 2], parent: face }),
+        frown: mesh(torus(0.02, 0.0055, 6, 14, Math.PI), lip, { pos: [0, -0.06, 0.004], parent: face }),
+        open: mesh(sphere(1, 10, 8), toon(0x7a2f26), { pos: [0, -0.052, 0.003], scale: [0.018, 0.014, 0.006], parent: face }),
+      }
+      if (L.beard) mesh(K.geo('SphereGeometry', 1, 16, 10, Math.PI / 2 - 1.0, 2.0, Math.PI * 0.5, Math.PI * 0.32), toon(0x6a5040, { transparent: true, opacity: 0.45 }), { pos: [0, 0.115, 0.012], scale: [0.152, 0.16, 0.152], cast: false, parent: head }) // 짧은 수염
+      // 머리카락 (앞머리·뒷머리 볼륨)
+      if (L.hairStyle === 'short') {
+        mesh(K.geo('SphereGeometry', 1, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.52), hair, { pos: [0, 0.155, -0.005], scale: [0.158, 0.165, 0.162], parent: head })
+        ;[-0.06, -0.02, 0.02, 0.06].forEach((x, i) => mesh(sphere(1, 10, 8), hair, { pos: [x, 0.265 - Math.abs(x) * 0.25, 0.115], scale: [0.04, 0.028, 0.035], rot: [0.4, 0, (i - 1.5) * 0.15], parent: head }))
+        ;[-1, 1].forEach((sx) => mesh(capsule(0.012, 0.04, 3, 6), hair, { pos: [sx * 0.142, 0.15, 0.03], parent: head })) // 구레나룻
+        mesh(sphere(1, 16, 12), hair, { pos: [0, 0.14, -0.06], scale: [0.15, 0.13, 0.11], parent: head }) // 뒷머리
+      } else if (L.hairStyle === 'bun') {
+        mesh(sphere(1, 22, 16), hair, { pos: [0, 0.165, -0.03], scale: [0.162, 0.165, 0.158], parent: head })
+        mesh(sphere(1, 14, 10), hair, { pos: [0, 0.26, 0.07], scale: [0.13, 0.05, 0.08], rot: [0.5, 0, 0], parent: head }) // 앞머리
+        ;[-1, 1].forEach((sx) => mesh(capsule(0.02, 0.09, 4, 8), hair, { pos: [sx * 0.13, 0.12, 0.06], rot: [0, 0, sx * 0.15], parent: head }))
+        mesh(sphere(0.07, 14, 12), hair, { pos: [0, 0.31, -0.08], parent: head }) // 올림머리
+        mesh(torus(0.04, 0.012, 6, 16), toon(0xf6c86b), { rot: [Math.PI / 2 + 0.6, 0, 0], pos: [0, 0.27, -0.065], parent: head })
+      } else {
+        const capMat = toon(0x3b6fb0)
+        mesh(K.geo('SphereGeometry', 1, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), capMat, { pos: [0, 0.17, 0], scale: [0.16, 0.13, 0.16], parent: head })
+        mesh(cyl(0.11, 0.11, 0.012, 20), capMat, { pos: [0, 0.175, 0.13], scale: [1, 1, 0.7], parent: head }) // 챙
+        mesh(sphere(1, 12, 8), hair, { pos: [0, 0.13, -0.11], scale: [0.13, 0.08, 0.06], parent: head })
+      }
+    }
+
+    /* ---------- 외부 조작 ---------- */
     setPose(p) { if (POSES[p]) this.pose = p; return this }
     setMood(m) { this.mood = m; return this }
+    lookAt(target) { this.lookTarget = target; return this }
     place(x, z, yaw = 0) {
       this.root.position.set(x, 0, z)
       this.root.rotation.set(0, yaw, 0)
@@ -150,8 +258,14 @@
       return this
     }
     show(v) { this.root.visible = v; return this }
+    // 1인칭: 내 머리·팔은 숨기고(카메라·1인칭 손이 대신함) 몸통과 다리는 보이게
+    setFirstPerson(on) {
+      this.head.visible = !on
+      this.arms.forEach((a) => (a.shoulder.visible = !on))
+      return this
+    }
 
-    // 걷기: 가감속이 있는 경로 이동
+    // 가감속이 있는 경로 걷기
     walkTo(path, opts = {}) {
       const pts = (Array.isArray(path) ? path : [path]).map((p) => new T.Vector3(p.x, 0, p.z))
       const start = this.root.position.clone()
@@ -181,6 +295,7 @@
       }, K.ease.out)
     }
 
+    /* ---------- 매 프레임 ---------- */
     update(dt, t) {
       const mv = this.move
       if (mv) {
@@ -199,83 +314,126 @@
           if (mv.face) this.faceTo(mv.face)
           if (mv.ep === this.world.epoch) mv.res()
         }
-      } else this.speed = K.damp(this.speed, 0, 8, dt)
-      if (this.yawT != null && !(this.stepT > 0)) {
+      } else if (this.ext != null) this.speed = this.ext
+      else this.speed = K.damp(this.speed, 0, 8, dt)
+      if (this.yawT != null && !(this.stepT > 0) && this.ext == null) {
         let d = this.yawT - this.root.rotation.y
         while (d > Math.PI) d -= Math.PI * 2
         while (d < -Math.PI) d += Math.PI * 2
         this.root.rotation.y += d * (1 - Math.exp(-7 * dt))
       }
 
-      const P = POSES[this.pose] || POSES.idle
-      const tgt = JSON.parse(JSON.stringify(P))
+      const base = POSES[this.pose] || POSES.idle
+      const tgt = JSON.parse(JSON.stringify(base))
       const moving = this.speed > 0.05
+      const run = this.speed > 2.2
+      const upperBusy = !['idle', 'leash', 'pulled'].includes(this.pose)
       if (moving) {
-        this.phase += this.speed * dt * 5.5 * (mv && mv.back ? -1 : 1)
-        const a = Math.min(0.55, 0.2 + this.speed * 0.3)
-        tgt.legs[0][0] = Math.sin(this.phase) * a
-        tgt.legs[1][0] = -Math.sin(this.phase) * a
-        tgt.legs[0][1] = Math.max(0, -Math.cos(this.phase)) * a * 1.3
-        tgt.legs[1][1] = Math.max(0, Math.cos(this.phase)) * a * 1.3
-        if (this.pose === 'idle') {
-          tgt.arms[0][0] = -Math.sin(this.phase) * a * 0.8
-          tgt.arms[1][0] = Math.sin(this.phase) * a * 0.8
+        // 걷기/달리기: 팔·다리가 반대 위상으로, 무릎·팔꿈치가 굽혀지며 위아래로 튄다
+        this.phase += this.speed * dt * (run ? 4.6 : 5.6) * (mv && mv.back ? -1 : 1)
+        const a = Math.min(run ? 0.85 : 0.55, 0.22 + this.speed * 0.28)
+        const s = Math.sin(this.phase), c = Math.cos(this.phase)
+        tgt.legs[0][0] = s * a
+        tgt.legs[1][0] = -s * a
+        tgt.legs[0][1] = Math.max(0, -c) * a * 1.7 + 0.08
+        tgt.legs[1][1] = Math.max(0, c) * a * 1.7 + 0.08
+        tgt.legs[0][2] = -Math.max(0, s) * 0.25
+        tgt.legs[1][2] = -Math.max(0, -s) * 0.25
+        if (!upperBusy) {
+          tgt.arms[0][1] = -s * a * 0.9
+          tgt.arms[0][2] = -0.25 - (run ? 0.9 : 0.1) - Math.abs(s) * 0.15
+          if (this.pose === 'idle') {
+            tgt.arms[1][1] = s * a * 0.9
+            tgt.arms[1][2] = -0.25 - (run ? 0.9 : 0.1) - Math.abs(s) * 0.15
+          }
         }
-        tgt.hipsY = (tgt.hipsY || 0) + Math.abs(Math.cos(this.phase)) * 0.02
+        tgt.hipsY = (tgt.hipsY || 0) + Math.abs(c) * (run ? 0.05 : 0.025) - (run ? 0.03 : 0)
+        tgt.spine += run ? 0.18 : 0.04
+        tgt.spineZ = s * 0.03
+      } else if (this.pose === 'idle') {
+        // 대기: 느린 체중 이동
+        tgt.spineZ = Math.sin(t * 0.55) * 0.025
+        tgt.legs[0][3] += Math.max(0, Math.sin(t * 0.55)) * 0.03
       }
-      // 보디블로킹 옆걸음: 짧은 시간 다리를 번갈아 벌린다
       if (this.stepT > 0) {
         this.stepT -= dt
         const k = Math.sin(this.stepT * 18)
-        tgt.legs[0][2] += Math.max(0, k) * 0.35
-        tgt.legs[1][2] += Math.max(0, -k) * 0.35
+        tgt.legs[0][3] += Math.max(0, k) * 0.35
+        tgt.legs[1][3] += Math.max(0, -k) * 0.35
         tgt.hipsY -= 0.04
       }
-      if (this.pose === 'scold') tgt.arms[1][0] += Math.sin(t * 12) * 0.35
-      // 말할 때 손짓 · 고개 끄덕임
+      if (this.pose === 'scold') tgt.arms[1][1] += Math.sin(t * 12) * 0.35
+      if (this.pose === 'kneelPet') { tgt.arms[1][1] += Math.sin(t * 6) * 0.12; tgt.arms[1][3] += Math.sin(t * 6) * 0.2 }
       if (this.talking && !moving && this.pose === 'idle') {
-        tgt.arms[1][0] = -0.6 + Math.sin(t * 3) * 0.15
+        tgt.arms[1][1] = -0.55 + Math.sin(t * 3) * 0.15
         tgt.arms[1][2] = -1.1
         tgt.head += Math.sin(t * 7) * 0.04
       }
-
-      if (!this.cur) this.cur = JSON.parse(JSON.stringify(tgt))
-      const c = this.cur
-      const k = moving ? 16 : 9
-      c.hipsY = K.damp(c.hipsY, tgt.hipsY, k, dt)
-      c.spine = K.damp(c.spine, tgt.spine, k, dt)
-      c.head = K.damp(c.head, tgt.head, k, dt)
-      for (let i = 0; i < 2; i++) {
-        for (let j = 0; j < 3; j++) c.legs[i][j] = K.damp(c.legs[i][j], tgt.legs[i][j], k, dt)
-        for (let j = 0; j < 4; j++) c.arms[i][j] = K.damp(c.arms[i][j], tgt.arms[i][j], k, dt)
+      // 시선: 목과 머리가 나눠서 돌아간다
+      let lookYaw = 0, lookPitch = 0
+      if (this.lookTarget) {
+        const lp = this.lookTarget.isObject3D ? this.lookTarget.getWorldPosition(new T.Vector3()) : this.lookTarget
+        const local = this.root.worldToLocal(lp.clone())
+        lookYaw = K.clamp(Math.atan2(local.x, local.z), -1.1, 1.1)
+        lookPitch = K.clamp(-Math.atan2(local.y - 1.55, Math.hypot(local.x, local.z)), -0.5, 0.7)
       }
 
-      this.hips.position.y = 0.92 + c.hipsY
-      this.spine.rotation.x = c.spine
-      this.head.rotation.x = c.head + Math.sin(t * 1.1) * 0.015
+      if (!this.cur) this.cur = { ...JSON.parse(JSON.stringify(tgt)), ly: 0, lp: 0 }
+      const c = this.cur
+      const k = moving ? 16 : 9
+      for (const key of ['hipsY', 'spine', 'spineZ', 'neck', 'head']) c[key] = K.damp(c[key] || 0, tgt[key] || 0, k, dt)
+      c.ly = K.damp(c.ly, lookYaw, 6, dt)
+      c.lp = K.damp(c.lp, lookPitch, 6, dt)
+      for (let i = 0; i < 2; i++) {
+        for (let j = 0; j < 4; j++) c.legs[i][j] = K.damp(c.legs[i][j], tgt.legs[i][j], k, dt)
+        for (let j = 0; j < 5; j++) c.arms[i][j] = K.damp(c.arms[i][j], tgt.arms[i][j], k, dt)
+      }
+
+      // 적용
+      const breath = Math.sin(t * 2.1)
+      this.pelvis.position.y = 0.94 + c.hipsY
+      this.pelvis.rotation.z = c.spineZ * 0.5
+      this.spine.rotation.set(c.spine, 0, c.spineZ)
+      this.chest.scale.set(1 + breath * 0.008, 1 + breath * 0.012, 1 + breath * 0.012)
+      this.neck.rotation.set(c.neck + c.lp * 0.4, c.ly * 0.45, 0)
+      this.head.rotation.set(c.head + c.lp * 0.6 + Math.sin(t * 1.1) * 0.012, c.ly * 0.55, 0)
       this.legs.forEach((l, i) => {
-        l.hip.rotation.set(c.legs[i][0], 0, l.sx * c.legs[i][2])
-        l.knee.rotation.x = c.legs[i][1]
+        l.hip.rotation.set(0, 0, l.sx * c.legs[i][3])
+        l.thigh.rotation.x = c.legs[i][0]
+        l.calf.rotation.x = c.legs[i][1]
+        l.foot.rotation.x = c.legs[i][2]
       })
       this.arms.forEach((a, i) => {
-        a.sh.rotation.set(c.arms[i][0], 0, a.sx * c.arms[i][1])
-        a.el.rotation.x = c.arms[i][2]
-        a.wr.rotation.x = c.arms[i][3]
+        a.shoulder.rotation.set(0, 0, a.sx * c.arms[i][0])
+        a.upper.rotation.x = c.arms[i][1]
+        a.fore.rotation.x = c.arms[i][2]
+        a.hand.rotation.x = c.arms[i][3]
+        a.fingers.rotation.x = -c.arms[i][4] * 1.4
+        a.thumb.rotation.x = 0.3 - c.arms[i][4] * 0.6
       })
-      // 표정
+      // 눈 깜빡임
+      this.blinkT -= dt
+      if (this.blinkT < -0.12) this.blinkT = 2.4 + Math.random() * 2.8
+      const shut = this.blinkT < 0 ? 1 : this.mood === 'warm' ? 0.45 : 0
+      this.eyes.forEach(({ lid }) => { lid.scale.y = 0.004 + shut * 0.022; lid.position.y = 0.012 - shut * 0.01 })
+      // 눈썹 · 입 (감정)
       const m = this.mood
-      const browTilt = m === 'serious' ? 0.28 : m === 'concern' ? -0.3 : m === 'thinking' ? -0.1 : 0
-      this.browL.rotation.z = -browTilt
-      this.browR.rotation.z = browTilt
-      this.browL.position.y = this.browR.position.y = 0.06 + (m === 'warm' ? 0.008 : m === 'serious' ? -0.006 : 0)
+      const tilt = m === 'serious' ? 0.3 : m === 'concern' ? -0.32 : m === 'thinking' ? -0.12 : 0
+      this.brows[0].rotation.z = Math.PI / 2 + tilt
+      this.brows[1].rotation.z = Math.PI / 2 - tilt
+      const by = 0.056 + (m === 'warm' ? 0.006 : m === 'serious' ? -0.006 : m === 'concern' ? 0.004 : 0)
+      this.brows.forEach((b) => (b.position.y = by))
       const open = this.talking && Math.sin(t * 18) > 0
-      this.smile.visible = !open && (m === 'normal' || m === 'warm')
-      this.line.visible = !open && (m === 'serious' || m === 'thinking' || m === 'concern')
-      this.line.rotation.z = m === 'concern' ? 0.15 : 0
-      this.mouthO.visible = open
+      this.mouth.open.visible = open
+      this.mouth.smile.visible = !open && (m === 'normal' || m === 'warm')
+      this.mouth.smile.scale.setScalar(m === 'warm' ? 1.25 : 1)
+      this.mouth.line.visible = !open && (m === 'serious' || m === 'thinking')
+      this.mouth.frown.visible = !open && m === 'concern'
     }
   }
 
   Human.POSES = POSES
+  Human.LOOKS = LOOKS
   HG.Human = Human
+  HG.HumanoidCharacter = Human
 })()

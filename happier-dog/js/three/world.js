@@ -372,6 +372,45 @@
   }
 
   /* =========================================================
+     충돌 판정: 걸을 수 있는 구역(사각형 합) − 가구 상자 (AABB)
+     ========================================================= */
+  const REGIONS = [[-4.75, 4.75, -4.55, 3.72], [-1.38, 1.38, -5.8, -4.5]]
+  const HALL = [[-0.42, 0.42, -6.35, -5.7], [-2.27, 2.27, -9.75, -6.25]] // 현관문이 열려야 들어갈 수 있다
+  const OBST = [
+    [-4.95, -3.95, -0.6, 1.85], // 소파
+    [-3.28, -2.22, 0.08, 1.12], // 낮은 테이블
+    [4.4, 5, -0.55, 1.75], // TV 거실장
+    [3.2, 4.3, 2.4, 3.4], // 켄넬
+    [-5, -2.1, 3.32, 4], // 조리대
+    [-2.12, -1.28, 3.24, 4], // 냉장고
+    [2.68, 4.12, -4.8, -4.32], // 책장
+    [1.12, 1.6, -5.9, -4.82], // 신발장
+    [4.3, 4.8, -4.6, -4.0], [-4.8, -4.3, -4.6, -4.1], [-4.85, -4.35, 3.3, 3.8], // 화분
+    [-4.78, -4.32, 2.08, 2.52], // 스탠드
+  ]
+  const doorOpen = () => W.doorHinge.rotation.y < -0.9
+  // 반지름 r인 원이 (x,z)에 설 수 있는가
+  function free(x, z, r = 0.24) {
+    if (W.location === 'park') {
+      const d = Math.hypot(x - PARK.x, z - PARK.z)
+      return d > 4.4 + r && d < 33 - r
+    }
+    const regs = doorOpen() ? REGIONS.concat(HALL) : REGIONS
+    // 몸 둘레(중심 + 네 끝점)가 모두 어느 구역 안에 있어야 한다 → 구역 사이 통로도 자연스럽게 지나간다
+    const inAny = (px, pz) => regs.some(([x0, x1, z0, z1]) => px >= x0 && px <= x1 && pz >= z0 && pz <= z1)
+    if (![[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => inAny(x + a, z + b))) return false
+    return !OBST.some(([x0, x1, z0, z1]) => x > x0 - r && x < x1 + r && z > z0 - r && z < z1 + r)
+  }
+  // 이동 시도: 축마다 따로 막아서 벽을 따라 미끄러진다
+  function slide(pos, dx, dz, r) {
+    if (free(pos.x + dx, pos.z + dz, r)) { pos.x += dx; pos.z += dz; return true }
+    let moved = false
+    if (free(pos.x + dx, pos.z, r)) { pos.x += dx; moved = true }
+    if (free(pos.x, pos.z + dz, r)) { pos.z += dz; moved = true }
+    return moved
+  }
+
+  /* =========================================================
      장소 · 낮/밤
      ========================================================= */
   function setLocation(loc) {
@@ -443,13 +482,14 @@
     const dur = Math.max(0.3, dist / speed)
     let stepAt = 0
     pl.walking = 1
+    pl.scripted = (pl.scripted || 0) + 1
     return tween(dur, (t, e) => {
       pl.pos.lerpVectors(from, to, e)
       if (look) lookAt(look)
       const ph = t * dur * speed * 3.2
       pl.bob = Math.sin(ph * Math.PI) * 0.035
       if (ph - stepAt >= 1) { stepAt = Math.floor(ph); HG.sfx.step() }
-    }, K.ease.inOut).then(() => { pl.bob = 0; pl.walking = 0 })
+    }, K.ease.inOut).then(() => { pl.bob = 0; pl.walking = 0; pl.scripted = Math.max(0, pl.scripted - 1) })
   }
 
   /* ---------- 카메라 흔들림 · 줌 펀치 ---------- */
@@ -478,6 +518,9 @@
   function reset() {
     W.epoch += 1
     W.tweens.clear()
+    W.player.scripted = 0
+    W.player.walking = 0
+    W.player.bob = 0
   }
 
   const ray = new T.Raycaster()
@@ -519,6 +562,7 @@
     cam.rotation.set(pl.pitch, pl.yaw, Math.sin(W.time * 0.9) * 0.004 + pl.bob * 0.15)
     cam.fov = K.damp(cam.fov, pl.fovT, 9, dt)
     cam.updateProjectionMatrix()
+    if (W.camHook) W.camHook(cam, dt)
 
     // 흔들림은 렌더 직전에만 더했다가 되돌린다
     const act = W.active
@@ -554,6 +598,6 @@
 
   function useCamera(c) { W.active = c === 'fp' ? W.fpCam : W.cctv[c] }
 
-  Object.assign(W, { initRenderer, start, add, tween, wait, reset, pick, setLocation, setDay, lookAt, follow, placePlayer, walkTo, shake, punch, trackPoint, useCamera, resize })
+  Object.assign(W, { free, slide, doorOpen, OBST, initRenderer, start, add, tween, wait, reset, pick, setLocation, setDay, lookAt, follow, placePlayer, walkTo, shake, punch, trackPoint, useCamera, resize })
   HG.world = W
 })()

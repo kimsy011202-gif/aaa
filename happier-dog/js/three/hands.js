@@ -111,6 +111,7 @@
       this.reachTarget = worldPoint.clone()
       return this
     }
+    setVisible(v) { this.R.root.visible = this.L.root.visible = v; return this }
     press() { this.pressT = 0.18; HG.sfx.clicker(); return this }
     pet(on) { this.stroke = on ? 1 : 0; return this }
     // 리드줄 고리의 세계 좌표 (리드줄이 손에서 시작)

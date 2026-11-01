@@ -243,7 +243,7 @@
     }
     if (/^[1-4]$/.test(k)) {
       const b = $('choices').querySelector(`button[data-i="${+k - 1}"]`)
-      if (b) b.click()
+      if (b) { e.preventDefault(); b.click() }
     }
   })
 

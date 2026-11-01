@@ -37,6 +37,9 @@
   const leash = new HG.Leash(W, 2.1)
   const gLeash = new HG.Leash(W, 1.8)
   const cast = { dog, trainer, guardian, guest, other, hands, fx, leash, gLeash }
+  // 보호자(플레이어): 자유 이동 · 1인칭/3인칭 · 손짓 · 상호작용
+  const player = new HG.Player(W, hands, { interact: () => interact() })
+  cast.player = player
   const DR = HG.Director(W, cast)
   const MG = HG.Minigames(W, cast, D)
   U.portrait = new HG.Portrait($('portrait'), W)
@@ -87,6 +90,8 @@
     W.player.fovT = 70
     stopAmbient()
     sandbox.off()
+    player.unlockAll()
+    player.setGuide(null)
   }
 
   /* ---------- 배경에서 돌아다니며 전조 증상을 보이는 강아지 ---------- */
@@ -383,34 +388,104 @@
      현관문 손잡이: 클릭(레이캐스트) · Enter · 안내 버튼
      ========================================================= */
   let knobWait = null
+  const KNOB_REACH = 1.9
+  const nearKnob = () => W.player.pos.distanceTo(W.knob.getWorldPosition(new T.Vector3()).setY(W.EYE)) < KNOB_REACH
+  // 결과: 'walk'(직접 걸어와서 엶) | 'auto'(바로 열기 버튼·Enter)
   function waitKnob() {
-    U.hint('<button type="button" class="hint-btn" id="knobBtn">🚪 현관문 손잡이를 클릭해서 문 열기 <kbd>Enter</kbd></button>')
+    U.hint('🚪 현관까지 직접 걸어가서 <kbd>E</kbd> 또는 손잡이 클릭 · <button type="button" class="hint-btn small" id="knobBtn">바로 열기 <kbd>Enter</kbd></button>')
     $('app').dataset.await = 'knob'
+    player.setGuide(V3(0.36, 1.0, -5.9), '🚪 현관')
     return U.gate((done) => {
-      knobWait = () => {
+      const finish = (how) => {
         knobWait = null
         U.keyAction = null
         delete $('app').dataset.await
         U.hint('')
+        player.setGuide(null)
         W.knobMat.emissive.setHex(0x000000)
-        done()
+        done(how)
       }
-      U.keyAction = knobWait
-      $('knobBtn').onclick = knobWait
+      knobWait = (how) => {
+        if (how === 'auto' || nearKnob()) return finish(nearKnob() ? 'walk' : 'auto')
+        U.toast('조금 더 가까이 가야 손잡이에 손이 닿아요. 화살표를 따라가세요!', 1600)
+      }
+      U.keyAction = () => knobWait('auto')
+      $('knobBtn').onclick = () => knobWait('auto')
     })
   }
   W.add((dt, t) => { if (knobWait) W.knobMat.emissive.setRGB(0.5 + Math.sin(t * 6) * 0.3, 0.4 + Math.sin(t * 6) * 0.25, 0) })
 
   async function openDoorFirstPerson() {
-    await waitKnob()
+    const how = await waitKnob()
+    // 바로 열기: 현관 앞까지 자동으로 걸어간다
+    if (how === 'auto') await hold(W.walkTo(V(-0.25, -3.35), { speed: 1.8, look: V3(0, 1.0, -6) }))
+    W.lookAt(V3(0.2, 1.1, -6))
     hands.reach(W.knob.getWorldPosition(new T.Vector3()))
     sfx.latch()
     await hold(W.wait(0.35))
     DR.door(true)
     await hold(W.wait(0.4))
-    hands.setPose('hidden')
+    hands.setPose('rest')
     await hold(W.wait(0.5))
   }
+
+  /* ---------- 상호작용(E) · 손짓(Space/1~4) ---------- */
+  function interact() {
+    if (knobWait) return knobWait('walk')
+    if (sandbox.isOn()) return sandbox.act('pet')
+    gesture('pet')
+  }
+  // 손짓: 이동 중에도 언제든. 강아지는 가까이 있고 연출 중이 아닐 때만 반응한다
+  let gestureT = 0
+  function gesture(kind) {
+    if (!player.enabled || W.player.scripted || !$('skill').hidden || W.active !== W.fpCam) return
+    const now = performance.now()
+    if (now - gestureT < 350) return
+    gestureT = now
+    const near = dog.root.visible && W.player.pos.distanceTo(dog.root.position.clone().setY(W.EYE)) < 2.6
+    const free = near && !dog.move && !dog.carry
+    const back = (ms) => setTimeout(() => { if (hands.pose === kind || hands.pose === 'pet' || hands.pose === 'clicker') hands.setPose(leash.from ? 'leash' : 'rest') }, ms)
+    if (kind === 'palm') {
+      hands.setPose('palm')
+      sfx.whoosh()
+      if (free) { dog.setPose('sit', 'calm').lookAt(W.fpCam); fx.emote(dog.emoteAnchor, 'curious', { particles: false }) }
+      back(900)
+    } else if (kind === 'leash') {
+      if (leash.from) {
+        // 짧게 당겼다 놓기 (텐션 체크)
+        const L0 = leash.length
+        leash.length = Math.max(0.9, L0 - 0.8)
+        sfx.whoosh()
+        setTimeout(() => (leash.length = L0), 500)
+        if (free) dog.lookAt(W.fpCam)
+      } else { hands.setPose('leash'); back(700) }
+    } else if (kind === 'treat') {
+      hands.setPose('clicker')
+      hands.press()
+      if (free) { dog.setPose('sit', 'happy'); fx.emote(dog.emoteAnchor, 'love'); setTimeout(() => sfx.crunch(), 250) }
+      back(800)
+    } else if (kind === 'pet') {
+      if (!near || W.player.pos.distanceTo(dog.headWorld()) > 1.5) return U.toast('강아지 가까이 가서 쓰다듬어 주세요 🤚', 1300)
+      hands.reach(dog.headWorld().add(V3(0, -0.12, 0)), 'pet')
+      hands.pet(true)
+      if (free) dog.setPose('sit', 'happy')
+      fx.emote(dog.emoteAnchor, 'love')
+      sfx.good()
+      setTimeout(() => { hands.pet(false); if (hands.pose === 'pet') hands.setPose(leash.from ? 'leash' : 'rest') }, 1300)
+    }
+  }
+  document.addEventListener('keydown', (e) => {
+    if (isField(e.target) || e.repeat || e.defaultPrevented) return
+    if (U.advance || U.keyAction || $('choices').classList.contains('show') || !$('title').hidden || !$('modal').hidden) return
+    if (!$('cctv').hidden) return
+    const map = { ' ': 'palm', 1: 'palm', 2: 'leash', 3: 'treat', 4: 'pet' }
+    if (map[e.key]) { e.preventDefault(); gesture(map[e.key]) }
+  })
+  $('controls').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-g]')
+    if (b) gesture(b.dataset.g)
+  })
+  $('viewBtn').addEventListener('click', () => player.toggleView())
 
   /* =========================================================
      [Phase 3] 훈련사 가정 방문 & 1인칭 현장 솔루션
@@ -432,14 +507,10 @@
     fx.emote(dog.emoteAnchor, 'alert')
     if (S.dog.problem === 'visitor') dog.bark(2)
     const toDoor = dog.moveTo(V(0.2, -3.95), { max: S.dog.problem === 'visitor' ? 3 : 1.6, accel: 5 })
-    await U.say([{ who: 'sys', text: '딩동—! 초인종이 울리자 {name:이/가} 벌떡 일어나 현관으로 향해요.' }])
+    await U.say([{ who: 'sys', text: '딩동—! 초인종이 울리자 {name:이/가} 벌떡 일어나 현관으로 향해요. WASD로 직접 현관까지 걸어가 보세요.' }])
     U.hideDialog()
-    // 걸어가는 반동(head-bobbing)과 함께 현관 앞으로
     trainer.show(true).place(0, -7.3, 0).setPose('idle').setMood('warm')
-    await hold(W.walkTo(V(-0.25, -3.35), { speed: 1.5, look: V3(0, 1.0, -6) }))
-    await hold(toDoor)
-    dog.faceTo(V(0, -6))
-    dog.setPose('alert', S.dog.problem === 'alone' ? 'excited' : 'angry')
+    toDoor.then(() => { dog.faceTo(V(0, -6)); dog.setPose('alert', S.dog.problem === 'alone' ? 'excited' : 'angry') })
     await openDoorFirstPerson()
     await U.say([{ who: 'trainer', mood: 'warm', text: '안녕하세요, 보호자님! 한결입니—' }])
     // 문이 열리자마자 돌발 상황
@@ -813,7 +884,6 @@
     await U.say([{ who: 'sys', text: ev.pass ? '딩동—! {name:이/가} 귀를 쫑긋 세우지만, 짖지 않고 보호자님을 바라봐요.' : '딩동—! {name:이/가} 현관 쪽으로 달려가요.' }])
     U.hideDialog()
     if (ev.pass) { dog.setPose('stand', 'happy'); dog.moveTo(V(0.25, -3.75), { max: 1, face: V(-0.25, -3.35) }) }
-    await hold(W.walkTo(V(-0.25, -3.35), { speed: 1.5, look: V3(0, 1, -6) }))
     await openDoorFirstPerson()
     if (ev.pass) {
       dog.place(0.4, -3.75, 0).faceTo(W.player.pos, true).setPose('sit', 'happy').lookAt(W.fpCam)
@@ -904,55 +974,35 @@
     let mode = 'house'
     let busy = false
     let ball = null
-    const keys = {}
-    let drag = null
     const canvas = $('scene3d')
 
     function on() {
       mode = 'house'
       busy = false
       const kd = (e) => {
-        if (isField(e.target)) return
+        if (isField(e.target) || e.repeat) return
         const k = e.key.toLowerCase()
-        keys[k] = true
         if (k === 'b') act('ball')
         if (k === 't') act('treat')
         if (k === 'p') act('pet')
       }
-      const ku = (e) => { keys[e.key.toLowerCase()] = false }
-      const pd = (e) => { if (e.target === canvas) drag = { x: e.clientX, y: e.clientY, moved: 0 } }
       const pm = (e) => {
-        if (drag) {
-          const dx = e.clientX - drag.x, dy = e.clientY - drag.y
-          drag.x = e.clientX; drag.y = e.clientY
-          drag.moved += Math.abs(dx) + Math.abs(dy)
-          W.player.look = null
-          W.player.yawT -= dx * 0.005
-          W.player.pitchT = K.clamp(W.player.pitchT - dy * 0.004, -0.9, 0.6)
-        } else if (e.target === canvas) {
-          const hit = W.pick(e.clientX, e.clientY, [dog.root])
-          canvas.style.cursor = hit ? 'grab' : 'default'
-        }
+        if (e.target !== canvas || e.buttons) return
+        canvas.style.cursor = W.pick(e.clientX, e.clientY, [dog.root]) ? 'grab' : 'default'
       }
+      // 드래그가 아닌 짧은 클릭으로 강아지를 누르면 쓰다듬기 (Raycaster)
       const pu = (e) => {
-        if (drag && drag.moved < 6 && e.target === canvas) {
-          const hit = W.pick(e.clientX, e.clientY, [dog.root])
-          if (hit) act('pet')
-        }
-        drag = null
+        if (e.target !== canvas || player.dragMoved > 6) return
+        if (W.pick(e.clientX, e.clientY, [dog.root])) act('pet')
       }
       document.addEventListener('keydown', kd)
-      document.addEventListener('keyup', ku)
-      canvas.addEventListener('pointerdown', pd)
       window.addEventListener('pointermove', pm)
-      window.addEventListener('pointerup', pu)
+      canvas.addEventListener('pointerup', pu)
       const stopUpd = W.add(update)
       off = () => {
         document.removeEventListener('keydown', kd)
-        document.removeEventListener('keyup', ku)
-        canvas.removeEventListener('pointerdown', pd)
         window.removeEventListener('pointermove', pm)
-        window.removeEventListener('pointerup', pu)
+        canvas.removeEventListener('pointerup', pu)
         stopUpd()
         canvas.style.cursor = ''
         if (ball) { W.scene.remove(ball.mesh); ball = null }
@@ -961,69 +1011,48 @@
     }
     function draw() {
       U.setActions(`
-        <button type="button" class="act" data-act="pet"><span>🤚</span>쓰다듬기<small>클릭·P</small></button>
+        <button type="button" class="act" data-act="pet"><span>🤚</span>쓰다듬기<small>클릭·P·E</small></button>
         <button type="button" class="act" data-act="ball"><span>🎾</span>공 던지기<small>B</small></button>
         <button type="button" class="act" data-act="treat"><span>🦴</span>간식 주기<small>T</small></button>
-        ${mode === 'park' ? `<button type="button" class="act ${walkHeld ? 'did' : ''}" data-act="stroll"><span>👣</span>${walkHeld ? '멈추기' : '걷기'}<small>W</small></button>` : ''}
         <button type="button" class="act" data-act="walk"><span>${mode === 'park' ? '🏠' : '🦮'}</span>${mode === 'park' ? '집으로' : '산책 가기'}</button>
         <button type="button" class="act" data-act="cert"><span>📜</span>수료증</button>
         <button type="button" class="act act-end" data-act="credits"><span>🎬</span>엔딩 크레딧</button>`)
-      U.hint(mode === 'park' ? '🦮 W(↑)를 누르는 동안 함께 걸어요 · 마우스 드래그로 둘러보기' : '🖱 드래그로 둘러보기 · WASD 이동 · 강아지 머리를 클릭해 쓰다듬기')
+      U.hint(mode === 'park' ? '🦮 WASD로 걸으면 {name:이/가} 옆에서 함께 걸어요 · V로 3인칭'.replace('{name:이/가}', F('{name:이/가}')) : '🖱 드래그로 둘러보기 · WASD 이동 · 강아지를 클릭해 쓰다듬기')
     }
 
-    function update(dt, t) {
-      // 이동
-      const pl = W.player
-      if (mode === 'house') {
-        const f = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0)
-        const s = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0)
-        if (f || s) {
-          const yaw = pl.yaw
-          pl.pos.x += (-Math.sin(yaw) * f + Math.cos(yaw) * s) * 2.2 * dt
-          pl.pos.z += (-Math.cos(yaw) * f - Math.sin(yaw) * s) * 2.2 * dt
-          pl.pos.x = K.clamp(pl.pos.x, -4.4, 4.4)
-          pl.pos.z = K.clamp(pl.pos.z, -4.3, 3.5)
-          pl.walking = 1
-          pl.bob = Math.sin(t * 9) * 0.03
-        } else { pl.walking = 0; pl.bob = K.damp(pl.bob, 0, 8, dt) }
-      } else {
-        const walk = keys.w || keys.arrowup || walkHeld
-        if (walk) { parkA -= (1.0 / W.TRACK_R) * dt; pl.walking = 1; pl.bob = Math.sin(t * 9) * 0.025 } else { pl.walking = 0; pl.bob = K.damp(pl.bob, 0, 8, dt) }
-        const p = W.trackPoint(parkA, -0.25)
-        pl.pos.x = p.x; pl.pos.z = p.z
-        if (!drag && walk) W.lookAt(W.trackPoint(parkA - 0.3).setY(0.6))
-        if (!busy) {
-          dog.steer(W.trackPoint(parkA - 0.09, 0.3), dt, 1.6, 4)
-          dog.setPose(dog.speed > 0.1 ? 'stand' : 'sit', 'happy')
-        }
+    function update(dt) {
+      // 산책: 강아지가 내 옆(약간 앞)에서 따라 걷는다
+      if (mode === 'park' && !busy) {
+        const pl = W.player
+        const side = new T.Vector3(Math.cos(pl.yaw), 0, -Math.sin(pl.yaw))
+        const fwd = new T.Vector3(-Math.sin(pl.yaw), 0, -Math.cos(pl.yaw))
+        const target = new T.Vector3(pl.pos.x + side.x * 0.55 + fwd.x * 0.6, 0, pl.pos.z + side.z * 0.55 + fwd.z * 0.6)
+        if (!W.free(target.x, target.z, 0.2)) target.set(pl.pos.x + fwd.x * 0.6, 0, pl.pos.z + fwd.z * 0.6)
+        dog.steer(target, dt, 3, 5)
+        dog.setPose(dog.speed > 0.1 ? 'stand' : 'sit', 'happy')
       }
       // 공
-      if (ball) {
+      if (ball && !ball.held) {
         const b = ball
-        if (!b.held) {
-          b.v.y -= 9.8 * dt
-          b.mesh.position.addScaledVector(b.v, dt)
-          const lim = mode === 'house' ? [-4.8, 4.8, -4.6, 3.8] : null
-          if (lim) {
-            if (b.mesh.position.x < lim[0] || b.mesh.position.x > lim[1]) { b.v.x *= -0.6; b.mesh.position.x = K.clamp(b.mesh.position.x, lim[0], lim[1]) }
-            if (b.mesh.position.z < lim[2] || b.mesh.position.z > lim[3]) { b.v.z *= -0.6; b.mesh.position.z = K.clamp(b.mesh.position.z, lim[2], lim[3]) }
-          }
-          if (b.mesh.position.y < 0.06) {
-            b.mesh.position.y = 0.06
-            if (Math.abs(b.v.y) > 1) sfx.bounce()
-            b.v.y *= -0.5
-            b.v.x *= 0.82
-            b.v.z *= 0.82
-          }
+        b.v.y -= 9.8 * dt
+        const p = b.mesh.position
+        const nx = p.x + b.v.x * dt, nz = p.z + b.v.z * dt
+        if (!W.free(nx, p.z, 0.05)) b.v.x *= -0.6
+        if (!W.free(p.x, nz, 0.05)) b.v.z *= -0.6
+        p.addScaledVector(b.v, dt)
+        if (p.y < 0.06) {
+          p.y = 0.06
+          if (Math.abs(b.v.y) > 1) sfx.bounce()
+          b.v.y *= -0.5
+          b.v.x *= 0.82
+          b.v.z *= 0.82
         }
       }
     }
-
-    let parkA = Math.PI / 2
-    let walkHeld = false
 
     async function act(a) {
       if (busy && a !== 'walk') return
+      if (!off) return
       if (a === 'pet') {
         busy = true
         dog.stop()
@@ -1092,11 +1121,10 @@
         busy = false
       } else if (a === 'walk') {
         busy = true
-        walkHeld = false
         if (mode === 'house') {
           await U.wipe(null, () => {
             mode = 'park'
-            parkA = Math.PI / 2
+            const parkA = Math.PI / 2
             W.setLocation('park')
             W.placePlayer(W.trackPoint(parkA, -0.25), W.trackPoint(parkA - 0.3).setY(0.6))
             const dp = W.trackPoint(parkA - 0.09, 0.3)
@@ -1132,11 +1160,10 @@
         const p = U.showPanel('grade-card great cert-view', certificateHTML(ev) + '<button type="button" class="btn btn-honey" data-cert="close">닫기</button>')
         p.onclick = (ev2) => { if (ev2.target.closest('[data-cert=close]')) { p.onclick = null; U.hidePanel() } }
       } else if (a === 'credits') showCredits()
-      else if (a === 'stroll') { walkHeld = !walkHeld; sfx.click(); draw() }
       else act(a)
     })
 
-    return { on, off: () => { if (off) { off(); off = null; U.setActions(''); U.hint('') } }, get mode() { return mode } }
+    return { on, act, isOn: () => !!off, off: () => { if (off) { off(); off = null; U.setActions(''); U.hint('') } }, get mode() { return mode } }
   })()
 
   async function phaseEnding() {
@@ -1216,6 +1243,8 @@
   async function start(saved) {
     resetAll()
     $('title').hidden = true
+    player.enabled = true
+    $('controls').hidden = false
     if (!saved) await phaseSurvey()
     else setS(saved)
     while (S && PHASE_FN[S.phase]) {
@@ -1228,6 +1257,8 @@
 
   function showTitle() {
     resetAll()
+    player.enabled = false
+    $('controls').hidden = true
     setS(null)
     U.renderGauges()
     U.renderSteps(null)
@@ -1282,6 +1313,6 @@
 
   if (U.FAST) document.documentElement.classList.add('fast')
   // 자동 테스트 드라이버가 읽는 창구
-  window.HGFP = { get S() { return S }, get hint() { return U.chooseHint }, start, showTitle, sandbox, cast }
+  window.HGFP = { get S() { return S }, get hint() { return U.chooseHint }, start, showTitle, sandbox, cast, player }
   showTitle()
 })()

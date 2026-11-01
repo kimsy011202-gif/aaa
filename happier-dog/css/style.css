@@ -85,7 +85,6 @@ kbd { font-family: var(--font-body); font-size: 0.72em; padding: 1px 6px; border
 
 /* 화면 위쪽 안내 칩 */
 .hint { position: fixed; z-index: 42; left: 50%; top: 74px; transform: translateX(-50%); max-width: calc(100% - 24px); padding: 8px 16px; border-radius: 999px; text-align: center; font-family: var(--font-display); font-size: 16px; background: rgba(255, 253, 246, 0.92); box-shadow: 0 0 0 3px #fff, 0 8px 18px rgba(0, 0, 0, 0.18); }
-.hint:has(.hint-btn) { padding: 0; background: none; box-shadow: none; }
 .hint-btn { padding: 10px 20px; border: 3px solid #fff; border-radius: 999px; background: var(--honey); color: #4a2a08; font-family: var(--font-display); font-size: 17px; box-shadow: 0 5px 0 var(--honey-deep), 0 10px 20px rgba(0, 0, 0, 0.2); animation: bounceY 1s ease-in-out infinite; }
 
 /* 실습(미니게임) 패널 */
@@ -558,4 +557,36 @@ kbd { font-family: var(--font-body); font-size: 0.72em; padding: 1px 6px; border
   .cc-top { top: 120px; }
   .skill { top: 104px; }
   .hint { top: 104px; }
+}
+
+/* =========================================================
+   자유 이동: 조작 가이드 · 손짓 버튼 · 시점 전환 · 안내 화살표
+   ========================================================= */
+.view-btn { height: 42px; padding: 0 14px; border-radius: 999px; border: 3px solid #fff; background: rgba(255, 253, 246, 0.94); font-family: var(--font-display); font-size: 15px; box-shadow: 0 4px 0 #e5d3b5; }
+.hud .view-btn { margin-left: auto; }
+.hud .view-btn + .icon-btn { margin-left: 0; }
+.controls {
+  position: fixed; z-index: 30; left: 14px; bottom: 14px; max-width: min(560px, calc(100% - 28px));
+  display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; border-radius: 18px;
+  background: rgba(40, 28, 18, 0.55); color: #fff8ec; backdrop-filter: blur(4px);
+  font-size: 12.5px; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
+}
+.ct-keys b { display: inline-block; padding: 0 6px; margin-right: 2px; border-radius: 6px; background: rgba(255, 255, 255, 0.92); color: #4a3426; font-family: var(--font-display); font-weight: normal; }
+.ct-keys i { opacity: 0.5; font-style: normal; }
+.ct-gest { display: flex; gap: 6px; }
+.ct-gest button { position: relative; width: 42px; height: 42px; border-radius: 14px; border: 2px solid #fff; background: rgba(255, 253, 246, 0.95); font-size: 20px; box-shadow: 0 3px 0 #c9b08a; }
+.ct-gest button:active { transform: translateY(2px); box-shadow: none; }
+.ct-gest small { position: absolute; right: 3px; bottom: 0; font-size: 10px; color: var(--ink-soft); }
+/* 대사창·패널이 떠 있을 때는 가이드를 살짝 숨긴다 */
+#app:has(.dialog:not([hidden])) .controls, #app:has(.panel:not([hidden])) .controls { opacity: 0.25; pointer-events: none; }
+#app[data-mode='cctv'] .controls { display: none; }
+.guide { position: fixed; z-index: 29; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+.gd-arrow { font-size: 34px; color: var(--honey); text-shadow: 0 3px 0 var(--honey-deep), 0 0 12px rgba(0, 0, 0, 0.35); animation: bounceY 0.9s ease-in-out infinite; }
+.gd-label { margin-top: 2px; padding: 2px 10px; border-radius: 999px; background: rgba(255, 253, 246, 0.95); font-family: var(--font-display); font-size: 14px; box-shadow: 0 3px 0 #e5d3b5; white-space: nowrap; }
+.guide.near .gd-label { background: var(--honey); color: #4a2a08; }
+.guide.near .gd-label::after { content: ' · E로 열기'; }
+.hint-btn.small { padding: 4px 12px; font-size: 14px; animation: none; margin-left: 6px; }
+@media (max-width: 720px) {
+  .ct-keys { display: none; }
+  .view-btn { padding: 0 8px; font-size: 13px; }
 }

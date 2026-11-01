@@ -153,6 +153,25 @@
       await load('index.html?fast=1&t=' + Date.now())
       hook()
       frame.contentWindow.localStorage.removeItem('hg.3d.v1')
+      if (plan === PLANS.find((p) => !only || p.main === only)) {
+        // 새 시스템 점검: 인간형 관절 트리 · 충돌 판정 · 시점 전환
+        const fw = frame.contentWindow, H = fw.HGFP.cast.trainer, Wd = fw.HG.world
+        const names = ['Pelvis', 'Spine', 'Neck', 'Head', 'LShoulder', 'LUpperArm', 'LForearm', 'LHand', 'RShoulder', 'RUpperArm', 'RForearm', 'RHand', 'LHip', 'LThigh', 'LCalf', 'LFoot', 'RHip', 'RThigh', 'RCalf', 'RFoot']
+        ok(names.every((n) => H.root.getObjectByName(n)), `훈련사 관절 트리 ${names.length}개 (${names.filter((n) => !H.root.getObjectByName(n)).join(',') || '모두 있음'})`)
+        ok(!!fw.HGFP.player.body.root.getObjectByName('LCalf'), '보호자(플레이어)도 같은 관절 캐릭터')
+        Wd.setLocation('house'); Wd.doorHinge.rotation.y = 0
+        ok(Wd.free(0, 0) && !Wd.free(-4.4, 0.6) && !Wd.free(3.75, 2.9) && !Wd.free(6, 0), '충돌: 거실은 통과, 소파·켄넬·벽 밖은 막힘')
+        ok(!Wd.free(0, -8) && Wd.free(0, -5.2), '충돌: 문이 닫히면 복도로 못 나감')
+        Wd.doorHinge.rotation.y = -1.7
+        ok(Wd.free(0, -8) && Wd.free(0, -6.0), '충돌: 문이 열리면 문틀을 지나 복도로 나감')
+        Wd.doorHinge.rotation.y = 0
+        const pos = { x: 0, z: 0 }
+        Wd.slide(pos, -9, 0, 0.24)
+        ok(pos.x === 0, '충돌: 벽 너머로 한 번에 순간이동하지 않음')
+        const pl = fw.HGFP.player
+        pl.toggleView('3p'); const v3 = pl.view === '3p' && pl.body.head.visible && !pl.hands.R.root.visible
+        pl.toggleView('1p'); ok(v3 && !pl.body.head.visible && pl.hands.R.root.visible, '시점 전환: 3인칭은 내 캐릭터 전체, 1인칭은 머리를 숨기고 3D 손 표시')
+      }
       const seen = new Set(), games = new Set()
       let rateIdx = 0, wrongDone = false, reloaded = false, held = false, actIdx = 0, lastAct = 0, lastCatch = ''
       const res = await new Promise((resolve) => {
@@ -181,11 +200,16 @@
             if (!sk.hidden) {
               games.add(sk.querySelector('.sk-title') && sk.querySelector('.sk-title').textContent)
               const want = sk.dataset.want
+              if (!want.startsWith('move:')) for (const k of 'wasd') key('keyup', k)
               if ((want === 'press' || want === 'hold') && !held) { key('keydown', ' '); held = true }
               else if ((want === 'release' || want === 'go' || want === 'none') && held) { key('keyup', ' '); held = false }
-              else if (want === 'left') { key('keydown', 'a'); key('keyup', 'a') }
-              else if (want === 'right') { key('keydown', 'd'); key('keyup', 'd') }
-              else if (want === 'space') { key('keydown', ' '); key('keyup', ' ') }
+              else if (want && want.startsWith('move:')) {
+                // 실시간 보디블로킹: 가야 할 방향 키를 누르고 있고, 나머지는 뗀다
+                const ks = want.slice(5)
+                for (const k of 'wasd') key(ks.includes(k) ? 'keydown' : 'keyup', k)
+                return setTimeout(tick, 15)
+              }
+              else if (want === 'space') { for (const k of 'wasd') key('keyup', k); key('keydown', ' '); key('keyup', ' ') }
               else if (want === 'click') { key('keydown', 'c'); key('keyup', 'c') }
               return setTimeout(tick, 15)
             } else if (held) { key('keyup', ' '); held = false }
@@ -236,7 +260,7 @@
             }
             if ($('#actions.show') && Date.now() - lastAct > 900) {
               lastAct = Date.now()
-              const seq = ['pet', 'treat', 'ball', 'walk', 'stroll', 'stroll', 'walk', 'cert', 'credits']
+              const seq = ['pet', 'treat', 'ball', 'walk', 'walk', 'cert', 'credits']
               const b = $(`#actions [data-act=${seq[Math.min(actIdx, seq.length - 1)]}]`)
               if (b) { b.click(); actIdx++ }
               if ($('[data-cert=close]')) $('[data-cert=close]').click()
@@ -263,6 +287,7 @@
         if (plan.reloadAt) ok(reloaded && S.hw.log.length === S.hw.days, `${tag}: 새로고침 이어하기 후 숙제 기록 유지`)
       }
       ok(!errors.length, `${tag}: 콘솔 오류 없음 ${errors.slice(0, 3).join(' | ')}`)
+      if (plan.main === 'visitor' && S) ok(['perfect', 'good'].includes(S.lessons[1].grade), `${tag}: 실시간 보디블로킹(WASD로 길목 막기) 성공 (${S.lessons[1].grade})`)
       if (res !== 'done') break
     }
   }

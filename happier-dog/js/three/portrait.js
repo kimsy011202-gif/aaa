@@ -20,8 +20,8 @@
       this.trainer = new HG.Human(mini, 'trainer')
       this.trainer.place(0, 0, 0)
       this.cam = new T.PerspectiveCamera(26, 128 / 146, 0.1, 10)
-      this.cam.position.set(0.05, 1.72, 1.15)
-      this.cam.lookAt(0, 1.66, 0)
+      this.cam.position.set(0.05, 1.76, 1.15)
+      this.cam.lookAt(0, 1.7, 0)
       this.t = 0
       this.visible = false
       this.fast = world.FAST
