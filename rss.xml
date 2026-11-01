@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>우리 강아지 행복하개? 3D</title>
+    <link>https://www.1q2w3e4r5t.com/</link>
+    <description>Three.js로 만든 3D 1인칭 반려견 행동교정 시뮬레이션. 관찰 카메라로 문제를 찾고, 훈련사의 방문 코칭과 숙제를 거쳐 해피엔딩까지.</description>
+    <language>ko</language>
+    <lastBuildDate>Sun, 01 Nov 2026 12:00:00 +0900</lastBuildDate>
+    <atom:link href="https://www.1q2w3e4r5t.com/rss.xml" rel="self" type="application/rss+xml" />
+
+    <item>
+      <title>보호자 자유 이동과 1인칭·3인칭 시점 업데이트</title>
+      <link>https://www.1q2w3e4r5t.com/</link>
+      <guid isPermaLink="false">1q2w3e4r5t-2026-11-01-free-movement</guid>
+      <pubDate>Sun, 01 Nov 2026 12:00:00 +0900</pubDate>
+      <description>WASD로 집 안과 산책로를 직접 걸어 다니고, V 키로 1인칭과 3인칭(어깨 너머) 시점을 바꿀 수 있어요. 훈련사와 보호자 캐릭터가 자연스러운 관절 모델로 새로 태어났고, 현관 보디블로킹 실습은 강아지가 달려오는 길목에 직접 서서 막는 실시간 방식이 됐어요.</description>
+    </item>
+
+    <item>
+      <title>우리 강아지 행복하개? 3D 공개</title>
+      <link>https://www.1q2w3e4r5t.com/</link>
+      <guid isPermaLink="false">1q2w3e4r5t-2026-11-01-3d-launch</guid>
+      <pubDate>Sun, 01 Nov 2026 10:00:00 +0900</pubDate>
+      <description>보호자의 눈으로 우리 집 문제견을 바라보는 3D 1인칭 행동교정 시뮬레이션이에요. 클리닉 접수, 관찰 카메라, 훈련사 방문 솔루션, 7~30일 훈련 숙제, 최종 점검과 자유 교감까지 다섯 단계로 진행돼요.</description>
+    </item>
+  </channel>
+</rss>
