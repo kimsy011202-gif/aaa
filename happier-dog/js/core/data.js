@@ -1,0 +1,401 @@
+/* 시나리오 데이터: 설문, 문제 행동 4종의 관찰 카메라 장면·현관 돌발 상황·현장 실습·숙제·최종 점검 대본.
+   문장 안의 {name}, {name:이/가} 같은 자리는 HG.fill이 강아지 이름과 조사로 바꾼다.
+   대사 한 줄 = { who: 'trainer'|'me'|'sys'|'dog', mood?, text }
+   관찰 카메라 장면의 act는 js/director.js의 3D 연출 이름이다. */
+(function () {
+  const HG = (window.HG = window.HG || {})
+
+  const TRAINER = { name: '한결 훈련사', short: '한결' }
+
+  const PHASES = [
+    { id: 'survey', n: 1, label: '클리닉 접수', icon: '📝' },
+    { id: 'cctv', n: 2, label: '관찰 카메라', icon: '📹' },
+    { id: 'visit', n: 3, label: '방문 솔루션', icon: '🚪' },
+    { id: 'homework', n: 4, label: '훈련 숙제', icon: '📅' },
+    { id: 'final', n: 5, label: '최종 점검', icon: '🏅' },
+  ]
+
+  // 3D 강아지 견종: 털색 3단계, 귀 모양, 꼬리 모양, 크기, 주둥이 길이
+  const BREEDS = {
+    golden: { label: '골든리트리버', fur: 0xe8a552, light: 0xf8d699, dark: 0xc07a30, ears: 'flop', tail: 'plume', size: 1.15, snout: 1.1 },
+    maltese: { label: '말티즈', fur: 0xf7f2ea, light: 0xffffff, dark: 0xdcd2c2, ears: 'flop', tail: 'plume', size: 0.72, snout: 0.8 },
+    poodle: { label: '푸들', fur: 0xb5733f, light: 0xd8a06c, dark: 0x82502a, ears: 'flop', tail: 'pom', size: 0.8, snout: 1 },
+    jindo: { label: '진돗개', fur: 0xf2e4c8, light: 0xfff8ea, dark: 0xd3bc96, ears: 'prick', tail: 'curl', size: 1.05, snout: 1.05 },
+    shiba: { label: '시바견', fur: 0xdc8a3e, light: 0xfbecd8, dark: 0xa85d20, ears: 'prick', tail: 'curl', size: 0.9, snout: 0.95 },
+    corgi: { label: '웰시코기', fur: 0xe38d3d, light: 0xfff4e6, dark: 0xb4651f, ears: 'prick', tail: 'stub', size: 0.85, snout: 0.95, short: true },
+    mix: { label: '믹스견', fur: 0xc99c6c, light: 0xf1dcc0, dark: 0x946a40, ears: 'flop', tail: 'plume', size: 0.95, snout: 1 },
+    schnauzer: { label: '슈나우저', fur: 0x8d929c, light: 0xe4e6ea, dark: 0x5f646e, ears: 'flop', tail: 'stub', size: 0.82, snout: 1.15 },
+  }
+
+  /* ---------- 1단계: 설문 ---------- */
+  const AGES = [
+    { id: 'puppy', label: '아기 (1살 미만)', sev: -4 },
+    { id: 'adult', label: '성견 (1~7살)', sev: 0 },
+    { id: 'senior', label: '노견 (8살 이상)', sev: 4 },
+  ]
+
+  const QUESTIONS = [
+    {
+      id: 'freq', q: '문제 행동은 얼마나 자주 나오나요?',
+      options: [
+        { id: 'rare', label: '가끔 (일주일에 1~2번)', sev: 0 },
+        { id: 'often', label: '자주 (일주일에 3~5번)', sev: 10 },
+        { id: 'daily', label: '거의 매일', sev: 20 },
+      ],
+    },
+    {
+      id: 'since', q: '언제부터 그랬나요?',
+      options: [
+        { id: 'new', label: '3개월이 안 됐어요', sev: 0 },
+        { id: 'year', label: '1년 정도 됐어요', sev: 6 },
+        { id: 'long', label: '1년도 훨씬 넘었어요', sev: 12 },
+      ],
+    },
+    {
+      id: 'response', q: '문제 행동이 나오면 나는 주로…',
+      options: [
+        { id: 'scold', label: '"안 돼!" 하고 크게 혼내요', sev: 8 },
+        { id: 'soothe', label: '안아 주고 달래요', sev: 6 },
+        { id: 'ignore', label: '못 본 척해요', sev: 2 },
+        { id: 'mixed', label: '그때그때 달라요', sev: 6 },
+      ],
+    },
+    {
+      id: 'walk', q: '하루 산책 시간은요?',
+      options: [
+        { id: 'none', label: '거의 못 나가요', sev: 10 },
+        { id: 'short', label: '20분 이하', sev: 5 },
+        { id: 'enough', label: '30분 이상', sev: 0 },
+      ],
+    },
+  ]
+
+  /* ---------- 2단계: 관찰 카메라 ---------- */
+  const CAMS = [
+    { id: 'living', name: 'CAM 01 · 거실 천장' },
+    { id: 'entry', name: 'CAM 02 · 현관 다용도실' },
+    { id: 'park', name: 'CAM 03 · 야외 산책로' },
+  ]
+
+  // 대처 방식별 해설 (문제마다 자막만 다르다)
+  const RESPONSE = {
+    scold: { cause: '혼내는 대처가 오히려 불안과 흥분을 키웠어요', tone: 'bad', say: '큰 소리로 혼나면 {name:은/는} 이유를 모른 채 그 상황을 더 무서운 일로 기억해요. 좋지 않아요.' },
+    soothe: { cause: '흥분한 순간의 달래기가 칭찬처럼 전달됐어요', tone: 'warn', say: '달래 주는 마음은 알아요. 그런데 흥분한 순간의 쓰다듬기는 "지금 그대로 해도 돼"라는 칭찬으로 들려요.' },
+    ignore: { cause: null, tone: 'ok', say: '흥분한 순간에 반응하지 않는 건 좋은 출발이에요. 다만 그다음에 무엇을 해야 하는지 알려 주는 단계가 빠져 있어요.' },
+    mixed: { cause: '매번 다른 대처 때문에 {name:이/가} 혼란스러워해요', tone: 'warn', say: '어떤 날은 혼나고 어떤 날은 안기면, {name:은/는} 무엇을 기대해야 할지 몰라요. 일관성이 가장 중요해요.' },
+  }
+
+  // 유대감 부족 장면: 산책이 부족하거나 혼내는 집에서 나온다
+  const BOND_BEAT = {
+    cam: 'living', t: '21:10', tone: 'warn', act: 'bondIgnore',
+    cap: '{name:이/가} 장난감을 물고 왔지만, 보호자는 소파에서 휴대폰만 보고 있어요.',
+    say: '문제 행동만 보시면 안 돼요. 오늘 {name:이/가} 보호자님과 즐겁게 보낸 시간이 몇 분이나 될까요?',
+    signal: '교감 요청 무시',
+  }
+
+  /* ---------- 문제 행동 4종 ----------
+     door.react: 현관문이 열리는 순간의 3D 돌발 행동 (director.doorReact)
+     lessons: 선택 1개 + 실습 2개. 실습 game = block | palm | leash | clicker */
+  const PROBLEMS = {
+    visitor: {
+      label: '외부인 방문 시 현관 돌진·심한 짖음',
+      short: '현관 돌진', icon: '🚪', base: 40,
+      desc: '초인종이 울리거나 손님이 오면 현관으로 돌진해 크게 짖어요.',
+      preview: 'barkRear',
+      cctv: [
+        { cam: 'living', t: '14:02', tone: 'ok', act: 'napRug', cap: '{name:이/가} 거실 러그 위에서 낮잠을 자고 있어요.', say: '평소엔 이렇게 얌전하죠. 문제는 지금부터예요.' },
+        { cam: 'entry', t: '14:05', tone: 'bad', act: 'bellRush', cap: '딩동—. 택배 기사님이 초인종을 눌렀어요.', say: '초인종 한 번에 현관까지 전력 질주해요. 집을 지키는 일을 {name:이/가} 혼자 떠안고 있는 거예요.', signal: '초인종에 즉시 돌진', secondary: true },
+        { response: true, cam: 'entry', t: '14:06', caps: { scold: '보호자가 "조용히 해!" 하고 소리치지만 짖음은 더 커져요.', soothe: '보호자가 {name:을/를} 안아 올려 "괜찮아, 괜찮아" 하고 쓰다듬어요.', ignore: '보호자가 짖는 {name:을/를} 못 본 척하고 택배만 받아요.', mixed: '보호자가 처음엔 달래다가 결국 소리를 질러요.' } },
+        { cam: 'entry', t: '19:30', tone: 'bad', act: 'guestLunge', cap: '저녁에 친구가 놀러 왔어요. {name:이/가} 손님 바짓단을 향해 달려들어요.', say: '이건 위험해요. 짖음이 입질로 넘어가고 있어요. 손님 맞이를 {name}에게 맡겨 버린 결과예요.', signal: '손님에게 입질 시도' },
+        { cam: 'living', t: '19:45', tone: 'warn', act: 'stareGuest', cap: '손님이 소파에 앉은 뒤에도 {name:은/는} 꼼짝 않고 손님을 노려봐요.', say: '꼬리가 뻣뻣하게 굳어 있죠? 쉬고 있는 게 아니라 아직 경계 중이에요.', signal: '굳은 꼬리와 응시' },
+      ],
+      causes: ['초인종 = 침입자라는 공식이 굳어졌어요', '손님 맞이를 보호자가 아닌 {name:이/가} 맡고 있어요', '현관이 {name}의 경비 초소가 됐어요'],
+      door: {
+        react: 'barkCharge', technique: '보디블로킹',
+        cap: '문이 열리자마자 {name:이/가} 훈련사에게 달려들며 짖어요!',
+        block: [
+          { who: 'trainer', mood: 'serious', text: '쉿. 보호자님, 잠깐 그대로 계세요.' },
+          { who: 'sys', text: '훈련사가 미끄러지듯 한 걸음 들어서며 {name}의 앞을 몸으로 막아섭니다.', act: 'trainerBlock' },
+          { who: 'trainer', mood: 'normal', text: '보셨어요? 소리를 지르지도, 눈을 마주치지도 않았어요. 제 공간으로 못 들어오게 몸으로 막았을 뿐이에요.' },
+          { who: 'trainer', mood: 'warm', text: '이걸 보디블로킹이라고 해요. "손님은 내가 맞을게, 너는 쉬어도 돼"라는 뜻이에요. 이제 보호자님 차례예요.' },
+        ],
+      },
+      lessons: [
+        {
+          type: 'choice', scene: 'entry',
+          ask: '{name:이/가} 다시 현관으로 달려오려 해요. 무엇이 가장 중요할까요?',
+          options: [
+            { id: 'a', text: '"조용히 해!" 하고 큰 소리로 제압한다', fb: '보호자님 목소리가 커지면 {name}에겐 같이 짖는 걸로 들려요.' },
+            { id: 'b', text: '{name:과/와} 문 사이에 서서 몸으로 공간을 막는다', ok: true, fb: '정확해요! 문 앞은 보호자님 자리예요.' },
+            { id: 'c', text: '안아 올려서 진정될 때까지 달랜다', fb: '안아 주면 "짖으니까 안아 주네?"로 배워요.' },
+          ],
+        },
+        {
+          type: 'skill', game: 'block', scene: 'entry',
+          ask: '실습 · 보디블로킹 스텝! {name:이/가} 달려오는 쪽으로 A/D(←/→)로 옮겨 서고, 파란 원에 들어오는 순간 Space로 한 발 나서세요.',
+          success: '{name:이/가} 멈춰서 뒷걸음질 치더니 앉았어요.',
+        },
+        {
+          type: 'skill', game: 'clicker', scene: 'entry', target: 'sit',
+          ask: '실습 · 클리커 보상! {name:이/가} 짖지 않고 엉덩이를 붙이는 순간 C(또는 클릭)로 "딸깍!" 하세요.',
+          success: '"딸깍!" 조용히 앉으면 좋은 일이 생긴다는 걸 배웠어요.',
+        },
+      ],
+      homework: {
+        tasks: ['초인종 녹음을 작게 틀고, 차분하면 간식 주기', '현관 앞 보디블로킹·"기다려" 연습 5분', '하루 30분 산책으로 에너지 풀어 주기'],
+        anim: ['sit', 'block', 'walk'],
+        diary: {
+          early: '초인종 소리에 아직 귀가 번쩍 서요. 그래도 짖는 시간이 조금 짧아졌어요.',
+          mid: '초인종이 울리자 {name:이/가} 짖기 전에 보호자님을 먼저 쳐다봤어요!',
+          late: '택배가 와도 {name:은/는} 켄넬 앞에서 하품만 했어요.',
+        },
+        event: {
+          text: '오늘 택배가 세 번이나 왔어요. 세 번째엔 {name:이/가} 다시 현관으로 달려 나갔어요!',
+          options: [
+            { id: 'a', text: '몸으로 문 앞을 막고, 조용해지면 클리커와 간식', ok: true, fb: '피곤한 날에도 같은 규칙! 그게 일관성이에요.' },
+            { id: 'b', text: '지쳐서 "조용히 해!" 하고 소리쳤다', fb: '하루쯤 그럴 수 있어요. 다만 오늘 쌓은 걸 조금 잃었어요.' },
+          ],
+        },
+      },
+      final: {
+        scene: 'entry',
+        pass: '딩동—. 초인종이 울렸지만 {name:은/는} 보호자님을 올려다보며 제자리에 차분히 앉아 있어요.',
+        partial: '{name:이/가} 처음보다는 덜 짖지만, 아직 문 앞으로 몇 걸음 튀어 나와요.',
+      },
+    },
+
+    leash: {
+      label: '산책 시 리드줄 당김·타견 흥분/공격성',
+      short: '리드줄 당김', icon: '🦮', base: 35,
+      desc: '산책만 나가면 줄을 끌고, 다른 강아지를 보면 짖으며 달려들어요.',
+      preview: 'hop',
+      cctv: [
+        { cam: 'entry', t: '07:30', tone: 'warn', act: 'leashExcite', cap: '리드줄을 꺼내자마자 {name:이/가} 현관에서 펄쩍펄쩍 뛰어요.', say: '산책 시작부터 흥분이 최고치예요. 이 상태로 나가면 이미 진 게임이에요.', signal: '출발 전 과흥분' },
+        { cam: 'park', t: '07:35', tone: 'warn', act: 'walkPull', cap: '{name:이/가} 앞장서서 줄을 팽팽하게 끌고 가요. 보호자가 끌려가요.', say: '줄이 빨갛게 팽팽하죠? 산책의 주도권이 {name}에게 넘어가 있어요.', signal: '팽팽한 리드줄', secondary: true },
+        { cam: 'park', t: '07:41', tone: 'warn', act: 'otherFar', cap: '저 멀리 다른 강아지가 산책로로 들어와요.', say: '벌써 몸이 굳었어요. 지금이 바로 거리를 벌려야 할 타이밍이에요.', signal: '다른 개를 응시하며 굳음' },
+        { cam: 'park', t: '07:42', tone: 'bad', act: 'otherLunge', cap: '{name:이/가} 다른 강아지를 향해 짖으며 달려들어요.', say: '통제가 안 되는 상황이에요. 좋지 않아요. 저 상태에선 간식도, 이름도 안 들려요.' },
+        { response: true, cam: 'park', t: '07:43', caps: { scold: '보호자가 줄을 홱 잡아당기며 "안 돼!" 하고 소리쳐요.', soothe: '보호자가 {name:을/를} 번쩍 안아 올려 달래요.', ignore: '보호자가 짖는 {name:을/를} 끌고 그냥 지나가요.', mixed: '보호자가 달랬다가, 줄을 당겼다가 허둥대요.' } },
+      ],
+      causes: ['산책 전부터 흥분이 너무 높아요', '줄이 팽팽해도 앞으로 갈 수 있다고 배웠어요', '다른 개와의 거리가 너무 가까워요'],
+      door: {
+        react: 'dashOut', technique: '출입 통제',
+        cap: '문이 열리자 {name:이/가} 틈으로 튀어 나가려고 돌진해요!',
+        block: [
+          { who: 'trainer', mood: 'serious', text: '나가는 거 아니야. 기다려.' },
+          { who: 'sys', text: '훈련사가 열린 문틈을 몸으로 채우듯 들어서며 {name}의 앞길을 막아요.', act: 'trainerBlock' },
+          { who: 'trainer', mood: 'normal', text: '문이 열리면 나가는 게 당연하다고 배운 거예요. 현관에서 흥분하면 산책 내내 흥분해요.' },
+          { who: 'trainer', mood: 'warm', text: '차분해야 문이 열린다. 이게 산책 교육의 첫 단추예요. 같이 산책로로 나가 볼까요?' },
+        ],
+      },
+      lessons: [
+        {
+          type: 'choice', scene: 'entry',
+          ask: '산책 준비. {name:이/가} 리드줄을 보고 펄쩍펄쩍 뛰어요.',
+          options: [
+            { id: 'a', text: '빨리 줄을 매고 나간다', fb: '흥분한 채로 나가면 그 흥분이 그대로 산책이 돼요.' },
+            { id: 'b', text: '"가자 가자!" 하며 같이 신나 한다', fb: '보호자님이 들뜨면 {name}의 흥분은 두 배가 돼요.' },
+            { id: 'c', text: '흥분이 가라앉을 때까지 기다렸다가 줄을 맨다', ok: true, fb: '정확해요! 기다림이 곧 산책 교육이에요.' },
+          ],
+        },
+        {
+          type: 'skill', game: 'leash', scene: 'park',
+          ask: '실습 · 리드줄 텐션 조절! 걷다가 줄이 붉게 팽팽해지기 전에 Space(또는 마우스)를 눌러 멈춰 서세요. 초록색 J자 줄을 지키는 게 목표예요.',
+          success: '{name:이/가} 뒤를 돌아보고 보호자님 옆으로 돌아왔어요. 줄이 내내 J자예요!',
+        },
+        {
+          type: 'skill', game: 'clicker', scene: 'park', target: 'look',
+          ask: '실습 · 클리커 보상! 다른 강아지가 지나갈 때 {name:이/가} 보호자님을 쳐다보는 순간 C(또는 클릭)로 "딸깍!" 하세요.',
+          success: '"딸깍!" 다른 개 대신 보호자를 보면 좋은 일이 생긴다는 걸 배웠어요.',
+        },
+      ],
+      homework: {
+        tasks: ['출발 전 차분해질 때까지 현관에서 기다리기', '줄이 당겨지면 멈추는 "나무 되기" 10분', '다른 개가 보이면 거리 두고 눈 맞춤 보상'],
+        anim: ['sit', 'walk', 'look'],
+        diary: {
+          early: '아직 줄이 자주 팽팽해져요. 그래도 멈추면 {name:이/가} 뒤를 돌아봐요.',
+          mid: '산책 앞부분 10분은 줄이 느슨했어요! 다른 개를 보고도 한 번만 짖었어요.',
+          late: '{name:이/가} 다른 강아지 옆을 냄새 맡으며 지나갔어요. 줄은 내내 J자였어요.',
+        },
+        event: {
+          text: '산책 중 갑자기 목줄 없는 강아지가 달려왔어요!',
+          options: [
+            { id: 'a', text: '{name:을/를} 번쩍 들어 올리고 소리친다', fb: '놀라셨죠. 다만 들어 올리면 {name:이/가} 더 높은 곳에서 더 크게 짖게 돼요.' },
+            { id: 'b', text: '침착하게 방향을 틀어 거리를 벌린다', ok: true, fb: '위기 상황에서 배운 대로! 정말 잘하셨어요.' },
+          ],
+        },
+      },
+      final: {
+        scene: 'park',
+        pass: '다른 강아지가 지나가도 {name:은/는} 보호자님 옆에서 초록색 J자 줄로 걸어요.',
+        partial: '{name:이/가} 줄을 당기는 횟수는 줄었지만, 다른 개를 보면 아직 몸이 굳어요.',
+      },
+    },
+
+    alone: {
+      label: '분리불안·하울링 (켄넬/하우스 거부)',
+      short: '분리불안', icon: '🏠', base: 42,
+      desc: '보호자가 나가면 울부짖고, 켄넬에 들어가려 하지 않아요.',
+      preview: 'whine',
+      cctv: [
+        { cam: 'living', t: '08:20', tone: 'warn', act: 'followGuardian', cap: '출근 준비를 시작하자 {name:이/가} 보호자를 졸졸 따라다녀요.', say: '벌써 시작됐어요. 외출 준비 소리만으로 긴장이 올라가는 거예요.', signal: '보호자를 졸졸 따라다님' },
+        { cam: 'entry', t: '08:29', tone: 'warn', act: 'bigGoodbye', cap: '보호자가 "금방 올게, 미안해~" 하며 한참 안아 주고 나가요.', say: '보호자님에겐 사랑이지만, {name}에게는 "이제 큰일이 생긴다"는 예고예요.' },
+        { cam: 'entry', t: '08:40', tone: 'bad', act: 'howlDoor', cap: '문이 닫히자 {name:이/가} 고개를 들고 길게 울기 시작해요.', say: '분리불안 증세예요. 좋지 않아요. 이 울음은 떼쓰는 게 아니라 패닉에 가까워요.', signal: '하울링', secondary: true },
+        { cam: 'living', t: '10:15', tone: 'bad', act: 'kennelRefuse', cap: '{name:은/는} 켄넬엔 들어가지 않고, 소파 쿠션을 물어뜯어요.', say: '켄넬이 편한 곳이 아니라 갇히는 곳으로 기억돼 있어요. 물어뜯기는 불안을 혼자 달래려는 행동이에요.', signal: '켄넬 거부·물건 파손' },
+        { response: true, cam: 'entry', t: '18:40', caps: { scold: '귀가한 보호자가 어질러진 쿠션을 보고 크게 혼내요.', soothe: '귀가한 보호자가 "많이 무서웠지~" 하며 한참 안아 줘요.', ignore: '보호자가 귀가 후 아무 말 없이 어질러진 것만 치워요.', mixed: '보호자가 반가워하다가, 어질러진 걸 보고 혼내요.' } },
+      ],
+      causes: ['외출과 귀가가 너무 큰 이벤트가 됐어요', '켄넬이 "안전한 내 방"이 아니에요', '에너지를 풀 곳이 물어뜯기밖에 없어요'],
+      door: {
+        react: 'jumpGreet', technique: '무관심 인사 · 손바닥 거절',
+        cap: '{name:이/가} 보호자님 다리에 매달리더니, 낯선 손님에게도 펄쩍펄쩍 뛰어올라요.',
+        block: [
+          { who: 'sys', text: '훈련사가 한 걸음 들어서며 몸을 옆으로 돌리고, 손바닥을 낮게 펴 보여요.', act: 'trainerBlock' },
+          { who: 'trainer', mood: 'normal', text: '……' },
+          { who: 'sys', text: '반응이 없자 {name:이/가} 네 발을 바닥에 내리고 앉았어요.' },
+          { who: 'trainer', mood: 'normal', text: '현관에서 반가움이 폭발하는 아이들은 이별의 순간에도 똑같이 폭발해요.' },
+          { who: 'trainer', mood: 'warm', text: '만남도 이별도 "별일 아닌 일"로 만들어 주는 것. 그리고 켄넬을 가장 편한 방으로 만드는 것. 그게 오늘 할 일이에요.' },
+        ],
+      },
+      lessons: [
+        {
+          type: 'choice', scene: 'entry',
+          ask: '외출 준비를 해요. {name:이/가} 현관까지 따라왔어요. 인사는 어떻게 할까요?',
+          options: [
+            { id: 'a', text: '"금방 올게~" 하고 꼭 안아 준다', fb: '긴 인사가 "큰일 났다"는 신호가 돼요.' },
+            { id: 'b', text: '{name:이/가} 안 볼 때 몰래 나간다', fb: '몰래 나가면 보호자가 언제 사라질지 몰라서 더 감시하게 돼요.' },
+            { id: 'c', text: '평소처럼 담담하게, 짧게 나간다', ok: true, fb: '맞아요! 외출은 별일 아니라는 걸 태도로 보여 주세요.' },
+          ],
+        },
+        {
+          type: 'skill', game: 'palm', scene: 'living',
+          ask: '실습 · 손바닥 거절 시그널! {name:이/가} 매달리려고 보호자님을 쳐다볼 때(👀) Space(또는 마우스)를 누른 채로 손바닥을 펴서, 앉을 때까지 버텨 주세요.',
+          success: '{name:이/가} 매달리지 않고 스스로 앉았어요.',
+        },
+        {
+          type: 'skill', game: 'clicker', scene: 'living', target: 'kennel',
+          ask: '실습 · 클리커 보상! {name:이/가} 스스로 켄넬에 들어가 엎드리는 순간 C(또는 클릭)로 "딸깍!" 하세요.',
+          success: '"딸깍!" 켄넬은 좋은 일이 생기는 내 방이 됐어요.',
+        },
+      ],
+      homework: {
+        tasks: ['인사 없이 1분 → 5분 → 10분 나갔다 오기', '켄넬(하우스) 교육 10분', '노즈워크 장난감으로 혼자 노는 시간 만들기'],
+        anim: ['sit', 'kennel', 'sniff'],
+        diary: {
+          early: '5분 외출에도 아직 문 앞에서 낑낑거려요. 그래도 하울링은 안 했어요.',
+          mid: '20분 외출 영상을 봤더니 {name:이/가} 노즈워크를 하다가 켄넬에서 잠들었어요!',
+          late: '반나절을 비웠는데 물어뜯은 물건이 하나도 없어요. 귀가 인사도 차분해요.',
+        },
+        event: {
+          text: '급한 일로 4시간이나 집을 비워야 해요.',
+          options: [
+            { id: 'a', text: '산책으로 에너지를 빼고, 켄넬에 노즈워크를 넣어 둔 뒤 담담하게 나간다', ok: true, fb: '완벽한 준비예요. {name:이/가} 잘 버텼어요.' },
+            { id: 'b', text: '미안한 마음에 한참 안아 주고 나간다', fb: '마음은 알아요. 하지만 그날 {name}의 불안은 다시 올라갔어요.' },
+          ],
+        },
+      },
+      final: {
+        scene: 'living',
+        pass: '훈련사와 함께 현관을 나섰다 돌아왔더니, {name:은/는} 켄넬 안에서 편하게 엎드려 기다리고 있어요.',
+        partial: '{name:이/가} 하울링은 멈췄지만, 아직 켄넬 앞을 한참 서성여요.',
+      },
+    },
+
+    guard: {
+      label: '밥그릇/장난감 집착·입질 (리소스 가딩)',
+      short: '리소스 가딩', icon: '🦴', base: 45,
+      desc: '밥그릇이나 장난감 근처에 가면 으르렁거리고 물어요.',
+      preview: 'growl',
+      cctv: [
+        { cam: 'living', t: '18:00', tone: 'warn', act: 'eatGuard', cap: '보호자가 밥그릇 옆을 지나가자 {name:이/가} 몸을 낮추고 그릇을 감싸요.', say: '고개를 숙이고 몸이 굳었죠? "가까이 오지 마"라는 경고예요.', signal: '몸을 낮추고 그릇 감싸기' },
+        { cam: 'living', t: '18:01', tone: 'bad', act: 'growlReach', cap: '보호자가 손을 뻗자 {name:이/가} 낮게 으르렁거려요.', say: '경고가 한 단계 올라갔어요. 이 소리를 무시하면 다음은 입이에요.', signal: '으르렁 경고', secondary: true },
+        { cam: 'living', t: '20:10', tone: 'bad', act: 'snapToy', cap: '장난감을 치우려는 손을 {name:이/가} 덥석 물었어요.', say: '입질까지 나왔어요. 경고를 무시당하는 경험이 쌓이면, 경고 없이 바로 물게 돼요.', signal: '입질' },
+        { response: true, cam: 'living', t: '20:12', caps: { scold: '보호자가 "어디서 으르렁거려!" 하며 밥그릇을 확 빼앗아요.', soothe: '보호자가 놀라 물러나며 "알았어, 알았어" 하고 달래요.', ignore: '보호자가 그냥 피해서 지나가요.', mixed: '보호자가 빼앗았다가, 다음엔 피했다가 해요.' }, says: { scold: '빼앗기는 경험이 쌓일수록 지키려는 마음은 더 커져요. 가장 위험한 대처예요.' } },
+      ],
+      causes: ['다가오는 손 = 빼앗기는 신호가 됐어요', '경고(으르렁)가 무시당한 경험이 있어요', '혼자 지켜야 한다는 불안이 커요'],
+      door: {
+        react: 'guardSlipper', technique: '교환하기',
+        cap: '{name:이/가} 현관의 실내화를 물고, 몸을 낮춘 채 으르렁거려요.',
+        block: [
+          { who: 'trainer', mood: 'serious', text: '보호자님, 절대 손부터 뻗으시면 안 돼요.' },
+          { who: 'sys', text: '훈련사가 무릎을 굽혀 눈높이를 낮추고, {name} 옆으로 간식 하나를 툭 굴려요.', act: 'trainerKneel' },
+          { who: 'sys', text: '{name:이/가} 실내화를 내려놓고 간식 쪽으로 갔어요.' },
+          { who: 'trainer', mood: 'normal', text: '빼앗으려는 손이 바로 입질을 부르는 거예요. 더 좋은 걸 주면 스스로 내려놓아요.' },
+          { who: 'trainer', mood: 'warm', text: '이걸 "교환"이라고 해요. 손이 다가오면 좋은 일이 생긴다고 다시 가르쳐 줄 거예요.' },
+        ],
+      },
+      lessons: [
+        {
+          type: 'choice', scene: 'living',
+          ask: '{name:이/가} 밥을 먹고 있어요. 어떻게 할까요?',
+          options: [
+            { id: 'a', text: '그릇에 손을 넣어 누가 주인인지 보여 준다', fb: '이건 오래된 오해예요. 손이 들어올수록 지키려는 마음만 커져요.' },
+            { id: 'b', text: '멀리서 지나가며 그릇에 맛있는 걸 툭 넣어 준다', ok: true, fb: '바로 그거예요! "사람이 오면 더 좋은 게 생긴다."' },
+            { id: 'c', text: '먹는 동안 옆에서 계속 지켜본다', fb: '빤히 보는 시선도 {name}에겐 압박이에요.' },
+          ],
+        },
+        {
+          type: 'skill', game: 'palm', scene: 'living',
+          ask: '실습 · 손바닥 "기다려" 시그널! 밥그릇을 내려놓기 전, {name:이/가} 보호자님을 쳐다볼 때(👀) Space(또는 마우스)를 누른 채 손바닥을 펴고 앉을 때까지 기다리세요.',
+          success: '{name:이/가} 그릇 앞에서 달려들지 않고 앉아 기다렸어요.',
+        },
+        {
+          type: 'skill', game: 'clicker', scene: 'living', target: 'drop',
+          ask: '실습 · 교환 클리커! "놔" 하고 간식을 보여 주면, {name:이/가} 장난감을 내려놓는 순간 C(또는 클릭)로 "딸깍!" 하세요.',
+          success: '"딸깍!" 장난감을 내려놓으면 더 좋은 게 생긴다는 걸 배웠어요.',
+        },
+      ],
+      homework: {
+        tasks: ['밥그릇 옆을 지나가며 간식 던져 주기', '"놔" 교환 놀이 5회', '손으로 조금씩 밥을 주며 손에 대한 좋은 기억 쌓기'],
+        anim: ['eat', 'drop', 'treat'],
+        diary: {
+          early: '아직 그릇 옆을 지나가면 몸이 굳어요. 그래도 으르렁거리지는 않았어요.',
+          mid: '보호자님이 다가오자 {name:이/가} 꼬리를 흔들며 그릇에서 고개를 들었어요!',
+          late: '{name:이/가} 장난감을 물고 와서 보호자님 손에 스스로 내려놓았어요.',
+        },
+        event: {
+          text: '{name:이/가} 산책 중에 주운 닭뼈를 물고 놓지 않아요!',
+          options: [
+            { id: 'a', text: '입에 손을 넣어 억지로 꺼낸다', fb: '급한 상황인 건 알아요. 하지만 그 순간 쌓은 신뢰가 많이 흔들렸어요.' },
+            { id: 'b', text: '더 맛있는 간식으로 "놔" 교환을 한다', ok: true, fb: '연습한 그대로예요. 위험한 순간에도 교환이 통했어요!' },
+          ],
+        },
+      },
+      final: {
+        scene: 'living',
+        pass: '밥을 먹는 {name} 옆을 훈련사가 지나가요. {name:은/는} 꼬리를 살랑거리며 고개를 들어 보호자님을 봐요.',
+        partial: '{name:이/가} 으르렁거리지는 않지만, 아직 그릇 옆에서 몸이 조금 굳어요.',
+      },
+    },
+  }
+
+  const LINES = {
+    surveyIntro: [
+      { who: 'sys', text: '따뜻한 오후, 우리 집 거실.' },
+      { who: 'me', text: '(우리 강아지, 이대로 괜찮을까…? 행동교정 클리닉에 사연을 보내 보자.)' },
+    ],
+    cctvIntro: [
+      { who: 'trainer', mood: 'normal', text: '안녕하세요, 보호자님. 반려견 행동 교정 훈련사 한결입니다.' },
+      { who: 'trainer', mood: 'thinking', text: '사연 잘 읽었어요. 말로 듣는 것보다 직접 보는 게 정확해요. 집 안과 산책로에 관찰 카메라 세 대를 설치해 두었어요.' },
+      { who: 'trainer', mood: 'normal', text: '{name}의 하루를 같이 보면서, 문제가 보이면 [📌 문제 포착] 버튼을 눌러 주세요.' },
+    ],
+    cctvOutro: [{ who: 'trainer', mood: 'thinking', text: '영상 잘 봤어요. 정리해 볼게요.' }],
+    cctvVisit: [
+      { who: 'trainer', mood: 'warm', text: '{name:은/는} 나쁜 개가 아니에요. 어떻게 해야 하는지 몰랐을 뿐이에요.' },
+      { who: 'trainer', mood: 'serious', text: '그리고 이건 보호자님이 함께 바뀌어야 풀려요. 제가 직접 찾아갈게요.' },
+    ],
+    homeworkGive: [{ who: 'trainer', mood: 'normal', text: '오늘 정말 잘하셨어요. 그런데 한 번 했다고 바로 바뀌진 않아요.' }],
+    homeworkStart: [{ who: 'trainer', mood: 'warm', text: '완벽하지 않아도 괜찮아요. 매일 조금씩, 꾸준히가 제일 중요해요. 그날 다시 올게요!' }],
+    ending: [
+      { who: 'trainer', mood: 'warm', text: '{name:은/는} 처음부터 나쁜 개가 아니었어요. 원하는 걸 알려 주는 사람이 필요했을 뿐이에요.' },
+      { who: 'trainer', mood: 'warm', text: '이제 보호자님이 알려 주는 법을 아시잖아요. {name:과/와} 행복한 시간 보내세요!' },
+    ],
+  }
+
+  const MESSAGES = {
+    first: '숙제 첫날이에요! 완벽하지 않아도 돼요. 매일 조금씩이요. 🐾',
+    mid: '벌써 절반 왔어요. {name:이/가} 달라지는 게 느껴지시죠? 지금이 제일 중요한 고비예요.',
+    last: '내일 점검하러 갈게요. 그동안 정말 고생 많으셨어요!',
+    zero: '오늘은 숙제를 못 했어요. {name:이/가} 심심한지 현관 앞을 자꾸 서성여요.',
+  }
+
+  HG.data = { TRAINER, PHASES, BREEDS, AGES, QUESTIONS, CAMS, RESPONSE, BOND_BEAT, PROBLEMS, LINES, MESSAGES }
+})()

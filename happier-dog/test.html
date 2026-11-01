@@ -2,344 +2,278 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>우리, 더 행복해지개 — 테스트</title>
+<title>우리 강아지 행복하개? 3D — 자동 테스트</title>
 <style>
-  body { font: 14px/1.5 'Malgun Gothic', sans-serif; margin: 16px; background: #fffaf2; color: #3b2a1e; }
-  h1 { font-size: 20px; } h2 { font-size: 16px; margin-top: 22px; }
-  .pass { color: #22743f; } .fail { color: #c0392b; font-weight: bold; }
-  #summary { font-size: 18px; font-weight: bold; padding: 8px 12px; border-radius: 10px; background: #eee; display: inline-block; }
-  table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 3px 8px; }
-  iframe { width: 1280px; height: 800px; border: 2px solid #ddd; margin-top: 10px; }
+  body { font-family: 'Malgun Gothic', sans-serif; margin: 16px; color: #333; }
+  pre { white-space: pre-wrap; font-size: 13px; }
+  .pass { color: #2a8a4a; } .fail { color: #c33; font-weight: bold; }
+  #summary { font-size: 20px; font-weight: bold; margin: 8px 0; }
+  iframe { width: 1100px; height: 660px; border: 2px solid #ddd; margin-top: 10px; }
 </style>
 </head>
 <body>
-<h1>자동 테스트</h1>
-<p>규칙 단위 테스트 → 모든 선택 경로 시뮬레이션 → 실제 화면 클릭 E2E 순서로 실행해요. E2E는 같은 출처가 필요해서 로컬 서버(<code>python -m http.server</code>)로 열어야 해요.</p>
+<h1>우리 강아지 행복하개? 3D — 자동 테스트</h1>
+<p>로컬 서버(<code>python -m http.server</code>)로 열어야 E2E가 돌아요. <code>?e2e=0</code>이면 단위 테스트만.</p>
 <div id="summary">실행 중…</div>
-<div id="out"></div>
+<pre id="out"></pre>
 <iframe id="frame" title="게임"></iframe>
-
-<script src="js/art.js"></script>
-<script src="js/data.js"></script>
-<script src="js/rules.js"></script>
-<script src="js/observe.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="js/core/josa.js"></script>
+<script src="js/core/data.js"></script>
+<script src="js/core/rules.js"></script>
+<script src="js/director.js"></script>
 <script>
-(async function () {
-  const { rules: R, data: D } = HG
+  const D = HG.data
+  const R = HG.rules
   const out = document.getElementById('out')
-  let pass = 0, fail = 0
-  const section = (t) => out.insertAdjacentHTML('beforeend', `<h2>${t}</h2>`)
+  let passed = 0, failed = 0
   function ok(cond, msg) {
-    cond ? pass++ : fail++
-    out.insertAdjacentHTML('beforeend', `<div class="${cond ? 'pass' : 'fail'}">${cond ? '✔' : '✘'} ${msg}</div>`)
-    return cond
+    const line = document.createElement('div')
+    line.className = cond ? 'pass' : 'fail'
+    line.textContent = (cond ? '✔ ' : '✘ ') + msg
+    out.append(line)
+    cond ? passed++ : failed++
   }
-  const clone = (o) => JSON.parse(JSON.stringify(o))
+  const PIDS = Object.keys(D.PROBLEMS)
+  const combos = (qs) => qs.reduce((acc, q) => acc.flatMap((a) => q.options.map((o) => ({ ...a, [q.id]: o.id }))), [{}])
+  const mkState = (problem, answers, extra = [], age = 'adult', name = '보리') => R.newState({ name, breed: 'golden', age, problem, extra }, answers)
 
-  // 상담을 끝낸 상태를 규칙 함수만으로 만든다
-  function consult(problem, answers, age = 'young', desc = '') {
-    const S = { dog: { name: '하루', breed: 'golden', age, problem }, flags: {}, answers: {}, stats: R.initialStats(problem, age) }
-    const found = R.detectAnswers(desc, problem)
-    for (const [q, o] of Object.entries(found)) R.applyAnswer(S, q, o)
-    for (const qid of R.questionQueue(problem)) if (!S.answers[qid]) R.applyAnswer(S, qid, answers[qid])
+  /* ---------- 1. 데이터 ---------- */
+  function walkStrings(o, fn, path = '') {
+    if (typeof o === 'string') return fn(o, path)
+    if (Array.isArray(o)) return o.forEach((v, i) => walkStrings(v, fn, path + '[' + i + ']'))
+    if (o && typeof o === 'object') Object.entries(o).forEach(([k, v]) => walkStrings(v, fn, path + '.' + k))
+  }
+  for (const name of ['보리', '콩', '루루', 'Max']) {
+    const bad = []
+    walkStrings(D, (s, path) => { if (/[{}]/.test(HG.fill(s, { name }))) bad.push(path) })
+    ok(!bad.length, `이름 "${name}"으로 모든 대사의 {자리}가 채워짐 ${bad.slice(0, 3).join(', ')}`)
+  }
+  ok(HG.fill('{name:이/가}', { name: '콩' }) === '콩이' && HG.fill('{name:이/가}', { name: '보리' }) === '보리가', '조사 처리 (콩이 / 보리가)')
+  ok(HG.fill('{name:과/와}', { name: '콩' }) === '콩과' && HG.fill('{name:을/를}', { name: '보리' }) === '보리를', '조사 처리 (콩과 / 보리를)')
+  const GAMES = ['block', 'palm', 'leash', 'clicker']
+  for (const id of PIDS) {
+    const P = D.PROBLEMS[id]
+    ok(P.lessons.length === 3 && P.lessons.filter((l) => l.type === 'skill').length === 2, `${id}: 선택 1 + 실습 2`)
+    ok(P.lessons.filter((l) => l.type === 'skill').every((l) => GAMES.includes(l.game) && (l.game !== 'clicker' || ['sit', 'look', 'kennel', 'drop'].includes(l.target))), `${id}: 실습 종류·클리커 목표가 올바름`)
+    ok(P.lessons.filter((l) => l.type === 'choice').every((l) => l.options.filter((o) => o.ok).length === 1), `${id}: 선택지 정답이 하나씩`)
+    ok(P.homework.event.options.filter((o) => o.ok).length === 1, `${id}: 중간 고비 정답 하나`)
+    ok(P.homework.tasks.length === R.TASKS_PER_DAY && P.homework.anim.length === R.TASKS_PER_DAY, `${id}: 하루 숙제 ${R.TASKS_PER_DAY}개 + 3D 연습 연출`)
+    ok(P.cctv.filter((b) => b.secondary).length === 1, `${id}: 대표 장면(secondary) 하나`)
+    ok(P.cctv.every((b) => D.CAMS.some((c) => c.id === b.cam)), `${id}: 모든 장면이 CAM 01~03 중 하나`)
+  }
+  const allGames = new Set(PIDS.flatMap((id) => D.PROBLEMS[id].lessons.filter((l) => l.game).map((l) => l.game)))
+  ok(GAMES.every((g) => allGames.has(g)), '실습 4종(보디블로킹·손바닥·리드줄·클리커)이 모두 쓰임')
+
+  // 3D 연출 이름이 director.js에 실제로 있는지 (생성만 하고 실행하지 않음)
+  const DR = HG.Director({}, {})
+  const acts = new Set(PIDS.flatMap((id) => D.PROBLEMS[id].cctv.map((b) => (b.response ? 'response' : b.act))).concat([D.BOND_BEAT.act]))
+  ok([...acts].every((a) => typeof DR.ACTS[a] === 'function'), `관찰 카메라 연출 ${acts.size}종이 모두 구현됨 ${[...acts].filter((a) => !DR.ACTS[a]).join(',')}`)
+  const blockActs = new Set(PIDS.flatMap((id) => D.PROBLEMS[id].door.block.filter((l) => l.act).map((l) => l.act)))
+  ok([...blockActs].every((a) => typeof DR[a] === 'function'), `훈련사 시범 연출(${[...blockActs].join(', ')})이 구현됨`)
+  const drSrc = HG.Director.toString()
+  ok(PIDS.every((id) => drSrc.includes(`'${D.PROBLEMS[id].door.react}'`)), '현관 돌발 상황 4종이 모두 구현됨')
+
+  /* ---------- 2. 설문 → 심각도 · 숙제 기간 ---------- */
+  const all = combos(D.QUESTIONS)
+  for (const id of PIDS) {
+    const days = new Set()
+    let bad = 0
+    for (const age of D.AGES) for (const a of all) {
+      const sev = R.severity({ problem: id, age: age.id, extra: [] }, a)
+      const d = R.homeworkDays(sev)
+      if (sev < 0 || sev > 100 || ![7, 14, 21, 30].includes(d)) bad++
+      days.add(d)
+    }
+    ok(!bad, `${id}: 모든 설문 조합(${all.length * 3})에서 심각도 0~100, 기간 7/14/21/30일`)
+    ok(days.has(7) && days.has(30), `${id}: 가장 가벼우면 7일, 가장 심하면 30일`)
+  }
+  const sevOf = (freq) => R.severity({ problem: 'visitor', age: 'adult', extra: [] }, { freq, since: 'new', response: 'ignore', walk: 'enough' })
+  ok(sevOf('rare') < sevOf('often') && sevOf('often') < sevOf('daily'), '자주 나올수록 심각도가 오름')
+  ok(R.severity({ problem: 'visitor', age: 'adult', extra: ['leash', 'alone'] }, {}) > R.severity({ problem: 'visitor', age: 'adult', extra: [] }, {}), '문제가 겹치면 심각도가 오름')
+
+  /* ---------- 3. 관찰 카메라 장면 ---------- */
+  {
+    const base = { freq: 'often', since: 'year', response: 'scold', walk: 'short' }
+    const S = mkState('visitor', base, ['guard'])
+    const b = R.cctvBeats(S)
+    ok(b.every((x) => x.cap && x.say && x.cam && x.act), '모든 장면에 자막·해설·카메라·3D 연출이 있음')
+    ok(b.some((x) => x.extraOf === 'guard'), '함께 고른 문제의 대표 장면이 붙음')
+    ok(b.some((x) => x.act === 'bondIgnore'), '산책 부족·혼내기면 유대감 장면이 나옴')
+    ok(b.find((x) => x.act === 'response').response === 'scold', '대처 장면은 설문 대처 방식을 따름')
+    const idx = b.findIndex((x) => x.signal)
+    const r1 = R.catchSignal(S, idx, b[idx]), r2 = R.catchSignal(S, idx, b[idx])
+    ok(r1.ok && r2.dup && S.caught.length === 1, '같은 신호는 한 번만 포착')
+  }
+
+  /* ---------- 4. 숙제 · 건너뛰기 · 판정 ---------- */
+  function play(problem, answers, res, rate) {
+    const S = mkState(problem, answers)
+    D.PROBLEMS[problem].lessons.forEach((l, i) => R.applyLesson(S, i, l.type === 'skill' ? { grade: res.grade } : { tries: res.tries }))
+    S.snap = { ...S.g }
+    R.startHomework(S, S.days)
+    R.skipRemaining(S, rate)
     return S
   }
-  const CALM = { r_body: 'distance', r_history: 'none', d_react: 'greet', d_freq: 'sometimes', j_when: 'home', j_people: 'mixed', g_what: 'bowl', g_signal: 'stiff', a_time: 'short', a_goodbye: 'calm', walk: 'w2', rest: 'good', response: 'away', health: 'ok' }
-  const HARD = { r_body: 'fear', r_history: 'attacked', d_react: 'fear', d_freq: 'often', j_when: 'play', j_people: 'accept', g_what: 'chew', g_signal: 'bite', a_time: 'long', a_goodbye: 'big', walk: 'w0', rest: 'follow', response: 'scold', health: 'sudden' }
-
-  /* ---------- 1. 규칙 단위 테스트 ---------- */
-  section('1. 규칙 단위 테스트')
-  ok(HG.fill('{name:이/가}', { name: '하루' }) === '하루가' && HG.fill('{name:이/가}', { name: '콩' }) === '콩이', '조사 처리: 하루가 / 콩이')
-  ok(HG.fill('{w:으로/로}', { w: '관리' }) === '관리로' && HG.fill('{w:으로/로}', { w: '공간' }) === '공간으로' && HG.fill('{w:으로/로}', { w: '마을' }) === '마을로', '조사 처리: 으로/로 (ㄹ받침 포함)')
-  ok(R.detectProblem('산책하다 다른 강아지를 보면 짖고 달려들어요') === 'reactive', '자유 서술 → 산책 반응 분류')
-  ok(R.detectProblem('택배 기사가 초인종을 누르면 계속 짖어요') === 'doorbell', '자유 서술 → 초인종 분류')
-  ok(R.detectProblem('밥그릇 근처에 가면 으르렁거려요') === 'resource', '자유 서술 → 자원 지키기 분류')
-  ok(R.detectProblem('그냥 좀 이상해요') === null, '근거가 없으면 분류하지 않고 직접 고르게 함')
-  const pre = R.detectAnswers('산책하다 다른 강아지를 보면 무서워서 짖어요. 산책은 하루 한 번 하고, 그럴 때 혼내요.', 'reactive')
-  ok(pre.walk === 'w1' && pre.response === 'scold' && pre.r_body === 'fear', '서술 속 답변 추출: 산책 하루 한 번 / 혼냄 / 두려움 → 다시 묻지 않음')
-
-  const sCalm = consult('reactive', CALM), sHard = consult('reactive', HARD)
-  const aCalm = R.analysis(sCalm), aHard = R.analysis(sHard)
-  ok(JSON.stringify(aCalm.hypotheses.map((h) => h.id)) !== JSON.stringify(aHard.hypotheses.map((h) => h.id)), '답변이 다르면 원인 분석(가설 목록)이 달라짐')
-  ok(aHard.hypotheses.some((h) => h.id === 'pain') && aHard.pro, '갑작스러운 변화 → 통증 가설 + 전문가 권고')
-  ok(aHard.types.includes('anxious') && !aCalm.types.includes('anxious'), '불안 신호 답변 → 불안·방어형 추정')
-  ok(R.activeTypes({ dog: { problem: 'reactive', age: 'young' }, answers: {}, flags: {} }).length === 0, '정보가 부족하면 행동 유형은 "분석 중"')
-  ok(aHard.facts.every((t) => typeof t === 'string') && aHard.hypotheses.every((h) => h.strength >= 1 && h.strength <= 3), '사실과 가설을 분리하고 가설엔 근거 강도 표시')
-  ok(R.rankStrategies(sHard)[0].id === 'A', '물림·불안 사례 → 거리 확보 전략이 1순위')
-  ok(R.rankStrategies(consult('jumping', { ...CALM, walk: 'w0' }))[0].id === 'D', '산책 부족 사례 → 산책·활동 전략이 1순위')
-
-  const sT = consult('reactive', CALM); sT.strategy = 'A'; sT.base = clone(sT.stats); sT.tr = { picks: [] }
-  const r1 = R.applyChoice(sT, D.TRAINING.reactive.rounds[0].choices[0])
-  const r1b = R.applyChoice(sT, D.TRAINING.reactive.rounds[0].choices[0])
-  ok(JSON.stringify(r1) === JSON.stringify(r1b), '같은 상태 + 같은 선택 → 항상 같은 결과')
-  ok(r1.notes.some((n) => n.includes('전략')) && r1.delta.progress === 18, '선택한 전략과 맞는 대응 → 진척 +6 보너스')
-  const hot = clone(sT); hot.stats.excite = 85
-  const r2 = R.applyChoice(hot, D.TRAINING.reactive.rounds[0].choices[1])
-  ok(r2.delta.progress === 7 && r2.notes.some((n) => n.includes('절반')), '흥분도 80 이상이면 간식·신호 효과 절반')
-  const trustTest = clone(sT); trustTest.strategy = 'A'
-  const big = { fx: { trust: 20, progress: 1 }, tags: ['A'], kind: 'good' }
-  ok(R.applyChoice(trustTest, big).delta.trust === 8, '신뢰도는 한 번에 최대 +8')
-  const punish = D.TRAINING.reactive.rounds[1].choices[2]
-  const sP = Object.assign(clone(sHard), { strategy: 'A', tr: { picks: [] } }); sP.stats.anxiety = 40 // 상한(100)에 막히지 않게
-  const rp = R.applyChoice(sP, punish)
-  ok(rp.delta.anxiety > punish.fx.anxiety, '불안·방어형에게 처벌 → 불안이 더 크게 오름')
-  const ex = R.applyChoice(sT, { fx: { excite: -10 }, kind: 'good' })
-  ok(ex.delta.excite === -10 && !('anxiety' in ex.delta), '흥분도가 내려가도 불안도는 따로 움직임')
-  const danger = clone(sT); danger.stats.anxiety = 85; danger.tr = { picks: [] }
-  ok(R.risk(danger.stats, {}) === 'high', '불안 85 → 위험 수준 높음')
-  ok(R.choicesFor(danger, D.TRAINING.jumping.rounds[1]).some((c) => (c.flags || []).includes('stop')), '위험 수준 높음 + 종료 선택지 없음 → 안전 종료 선택지 자동 추가')
-  ok(R.choicesFor(sT, D.TRAINING.jumping.rounds[1]).every((c) => c !== D.SAFE_EXIT), '위험하지 않으면 자동 안전 선택지 없음')
-
-  ok(R.detectProblem('출근하고 혼자 있으면 하울링하고 방석을 물어뜯어요') === 'alone', '자유 서술 → 분리불안 분류')
-  ok(R.detectAnswers('출근하면 9시간 혼자 있어요', 'alone').a_time === 'long' && R.detectAnswers('하루 2시간 정도 혼자 있어요', 'alone').a_time === 'short', '혼자 있는 시간 추출 (9시간 → 길다, 2시간 → 짧다)')
-
-  /* ---------- 관찰 카메라 영상 생성 ---------- */
-  section('1-2. 관찰 카메라 영상 생성')
-  const OBS = HG.observe
-  for (const problem of Object.keys(D.PROBLEMS)) {
-    const a = OBS.before(consult(problem, HARD)), b = OBS.before(consult(problem, HARD)), c = OBS.before(consult(problem, CALM))
-    ok(JSON.stringify(a) === JSON.stringify(b), `[${problem}] 같은 신청 내용 → 같은 영상`)
-    ok(JSON.stringify(a.map((e) => e.cap + e.dog.mood)) !== JSON.stringify(c.map((e) => e.cap + e.dog.mood)), `[${problem}] 신청 값이 다르면 영상 속 행동·자막이 달라짐`)
-    ok(a.length >= 5 && a.every((e) => e.cap && e.say && e.cam && !/\{|undefined/.test(e.cap + e.say)), `[${problem}] 장면 ${a.length}개, 자막·해설 모두 채워짐`)
-    ok(a.filter((e) => e.signal).length >= 2, `[${problem}] 포착할 문제 신호 ${a.filter((e) => e.signal).length}개`)
-    ok(a.some((e) => e.tone === 'bad') && c.filter((e) => e.tone === 'bad').length < a.filter((e) => e.tone === 'bad').length, `[${problem}] 어려운 사연일수록 '좋지 않아요' 장면이 많음`)
-    for (const g of ['great', 'part', 'retry']) {
-      const af = OBS.after(consult(problem, CALM), g)
-      if (!(af.length === 4 && af.every((e) => !/\{|undefined/.test(e.cap + e.say)))) ok(false, `[${problem}] 2주 후 영상(${g}) 생성 실패`)
-    }
+  const heavy = { freq: 'daily', since: 'long', response: 'scold', walk: 'none' }
+  const light = { freq: 'rare', since: 'new', response: 'ignore', walk: 'enough' }
+  for (const id of PIDS) for (const ans of [heavy, light]) {
+    const tag = `${id}/${ans === heavy ? '심함' : '가벼움'}`
+    const best = play(id, ans, { tries: 1, grade: 'perfect' }, 1)
+    ok(R.evaluate(best).grade === 'great' && best.hw.log.length === best.hw.days, `${tag}: 완벽히 하면 대성공`)
+    ok(R.evaluate(play(id, ans, { tries: 1, grade: 'good' }, 0.7)).pass, `${tag}: 실습 잘하고 70% 이행하면 합격`)
+    const low = play(id, ans, { tries: 2, grade: 'miss' }, 0.4)
+    ok(!R.evaluate(low).pass, `${tag}: 40%만 하면 재점검`)
+    R.retryRound(low)
+    R.skipRemaining(low, 0.7)
+    ok(low.round === 2 && R.evaluate(low).pass, `${tag}: 추가 ${R.EXTRA_DAYS}일 숙제 후 합격`)
   }
-  const sAl = consult('alone', HARD)
-  ok(OBS.before(sAl).some((e) => /분리불안/.test(e.say) && e.dog.mood === 'howl'), '분리불안: 하울링 장면에서 "분리불안 증세" 해설')
-  ok(OBS.before(consult('alone', CALM)).every((e) => e.dog.mood !== 'howl'), '분리불안: 가벼운 사연이면 하울링 대신 서성이기')
-  ok(OBS.after(sAl, 'great')[2].tone === 'good' && OBS.after(sAl, 'retry')[2].tone === 'warn', '2주 후 영상이 평가 결과에 따라 달라짐')
 
-  /* ---------- 2. 모든 선택 경로 시뮬레이션 ---------- */
-  section('2. 모든 선택 경로 시뮬레이션 (문제 4 × 상담 프로필 2 × 전략 4 × 모든 선택 조합)')
-  function play(S0, path) {
-    const S = clone(S0)
-    S.base = clone(S.stats); S.tr = { picks: [], variant: null, stopped: false }
-    for (let i = 0; i < 3; i++) {
-      if (i === 2) S.tr.variant = R.finaleVariant(S.stats)
-      const round = R.roundAt(S, i)
-      const choices = R.choicesFor(S, round)
-      const c = choices[path[i] % choices.length]
-      const res = R.applyChoice(S, c)
-      S.stats = res.stats
-      S.tr.picks.push({ kind: c.kind, flags: c.flags || [] })
-      if ((c.flags || []).includes('stop')) { S.tr.stopped = true; break }
-    }
-    return { S, ev: R.evaluate(S) }
-  }
-  const table = []
-  let bestGreat = true, worstRetry = true, invalid = 0, hwOk = true
-  for (const problem of Object.keys(D.PROBLEMS)) {
-    for (const [pname, prof] of [['차분', CALM], ['어려움', HARD]]) {
-      const S0 = consult(problem, prof)
-      const counts = { great: 0, part: 0, retry: 0 }
-      for (const strategy of ['A', 'B', 'C', 'D']) {
-        S0.strategy = strategy
-        for (let a = 0; a < 5; a++) for (let b = 0; b < 5; b++) for (let c = 0; c < 4; c++) {
-          const { S, ev } = play(S0, [a, b, c])
-          counts[ev.grade]++
-          if (Object.values(S.stats).some((v) => v < 0 || v > 100 || !Number.isInteger(v))) invalid++
-          if (ev.homework.length !== 3 || ev.homework.some((h) => /\{|undefined/.test(h.t + h.d))) hwOk = false
-        }
-        // 전략에 맞는 좋은 대응만 고르는 경로 / 나쁜 대응만 고르는 경로
-        const pickBy = (kinds, prefer) => { const S = clone(S0); S.base = clone(S.stats); S.tr = { picks: [], stopped: false }
-          for (let i = 0; i < 3; i++) { if (i === 2) S.tr.variant = R.finaleVariant(S.stats)
-            const ch = R.choicesFor(S, R.roundAt(S, i))
-            const c = ch.find((x) => kinds.includes(x.kind) && prefer(x)) || ch.find((x) => kinds.includes(x.kind)) || ch[0]
-            const res = R.applyChoice(S, c); S.stats = res.stats; S.tr.picks.push({ kind: c.kind, flags: c.flags || [] })
-            if ((c.flags || []).includes('stop')) { S.tr.stopped = true; break } }
-          return R.evaluate(S).grade }
-        if (prof === CALM && pickBy(['good'], (x) => (x.tags || []).includes(strategy) && !(x.flags || []).includes('stop')) !== 'great') { bestGreat = false; out.insertAdjacentHTML('beforeend', `<div class="fail">대성공 불가: ${problem} / 전략 ${strategy}</div>`) }
-        if (pickBy(['bad'], () => true) !== 'retry') worstRetry = false
-      }
-      table.push(`<tr><td>${D.PROBLEMS[problem].short}</td><td>${pname}</td><td>${counts.great}</td><td>${counts.part}</td><td>${counts.retry}</td></tr>`)
-      ok(counts.great > 0 && counts.part > 0 && counts.retry > 0, `${D.PROBLEMS[problem].short}·${pname}: 세 가지 평가가 모두 나올 수 있음`)
-    }
-  }
-  out.insertAdjacentHTML('beforeend', `<table><tr><th>문제</th><th>상담</th><th>대성공</th><th>부분 성공</th><th>재훈련</th></tr>${table.join('')}</table>`)
-  ok(invalid === 0, '모든 경로에서 상태값이 0~100 정수 범위 유지')
-  ok(hwOk, '모든 경로에서 숙제 3개, 빈 토큰 없음')
-  ok(bestGreat, '차분한 사례 + 전략에 맞는 좋은 대응만 → 모든 전략에서 대성공')
-  ok(worstRetry, '나쁜 대응만 → 재훈련 필요')
+  /* ---------- 5. E2E: 실제 3D 화면을 클릭·키 입력해서 끝까지 ---------- */
+  const PLANS = [
+    { name: '콩', breed: 'shiba', age: 'puppy', problems: ['leash'], main: 'leash', answers: { freq: 'rare', since: 'new', response: 'ignore', walk: 'enough' }, manualDays: 99, tasks: 3, wrongFirst: true, expect: 7 },
+    { name: '보리', breed: 'golden', age: 'adult', problems: ['visitor', 'guard'], main: 'visitor', answers: { freq: 'often', since: 'year', response: 'soothe', walk: 'short' }, manualDays: 2, tasks: 2, rates: ['0.7'], reloadAt: 2 },
+    { name: '루루', breed: 'maltese', age: 'senior', problems: ['alone'], main: 'alone', answers: { freq: 'daily', since: 'long', response: 'scold', walk: 'none' }, manualDays: 0, rates: ['1'], expect: 30 },
+    { name: '두부', breed: 'jindo', age: 'adult', problems: ['guard'], main: 'guard', answers: { freq: 'often', since: 'year', response: 'mixed', walk: 'short' }, manualDays: 0, rates: ['0.4', '1'], expectRetry: true },
+  ]
+  const only = new URLSearchParams(location.search).get('only')
 
-  /* ---------- 3. 실제 화면 E2E ---------- */
-  section('3. 실제 화면 클릭 E2E')
-  if (location.protocol === 'file:') {
-    ok(false, 'file:// 에서는 iframe 접근이 막혀 E2E를 건너뜀 — python -m http.server 로 열어 주세요')
-  } else {
-    localStorage.removeItem('hg.save.v1')
-    localStorage.removeItem('hg.records.v1')
+  async function e2e() {
+    if (location.protocol === 'file:') return ok(false, 'file:// 에서는 iframe 접근이 막혀 E2E를 건너뜀 — python -m http.server 로 열어 주세요')
     const frame = document.getElementById('frame')
-    const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-    let W, doc, errors = []
-    async function load() {
-      await new Promise((res) => { frame.onload = res; frame.src = 'classic.html?t=' + Date.now() })
-      W = frame.contentWindow; doc = W.document
-      W.addEventListener('error', (e) => errors.push(e.message))
-      const ce = W.console.error.bind(W.console); W.console.error = (...a) => { errors.push(a.join(' ')); ce(...a) }
-      await sleep(100)
-    }
-    const $ = (s) => doc.querySelector(s)
-    const $$ = (s) => Array.from(doc.querySelectorAll(s))
-    const click = async (el) => { if (!el) throw new Error('클릭할 요소 없음'); el.dispatchEvent(new W.MouseEvent('pointerdown', { bubbles: true })); el.click(); await sleep(60) }
-    const st = () => W.HG.game.state
-    const visible = (el) => !!el && !el.hidden && W.getComputedStyle(el).display !== 'none' && el.getClientRects().length > 0
-
-    async function run(problem, desc, picks, strategyPick, reloadMid) {
-      await load()
-      ok(visible($('#title')) && $('[data-act="new"]'), `[${problem}] 시작 화면 표시`)
-      await click($('[data-act="new"]'))
-      ok(st().phase === 'intake' && !visible($('#title')), `[${problem}] 새 상담 시작 → 접수 화면`)
-      await click($('#intakeForm button[type=submit]'))
-      ok(st().phase === 'intake' && $('#formErr').textContent.length > 0, `[${problem}] 이름 없이 제출하면 안내 표시`)
-      const name = $('#dogName'); name.value = '보리'; name.dispatchEvent(new W.Event('input', { bubbles: true }))
-      const beforeDog = $('#dog').innerHTML
-      await click($('[data-field="breed"] [data-v="shiba"]'))
-      await click($('[data-field="age"] [data-v="puppy"]'))
-      ok($('#dog').innerHTML !== beforeDog, `[${problem}] 견종을 바꾸면 강아지 모습이 바로 바뀜`)
-      await click($('#intakeForm button[type=submit]'))
-      ok(st().phase === 'describe' && st().dog.name === '보리' && st().dog.breed === 'shiba', `[${problem}] 강아지 정보 입력 → 다음 단계`)
-      $('#descText').value = desc
-      await click($('#descForm button[type=submit]'))
-      if (st().phase === 'describe') await click($(`[data-problem="${problem}"]`))
-      ok(st().phase === 'interview' && st().dog.problem === problem, `[${problem}] 문제 행동 접수 → 상담 질문 시작`)
-      ok(!st().iv.queue.some((q) => st().prefilled.includes(q)), `[${problem}] 이미 말한 내용(${st().prefilled.join(', ') || '없음'})은 다시 묻지 않음`)
-      // 자유 입력으로 한 번 답해 본다 (매칭 안 되면 선택지 유지)
-      $('#ansText').value = '음… 잘 모르겠네요'
-      const idxBefore = st().iv.idx
-      await click($('#ansForm button[type=submit]'))
-      ok(st().iv.idx === idxBefore && $$('#dock .choice').length > 0, `[${problem}] 해석할 수 없는 자유 입력 → 같은 질문 유지, 선택지로 안내`)
-      let guard = 0
-      while (!st().iv.done && guard++ < 10) {
-        const prev = JSON.stringify(st().stats) + st().iv.idx
-        doc.dispatchEvent(new W.KeyboardEvent('keydown', { key: '1', bubbles: true })); await sleep(60)
-        if (JSON.stringify(st().stats) + st().iv.idx === prev) await click($$('#dock .choice')[0])
+    for (const plan of PLANS) {
+      if (only && plan.main !== only) continue
+      const errors = []
+      const load = (url) => new Promise((res) => { frame.onload = res; frame.src = url })
+      const hook = () => {
+        const w = frame.contentWindow
+        w.addEventListener('error', (e) => errors.push(e.message))
+        w.addEventListener('unhandledrejection', (e) => errors.push(String(e.reason && e.reason.stack || e.reason)))
       }
-      ok(st().iv.done && $('[data-act="analysis"]'), `[${problem}] 숫자 키로 상담 질문 모두 응답`)
-      await click($('[data-act="analysis"]'))
-      ok(st().phase === 'analysis' && visible($('#board')) && $('#board').textContent.includes('확인된 사실') && $('#board').textContent.includes('가설'), `[${problem}] 행동 분석: 사실/가설 구분 표시`)
-      await click($('[data-act="strategy"]'))
-      ok($('[data-act="train"]').disabled && $$('.s-card').length === 4, `[${problem}] 전략 4개 표시, 고르기 전엔 진행 불가`)
-      await click($(`.s-card[data-pick="${strategyPick}"]`))
-      ok(!$('[data-act="train"]').disabled && $(`.s-card[data-pick="${strategyPick}"]`).getAttribute('aria-pressed') === 'true', `[${problem}] 전략 ${strategyPick} 직접 선택`)
-      await click($('[data-act="train"]'))
-      ok(st().phase === 'training' && st().strategy === strategyPick && $('#stage').dataset.scene === D.PROBLEMS[problem].scene, `[${problem}] 선택한 전략으로 실전 훈련 시작 (장면: ${D.PROBLEMS[problem].scene})`)
-      ok($('#stStrategy').textContent === D.STRATEGIES[strategyPick].name, `[${problem}] 상태창에 현재 전략 표시`)
-      await click($('[data-act="round"]'))
-      for (let i = 0; i < 3; i++) {
-        if (st().phase !== 'training') break
-        if (reloadMid && i === 1) {
-          const snap = JSON.stringify({ i: st().tr.i, view: st().tr.view, stats: st().stats })
-          await load()
-          ok(visible($('#title')) && $('[data-act="resume"]'), `[${problem}] 새로고침 → 이어하기 버튼`)
-          await click($('[data-act="resume"]'))
-          ok(JSON.stringify({ i: st().tr.i, view: st().tr.view, stats: st().stats }) === snap, `[${problem}] 이어하기 → 훈련 회차·상태값 그대로 복원`)
+      await load('index.html?fast=1&t=' + Date.now())
+      hook()
+      frame.contentWindow.localStorage.removeItem('hg.3d.v1')
+      const seen = new Set(), games = new Set()
+      let rateIdx = 0, wrongDone = false, reloaded = false, held = false, actIdx = 0, lastAct = 0, lastCatch = ''
+      const res = await new Promise((resolve) => {
+        const t0 = Date.now()
+        const tick = async () => {
+          const w = frame.contentWindow, doc = frame.contentDocument
+          if (!w || !doc || !w.HGFP) return setTimeout(tick, 40)
+          const $ = (s) => doc.querySelector(s)
+          const S = w.HGFP.S
+          if (Date.now() - t0 > 420000) return resolve(`timeout: phase=${S && S.phase} dlg=${$('#dialog').hidden ? '-' : $('#dlgText').textContent.slice(0, 30)} panel=${$('#panel').className} skill=${$('#skill').hidden ? '-' : $('#skill').dataset.want} await=${$('#app').dataset.await}`)
+          if (S) seen.add(S.phase)
+          const key = (type, k) => doc.dispatchEvent(new w.KeyboardEvent(type, { key: k, bubbles: true }))
+          try {
+            if (!$('#credits').hidden) return resolve('done')
+            if ($('#wipe').classList.contains('in')) return setTimeout(tick, 30)
+            if (!$('#title').hidden) { ((reloaded && $('[data-t=resume]')) || $('[data-t=new]')).click(); return setTimeout(tick, 60) }
+            if (plan.reloadAt && !reloaded && S && S.phase === 'homework' && S.hw && S.hw.day === plan.reloadAt + 1 && $('.panel.notebook')) {
+              reloaded = true
+              await load('index.html?fast=1&t=' + Date.now())
+              hook()
+              ok(!!frame.contentDocument.querySelector('[data-t=resume]'), `${plan.main}: 새로고침 후 이어하기 버튼`)
+              return setTimeout(tick, 60)
+            }
+            // 실습 미니게임: data-want를 보고 키를 누른다
+            const sk = $('#skill')
+            if (!sk.hidden) {
+              games.add(sk.querySelector('.sk-title') && sk.querySelector('.sk-title').textContent)
+              const want = sk.dataset.want
+              if ((want === 'press' || want === 'hold') && !held) { key('keydown', ' '); held = true }
+              else if ((want === 'release' || want === 'go' || want === 'none') && held) { key('keyup', ' '); held = false }
+              else if (want === 'left') { key('keydown', 'a'); key('keyup', 'a') }
+              else if (want === 'right') { key('keydown', 'd'); key('keyup', 'd') }
+              else if (want === 'space') { key('keydown', ' '); key('keyup', ' ') }
+              else if (want === 'click') { key('keydown', 'c'); key('keyup', 'c') }
+              return setTimeout(tick, 15)
+            } else if (held) { key('keyup', ' '); held = false }
+            if (!$('#modal').hidden) {
+              const rb = $('[data-rate="' + (plan.rates || ['0.7'])[rateIdx] + '"]')
+              if (rb) { rateIdx++; rb.click() } else if ($('[data-hw=next]')) $('[data-hw=next]').click()
+              return setTimeout(tick, 60)
+            }
+            const sv = $('.panel.survey')
+            if (sv) {
+              const page = sv.querySelector('.sv-page').textContent[0]
+              if (page === '1') {
+                const inp = sv.querySelector('#svName'); inp.value = plan.name; inp.dispatchEvent(new w.Event('input'))
+                doc.querySelector(`[data-breed=${plan.breed}]`).click()
+                doc.querySelector(`[data-age=${plan.age}]`).click()
+              } else if (page === '2') {
+                for (const p of plan.problems) { const b = doc.querySelector(`[data-problem=${p}]:not(.on)`); if (b) b.click() }
+                const m = doc.querySelector(`[data-main=${plan.main}]:not(.on)`); if (m) m.click()
+              } else if (page === '3') for (const [q, o] of Object.entries(plan.answers)) doc.querySelector(`[data-q=${q}][data-o=${o}]`).click()
+              const nx = doc.querySelector('[data-nav=next]') || doc.querySelector('[data-nav=submit]')
+              if (nx && !nx.disabled) nx.click()
+              return setTimeout(tick, 60)
+            }
+            if ($('[data-hw=accept]')) { $('[data-hw=accept]').click(); return setTimeout(tick, 60) }
+            const nb = $('.panel.notebook:not(.ff)')
+            if (nb && !$('#dialog').classList.contains('waiting')) {
+              if (S.hw.day <= plan.manualDays) {
+                const tasks = [...nb.querySelectorAll('[data-task]')]
+                const on = tasks.filter((t) => t.classList.contains('on')).length
+                if (on < plan.tasks) tasks.find((t) => !t.classList.contains('on')).click()
+                else nb.querySelector('[data-hw=finish]').click()
+              } else nb.querySelector('[data-hw=skip]').click()
+              return setTimeout(tick, 60)
+            }
+            if ($('#choices.show')) {
+              const btns = [...doc.querySelectorAll('#choices button')]
+              let i = w.HGFP.hint
+              if (plan.wrongFirst && !wrongDone && S.phase === 'visit') { wrongDone = true; i = (i + 1) % btns.length }
+              btns[i].click()
+              return setTimeout(tick, 60)
+            }
+            if ($('#app').dataset.await === 'knob') { $('#knobBtn').click(); return setTimeout(tick, 60) }
+            const alert = $('#ccCams .alert')
+            if (alert) { alert.click(); return setTimeout(tick, 60) }
+            if (S && S.phase === 'cctv' && !$('#cctv').hidden && $('#ccCap').textContent && $('#dialog.waiting')) {
+              const k = $('#ccCap').textContent
+              if (lastCatch !== k) { lastCatch = k; $('#ccCatch').click() }
+            }
+            if ($('#actions.show') && Date.now() - lastAct > 900) {
+              lastAct = Date.now()
+              const seq = ['pet', 'treat', 'ball', 'walk', 'stroll', 'stroll', 'walk', 'cert', 'credits']
+              const b = $(`#actions [data-act=${seq[Math.min(actIdx, seq.length - 1)]}]`)
+              if (b) { b.click(); actIdx++ }
+              if ($('[data-cert=close]')) $('[data-cert=close]').click()
+            }
+            if ($('#dialog.waiting')) { $('#dlgBox').click(); return setTimeout(tick, 30) }
+          } catch (err) { errors.push('driver: ' + err.message) }
+          setTimeout(tick, 40)
         }
-        const before = JSON.stringify(st().stats)
-        const btns = $$('#dock .choice')
-        ok(btns.length >= 2 && btns.length <= 5, `[${problem}] ${i + 1}회차 선택지 ${btns.length}개`)
-        const want = picks[i]
-        const order = W.HG.game.state && btns.map((b) => b.querySelector('.txt').textContent)
-        const roundChoices = R.choicesFor(st(), R.roundAt(st(), st().tr.i))
-        const target = roundChoices.find((c) => c.kind === want) || roundChoices[0]
-        const idx = order.indexOf(R.f(st(), target.t))
-        await click(btns[idx])
-        const p = st().tr.picks[st().tr.picks.length - 1]
-        ok(p.kind === target.kind && before !== JSON.stringify(st().stats) && $('#dock .outcome .deltas'), `[${problem}] ${i + 1}회차 '${target.kind}' 대응 → 상태값 변화와 이유 표시`)
-        const next = $('[data-act="next"]') || $('[data-act="finish"]')
-        await click(next)
+        tick()
+      })
+      const S = frame.contentWindow.HGFP && frame.contentWindow.HGFP.S
+      const tag = `E2E ${plan.main} (${plan.name})`
+      ok(res === 'done', `${tag}: 크레딧까지 도달 (${res})`)
+      ok(['cctv', 'visit', 'homework', 'final', 'ending'].every((p) => seen.has(p)), `${tag}: 5단계 + 엔딩 모두 거침 (${[...seen].join('→')})`)
+      ok(games.size >= 2, `${tag}: 실습 미니게임 ${games.size}종 수행 (${[...games].join(', ')})`)
+      if (S) {
+        ok(S.phase === 'done' && S.result && S.result.pass, `${tag}: 합격 후 자유 교감·크레딧 (${S.result && S.result.label}, 교정도 ${S.g.progress})`)
+        ok(S.lessons.length === 3 && S.lessons.every(Boolean), `${tag}: 현장 실습 3개 기록 (${S.lessons.map((l) => l.grade || 'tries' + l.tries).join(', ')})`)
+        if (plan.expect) ok(S.days === plan.expect, `${tag}: 숙제 기간 ${S.days}일 (기대 ${plan.expect})`)
+        if (plan.expectRetry) ok(S.round === 2, `${tag}: 불합격 → 추가 숙제 → 합격 (round ${S.round})`)
+        if (plan.wrongFirst) ok(S.lessons[0].tries === 2, `${tag}: 오답 후 재선택 기록`)
+        if (plan.manualDays >= 99) ok(!S.hw.skipped && S.hw.log.every((d) => d.done === 3), `${tag}: 하루씩 모든 숙제 직접 수행`)
+        ok(S.caught.length > 0, `${tag}: 관찰 카메라 신호 포착 ${S.caught.length}개`)
+        if (plan.reloadAt) ok(reloaded && S.hw.log.length === S.hw.days, `${tag}: 새로고침 이어하기 후 숙제 기록 유지`)
       }
-      ok(st().phase === 'result' && visible($('#board')), `[${problem}] 결과 화면 표시`)
-      const grade = $('#board .grade').textContent
-      ok(['대성공', '부분 성공', '재훈련 필요'].includes(grade), `[${problem}] 평가: ${grade}`)
-      ok($$('#board .homework li').length === 3 && $('#board').textContent.includes('다음 훈련 목표'), `[${problem}] 맞춤형 숙제 3가지 + 다음 목표`)
-      ok($$('#board .timeline li').length === st().tr.picks.length, `[${problem}] 선택별 결과 설명 표시`)
-      await click($('[data-act="records"]'))
-      ok($$('.record').length >= 1, `[${problem}] 이전 기록에 저장됨`)
-      await click($('[data-act="close"]'))
-      await click($('[data-act="again"]'))
-      ok(st().phase === 'intake' && $('#dogName').value === '보리', `[${problem}] 다음 상담 시작 → 같은 강아지 정보 채워짐`)
-      return grade
-    }
-
-    async function runObserve(problem, plan) {
-      await load()
-      await click($('[data-act="observe-new"]'))
-      ok(st().mode === 'observe' && st().phase === 'apply' && $('#board').textContent.includes('사연 신청서'), `[관찰·${problem}] 관찰 카메라 모드 → 사연 신청서`)
-      await click($('[data-act="apply-submit"]'))
-      ok(st().phase === 'apply' && /비어 있어요/.test($('#board').textContent), `[관찰·${problem}] 빈 신청서는 제출되지 않음`)
-      const nm = $('#applyName'); nm.value = '콩이'; nm.dispatchEvent(new W.Event('input', { bubbles: true }))
-      await click($('[data-af="breed"][data-v="maltese"]'))
-      await click($(`[data-af="problem"][data-v="${problem}"]`))
-      for (const qid of R.questionQueue(problem)) {
-        const btns = $$(`[data-af="q:${qid}"]`)
-        await click(btns[plan === 'hard' ? btns.length - 1 : 0])
-      }
-      await click($('[data-act="apply-submit"]'))
-      ok(st().phase === 'observe' && visible($('#cctv')) && st().dog.problem === problem, `[관찰·${problem}] 신청 → 관찰 카메라 화면`)
-      await click($('[data-act="ob-start"]'))
-      const ob = () => st().ob
-      let guard = 0
-      while (!ob().done && guard++ < 15) {
-        const e = ob().events[ob().i]
-        ok($('#cCap').textContent === e.cap && $('#bubbleText').textContent.length > 0 && $('#cDog .dog').dataset.mood === e.dog.mood, `[관찰·${problem}] 장면 ${ob().i + 1}: 자막·해설·강아지 행동 표시 (${e.dog.mood})`)
-        if (e.signal) { doc.dispatchEvent(new W.KeyboardEvent('keydown', { key: 's', bubbles: true })); await sleep(40) }
-        await click($('[data-act="ob-next"]'))
-      }
-      const total = ob().events.filter((e) => e.signal).length
-      ok(ob().done && ob().found.length === total, `[관찰·${problem}] 신호 포착 ${ob().found.length}/${total} (S 키)`)
-      await click($('[data-act="ob-done"]'))
-      ok(st().phase === 'analysis' && $('#board').textContent.includes('관찰 카메라에서 확인된 장면'), `[관찰·${problem}] 진단 브리핑에 영상 근거 표시`)
-      await click($('[data-act="strategy"]'))
-      await click($('.s-card'))
-      await click($('[data-act="train"]'))
-      ok(st().phase === 'training' && /영상 잘 봤어요/.test(st().line.text) && !visible($('#cctv')), `[관찰·${problem}] 훈련사 방문 장면`)
-      await click($('[data-act="round"]'))
-      for (let i = 0; i < 3 && st().phase === 'training'; i++) {
-        const rc = R.choicesFor(st(), R.roundAt(st(), st().tr.i))
-        const target = rc.find((c) => c.kind === (plan === 'hard' ? 'bad' : 'good')) || rc[0]
-        const btns = $$('#dock .choice')
-        await click(btns[btns.map((b) => b.querySelector('.txt').textContent).indexOf(R.f(st(), target.t))])
-        await click($('[data-act="next"]') || $('[data-act="finish"]'))
-      }
-      ok(st().phase === 'after' && st().ob.kind === 'after' && visible($('#cctv')), `[관찰·${problem}] 훈련 후 → 2주 후 재촬영`)
-      await click($('[data-act="ob-start"]'))
-      guard = 0
-      while (!st().ob.done && guard++ < 8) await click($('[data-act="ob-next"]'))
-      await click($('[data-act="ob-done"]'))
-      ok(st().phase === 'result' && $('#board').textContent.includes('관찰 카메라 전후 비교') && $$('#board .homework li').length === 3, `[관찰·${problem}] 결과: 전후 비교 + 숙제 (${$('#board .grade').textContent})`)
-      return $('#board .grade').textContent
-    }
-
-    try {
-      const g1 = await run('reactive', '산책하다 다른 강아지를 보면 너무 흥분해서 짖고 달려들어요. 산책은 하루 한 번 해요.', ['good', 'good', 'good'], 'A', true)
-      const g2 = await run('doorbell', '택배 기사가 초인종을 누르면 현관으로 달려가서 계속 짖어요', ['bad', 'bad', 'bad'], 'B', false)
-      await run('jumping', '퇴근하고 들어오면 너무 흥분해서 뛰어올라요', ['good', 'safe', 'safe'], 'C', false)
-      await run('resource', '그냥 좀 걱정돼요', ['good', 'safe', 'good'], 'D', false)
-      const og = []
-      for (const p of Object.keys(D.PROBLEMS)) og.push(await runObserve(p, p === 'doorbell' ? 'hard' : 'easy'))
-      await load()
-      await click($('[data-act="records"]'))
-      ok($$('.record').length >= 9 && $('#board').textContent.includes('📹'), '관찰 카메라 기록도 이전 기록에 함께 저장')
-      ok(og[1] === '재훈련 필요', `관찰 모드: 어려운 사연 + 나쁜 대응 → ${og[1]}`)
-      ok(g1 !== g2, `좋은 대응만 한 경우(${g1})와 나쁜 대응만 한 경우(${g2})의 평가가 다름`)
-      // 키보드: 숫자 키로 전략 카드 고르기
-      ok(errors.length === 0, `게임 화면 콘솔 오류 없음 ${errors.length ? '— ' + errors.join(' | ') : ''}`)
-      const imgs = $$('img').filter((i) => !i.complete || !i.naturalWidth)
-      ok(imgs.length === 0, '깨진 이미지 없음 (이미지는 모두 인라인 SVG)')
-    } catch (e) {
-      ok(false, 'E2E 중단: ' + e.message)
+      ok(!errors.length, `${tag}: 콘솔 오류 없음 ${errors.slice(0, 3).join(' | ')}`)
+      if (res !== 'done') break
     }
   }
 
-  const s = document.getElementById('summary')
-  s.textContent = `통과 ${pass} / 실패 ${fail}`
-  s.style.background = fail ? '#ffd9d0' : '#d9f3e2'
-  document.title = `TEST pass=${pass} fail=${fail}`
-})()
+  const runE2E = new URLSearchParams(location.search).get('e2e') !== '0'
+  ;(runE2E ? e2e() : Promise.resolve()).catch((e) => ok(false, 'E2E 예외: ' + e.message)).then(() => {
+    const s = document.getElementById('summary')
+    s.textContent = `${failed ? '실패' : '통과'}: ${passed}개 통과, ${failed}개 실패`
+    s.className = failed ? 'fail' : 'pass'
+    document.title = s.textContent
+  })
 </script>
 </body>
 </html>

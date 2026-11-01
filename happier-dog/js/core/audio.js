@@ -1,0 +1,128 @@
+/* Web Audio API로 즉석 합성하는 효과음. 오디오 파일이 하나도 없다.
+   브라우저 자동재생 정책 때문에 첫 클릭·키 입력 뒤에야 AudioContext를 만든다. */
+(function () {
+  const HG = (window.HG = window.HG || {})
+  let ctx = null
+  let master = null
+  let noiseBuf = null
+  let muted = false
+  try { muted = localStorage.getItem('hg.mute') === '1' } catch (e) {}
+
+  let unlocked = false
+  const unlock = () => { unlocked = true }
+  window.addEventListener('pointerdown', unlock, { once: true, capture: true })
+  window.addEventListener('keydown', unlock, { once: true, capture: true })
+
+  function ac() {
+    if (!unlocked || muted) return null
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext
+      if (!AC) return null
+      ctx = new AC()
+      master = ctx.createGain()
+      master.gain.value = 0.8
+      master.connect(ctx.destination)
+      noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
+      const d = noiseBuf.getChannelData(0)
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+    }
+    if (ctx.state === 'suspended') ctx.resume()
+    return ctx
+  }
+
+  // 기본 음: 오실레이터 + 엔벨로프
+  function tone(freq, dur, { type = 'sine', vol = 0.12, at = 0, slide = 0, attack = 0.012 } = {}) {
+    const c = ac()
+    if (!c) return
+    const t = c.currentTime + at
+    const o = c.createOscillator()
+    const g = c.createGain()
+    o.type = type
+    o.frequency.setValueAtTime(freq, t)
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t + dur)
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(vol, t + attack)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+    o.connect(g).connect(master)
+    o.start(t)
+    o.stop(t + dur + 0.05)
+  }
+
+  // 잡음 + 필터: 짖음의 거친 숨, 클리커의 딸깍, 휘익 소리
+  function noise(dur, { vol = 0.2, at = 0, type = 'bandpass', freq = 1000, q = 1, sweep = 0 } = {}) {
+    const c = ac()
+    if (!c) return
+    const t = c.currentTime + at
+    const src = c.createBufferSource()
+    src.buffer = noiseBuf
+    const f = c.createBiquadFilter()
+    f.type = type
+    f.frequency.setValueAtTime(freq, t)
+    if (sweep) f.frequency.exponentialRampToValueAtTime(Math.max(40, freq + sweep), t + dur)
+    f.Q.value = q
+    const g = c.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.006)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+    src.connect(f).connect(g).connect(master)
+    src.start(t, Math.random() * 0.5)
+    src.stop(t + dur + 0.05)
+  }
+
+  // 멍! 한 번: 짧게 떨어지는 성대음 + 거친 숨
+  function woof(at = 0, pitch = 1) {
+    tone(520 * pitch, 0.13, { type: 'sawtooth', vol: 0.09, at, slide: -300 * pitch, attack: 0.005 })
+    tone(260 * pitch, 0.14, { type: 'square', vol: 0.05, at, slide: -120 * pitch, attack: 0.005 })
+    noise(0.11, { vol: 0.12, at, freq: 900 * pitch, q: 2, sweep: -500 })
+  }
+
+  HG.sfx = {
+    get muted() { return muted },
+    toggle() {
+      muted = !muted
+      try { localStorage.setItem('hg.mute', muted ? '1' : '0') } catch (e) {}
+      return muted
+    },
+    click: () => tone(660, 0.07, { type: 'triangle', vol: 0.07 }),
+    tick: () => tone(1250, 0.03, { vol: 0.025 }),
+    ok: () => tone(560, 0.16, { type: 'triangle', vol: 0.09 }),
+    good: () => { tone(660, 0.12, { type: 'triangle' }); tone(880, 0.18, { type: 'triangle', at: 0.1 }) },
+    bad: () => { tone(330, 0.18, { type: 'sawtooth', vol: 0.04 }); tone(262, 0.24, { type: 'sawtooth', vol: 0.04, at: 0.14 }) },
+    // 딩동~: 배음을 겹친 두 음
+    bell: () => {
+      ;[[988, 0], [784, 0.42]].forEach(([f, at]) => {
+        tone(f, 0.9, { vol: 0.12, at })
+        tone(f * 2, 0.5, { vol: 0.03, at })
+        tone(f * 3.01, 0.3, { vol: 0.015, at })
+      })
+    },
+    bark: (n = 2, pitch = 1) => { for (let i = 0; i < n; i++) woof(i * 0.22, pitch * (1 - i * 0.04)) },
+    growl: () => {
+      tone(95, 0.9, { type: 'sawtooth', vol: 0.05, slide: -15, attack: 0.08 })
+      noise(0.9, { vol: 0.05, type: 'lowpass', freq: 400, q: 4 })
+    },
+    whine: () => { tone(900, 0.4, { vol: 0.05, slide: -260 }); tone(840, 0.45, { vol: 0.05, slide: -300, at: 0.45 }) },
+    howl: () => { tone(420, 1.6, { type: 'triangle', vol: 0.07, slide: 260, attack: 0.25 }); tone(840, 1.4, { vol: 0.02, slide: 500, attack: 0.3 }) },
+    // 훈련용 클리커: 금속판이 튕기는 두 번의 딸깍
+    clicker: () => {
+      noise(0.025, { vol: 0.35, type: 'highpass', freq: 3500, q: 0.7 })
+      tone(3200, 0.03, { type: 'square', vol: 0.05 })
+      noise(0.02, { vol: 0.25, type: 'highpass', freq: 4200, q: 0.7, at: 0.05 })
+    },
+    // 제지: 휘익 + 쿵
+    block: () => {
+      noise(0.28, { vol: 0.18, freq: 500, q: 1.2, sweep: 2200 })
+      tone(90, 0.3, { vol: 0.16, slide: -40, at: 0.12, attack: 0.005 })
+    },
+    whoosh: () => noise(0.35, { vol: 0.12, freq: 300, q: 0.8, sweep: 1800 }),
+    // 교정 성공 차임벨
+    chime: () => [1047, 1319, 1568, 2093].forEach((f, i) => { tone(f, 0.6, { vol: 0.07, at: i * 0.09 }); tone(f * 2, 0.3, { vol: 0.015, at: i * 0.09 }) }),
+    fanfare: () => [523, 659, 784, 1047].forEach((n, i) => tone(n, 0.24, { type: 'triangle', at: i * 0.12 })),
+    door: () => { noise(0.5, { vol: 0.05, freq: 300, q: 6, sweep: 200 }); tone(140, 0.12, { type: 'square', vol: 0.04 }) },
+    latch: () => { noise(0.04, { vol: 0.2, type: 'highpass', freq: 2500 }); tone(600, 0.05, { type: 'square', vol: 0.03 }) },
+    step: () => noise(0.07, { vol: 0.05, type: 'lowpass', freq: 260, q: 1 }),
+    crunch: () => { for (let i = 0; i < 3; i++) noise(0.05, { vol: 0.08, freq: 2400, q: 2, at: i * 0.08 }) },
+    bounce: () => tone(220, 0.12, { vol: 0.08, slide: -80 }),
+    pop: () => tone(880, 0.08, { vol: 0.06, slide: 400 }),
+  }
+})()

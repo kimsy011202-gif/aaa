@@ -1,4 +1,4 @@
-/* 1인칭 모드 규칙. DOM에 접근하지 않는 순수 함수만 두어 test-fp.html에서 그대로 검증한다.
+/* 게임 규칙. DOM·Three.js에 접근하지 않는 순수 함수만 두어 test.html에서 그대로 검증한다.
    무작위 요소가 없어서 같은 설문 + 같은 선택이면 항상 같은 결과가 나온다.
 
    게이지 3종 (0~100)
@@ -7,7 +7,7 @@
    - stress   스트레스: 높을수록 문제 행동이 쉽게 터진다 */
 (function () {
   const HG = (window.HG = window.HG || {})
-  const D = HG.fp.data
+  const D = HG.data
 
   const PASS = 70
   const GREAT = 88
@@ -19,7 +19,7 @@
 
   function ctx(S) {
     const p = D.PROBLEMS[S.dog.problem]
-    return { name: S.dog.name, breed: (HG.art.BREEDS[S.dog.breed] || {}).label || '', short: p ? p.short : '' }
+    return { name: S.dog.name, breed: (D.BREEDS[S.dog.breed] || {}).label || '', short: p ? p.short : '' }
   }
   const f = (S, text) => HG.fill(text, ctx(S))
 
@@ -92,11 +92,10 @@
       if (!b.response) return { ...b }
       const R = D.RESPONSE[r] || D.RESPONSE.mixed
       return {
-        cam: b.cam, t: b.t, tone: R.tone, prop: b.prop || null,
+        cam: b.cam, t: b.t, tone: R.tone, response: r,
+        act: 'response',
         cap: b.caps[r] || b.caps.mixed,
         say: (b.says && b.says[r]) || R.say,
-        dog: { mood: S.dog.problem === 'guard' && r === 'scold' ? 'guard' : R.dog, x: 46 },
-        guardian: { mood: R.guardian, x: 70 },
         signal: r === 'ignore' ? null : '보호자의 잘못된 대처',
       }
     })
@@ -118,9 +117,9 @@
   }
 
   /* ---------- 3단계: 현장 솔루션 ---------- */
-  // choice: tries = 몇 번째에 맞혔는지(1이 최고). timing: grade = perfect|good|miss
+  // choice: tries = 몇 번째에 맞혔는지(1이 최고). skill(실습): grade = perfect|good|miss
   function lessonScore(lesson, res) {
-    if (lesson.type === 'timing') {
+    if (lesson.type === 'skill') {
       return res.grade === 'perfect' ? { progress: 13, bond: 5, stress: -6 }
         : res.grade === 'good' ? { progress: 9, bond: 3, stress: -4 }
           : { progress: 3, bond: 0, stress: 0 }
@@ -244,7 +243,7 @@
     return f(S, pass ? p.final.pass : p.final.partial)
   }
 
-  HG.fp.rules = {
+  HG.rules = {
     PASS, GREAT, TASKS_PER_DAY, EXTRA_DAYS, clamp, f,
     severity, homeworkDays, severityLabel, initialGauges, newState, addGauges,
     cctvBeats, catchSignal, lessonScore, applyLesson,
