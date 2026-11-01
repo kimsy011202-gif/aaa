@@ -176,7 +176,7 @@
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
     let W, doc, errors = []
     async function load() {
-      await new Promise((res) => { frame.onload = res; frame.src = 'index.html?t=' + Date.now() })
+      await new Promise((res) => { frame.onload = res; frame.src = 'classic.html?t=' + Date.now() })
       W = frame.contentWindow; doc = W.document
       W.addEventListener('error', (e) => errors.push(e.message))
       const ce = W.console.error.bind(W.console); W.console.error = (...a) => { errors.push(a.join(' ')); ce(...a) }

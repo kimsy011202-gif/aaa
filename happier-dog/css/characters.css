@@ -1,0 +1,205 @@
+/* 캐릭터 애니메이션 (강아지·훈련사·보호자 SVG의 표정·자세, 공용 키프레임).
+   classic.html과 1인칭 index.html이 함께 쓴다. */
+/* ================= 캐릭터 애니메이션 ================= */
+.dog-svg g, .person-svg g { transform-box: view-box; }
+
+/* 강아지 기본 */
+.dog-svg .d-all { transform-origin: 150px 280px; }
+.dog-svg .d-body { transform-origin: 150px 278px; animation: breathe 3.2s ease-in-out infinite; }
+.dog-svg .d-head { transform-origin: 150px 170px; transition: transform 0.45s cubic-bezier(0.3, 1.3, 0.5, 1); }
+.dog-svg .d-tail { transform-origin: 198px 256px; animation: wag 0.8s ease-in-out infinite; }
+.dog-svg .d-ear-l { transform-origin: 112px 82px; transition: transform 0.4s; }
+.dog-svg .d-ear-r { transform-origin: 188px 82px; transition: transform 0.4s; }
+.dog-svg .d-eyes { transform-origin: 150px 113px; animation: blink 4.8s infinite; }
+.dog-svg .d-eye { transform-box: fill-box; transform-origin: center; transition: transform 0.3s; }
+.dog-svg .d-pupil { transition: transform 0.35s; }
+.dog-svg .d-sclera { opacity: 0; transition: opacity 0.3s; }
+.dog-svg .d-brow { transform-box: fill-box; transform-origin: center; transition: transform 0.35s; }
+.dog-svg .m { display: none; }
+.dog-svg .d-tongue { transform-box: fill-box; transform-origin: top center; animation: pant 0.5s ease-in-out infinite; }
+.dog-svg .d-lick { transform-box: fill-box; transform-origin: center; transform: scale(0); }
+
+.dog[data-mood='happy'] .m-smile,
+.dog[data-mood='excited'] .m-smile { display: inline; }
+.dog[data-mood='happy'] .d-head { animation: headBob 2.6s ease-in-out infinite; }
+
+.dog[data-mood='excited'] .d-tail { animation: wagFast 0.26s ease-in-out infinite; }
+.dog[data-mood='excited'] .d-all { animation: hop 0.6s ease-in-out infinite; }
+.dog[data-mood='excited'] .d-ear-l { animation: flapL 0.6s ease-in-out infinite; }
+.dog[data-mood='excited'] .d-ear-r { animation: flapR 0.6s ease-in-out infinite; }
+
+.dog[data-mood='calm'] .m-closed,
+.dog[data-mood='curious'] .m-closed,
+.dog[data-mood='alert'] .m-closed,
+.dog[data-mood='sniff'] .m-closed { display: inline; }
+.dog[data-mood='calm'] .d-eye { transform: scaleY(0.62); }
+.dog[data-mood='calm'] .d-tail { animation: wagSlow 1.8s ease-in-out infinite; }
+.dog[data-mood='calm'] .d-body { animation-duration: 4.4s; }
+
+.dog[data-mood='curious'] .d-head { transform: rotate(-11deg) translate(-2px, 2px); }
+.dog[data-mood='curious'] .d-ear-l { transform: rotate(-16deg); }
+.dog[data-mood='curious'] .d-tail { animation: wagSlow 1.2s ease-in-out infinite; }
+
+.dog[data-mood='alert'] .d-head { transform: translateY(-7px); }
+.dog[data-mood='alert'] .d-ear-l { transform: rotate(-20deg); }
+.dog[data-mood='alert'] .d-ear-r { transform: rotate(20deg); }
+.dog[data-mood='alert'] .d-eye { transform: scale(1.1); }
+.dog[data-mood='alert'] .d-tail { animation: stiff 0.16s linear infinite; }
+.dog[data-mood='alert'] .d-body { animation: none; }
+
+.dog[data-mood='bark'] .m-bark { display: inline; }
+.dog[data-mood='bark'] .d-head { animation: barkJerk 0.55s ease-out infinite; }
+.dog[data-mood='bark'] .d-tail { animation: stiff 0.14s linear infinite; }
+.dog[data-mood='bark'] .d-ear-l { transform: rotate(-12deg); }
+.dog[data-mood='bark'] .d-ear-r { transform: rotate(12deg); }
+.dog[data-mood='bark'] .d-brow-l { transform: rotate(16deg); }
+.dog[data-mood='bark'] .d-brow-r { transform: rotate(-16deg); }
+
+.dog[data-mood='anxious'] .m-tight,
+.dog[data-mood='guard'] .m-tight { display: inline; }
+.dog[data-mood='anxious'] .d-lick { animation: lick 3.4s ease-in-out infinite; }
+.dog[data-mood='anxious'] .d-head { transform: translate(4px, 13px) rotate(5deg); }
+.dog[data-mood='anxious'] .d-ear-l { transform: rotate(30deg) translateY(4px); }
+.dog[data-mood='anxious'] .d-ear-r { transform: rotate(-30deg) translateY(4px); }
+.dog[data-mood='anxious'] .d-sclera,
+.dog[data-mood='guard'] .d-sclera { opacity: 1; }
+.dog[data-mood='anxious'] .d-pupil { transform: translate(4px, 1px); }
+.dog[data-mood='anxious'] .d-brow-l { transform: rotate(-18deg) translateY(-2px); }
+.dog[data-mood='anxious'] .d-brow-r { transform: rotate(18deg) translateY(-2px); }
+.dog[data-mood='anxious'] .d-tail { animation: none; transform: rotate(78deg); }
+.dog[data-mood='anxious'] .d-all { animation: tremble 0.14s linear infinite; }
+
+.dog[data-mood='guard'] .d-head { transform: translate(-3px, 18px); }
+.dog[data-mood='guard'] .d-pupil { transform: translate(5px, 2px); }
+.dog[data-mood='guard'] .d-eye { transform: scaleY(0.82); }
+.dog[data-mood='guard'] .d-ear-l { transform: rotate(26deg); }
+.dog[data-mood='guard'] .d-ear-r { transform: rotate(-26deg); }
+.dog[data-mood='guard'] .d-brow-l { transform: rotate(18deg) translateY(2px); }
+.dog[data-mood='guard'] .d-brow-r { transform: rotate(-18deg) translateY(2px); }
+.dog[data-mood='guard'] .d-tail { animation: none; transform: rotate(46deg); }
+.dog[data-mood='guard'] .d-body { animation: none; }
+
+.dog[data-mood='sniff'] .d-head { animation: sniff 0.9s ease-in-out infinite; }
+.dog[data-mood='sniff'] .d-eye { transform: scaleY(0.7); }
+.dog[data-mood='sniff'] .d-tail { animation: wagSlow 1.4s ease-in-out infinite; }
+
+/* 사람 공통 */
+.person-svg .p-all { transform-origin: 150px 540px; animation: breatheP 3.8s ease-in-out infinite; }
+.person-svg .p-head { transform-origin: 150px 186px; transition: transform 0.4s; animation: headSway 6s ease-in-out infinite; }
+.person-svg .p-eyes { transform-origin: 150px 124px; animation: blink 5.2s infinite; }
+.person-svg .p-arm-r { transform-origin: 224px 214px; transition: transform 0.5s cubic-bezier(0.3, 1.2, 0.5, 1); }
+.person-svg .p-fore-r { transform-origin: 236px 290px; transition: transform 0.5s cubic-bezier(0.3, 1.2, 0.5, 1); }
+.person-svg .p-arm-l { transform-origin: 78px 214px; transition: transform 0.5s; }
+.person-svg .p-brow { transform-box: fill-box; transform-origin: center; transition: transform 0.35s; }
+.person-svg .pm { display: none; }
+.person-svg .ec { display: none; }
+.person-svg .g-sweat { opacity: 0; transition: opacity 0.3s; }
+
+/* 훈련사 표정 */
+.trainer[data-mood='normal'] .pm-smile,
+.trainer[data-mood='thinking'] .pm-line,
+.trainer[data-mood='serious'] .pm-line,
+.trainer[data-mood='concern'] .pm-frown,
+.trainer[data-mood='warm'] .pm-open { display: inline; }
+.trainer[data-mood='warm'] .eo { display: none; }
+.trainer[data-mood='warm'] .ec { display: inline; }
+.trainer[data-mood='serious'] .p-brow-l { transform: rotate(10deg) translateY(3px); }
+.trainer[data-mood='serious'] .p-brow-r { transform: rotate(-10deg) translateY(3px); }
+.trainer[data-mood='concern'] .p-brow-l { transform: rotate(-10deg) translateY(-2px); }
+.trainer[data-mood='concern'] .p-brow-r { transform: rotate(10deg) translateY(-2px); }
+.trainer[data-mood='thinking'] .p-brow-l { transform: translateY(-5px) rotate(-4deg); }
+.trainer[data-mood='thinking'] .eo { transform: translate(3px, -3px); }
+.trainer[data-mood='warm'] .p-head { transform: rotate(-3deg); }
+.trainer.talking .pm { display: none !important; }
+.trainer.talking .pm-open { display: inline !important; transform-box: fill-box; transform-origin: center top; animation: talk 0.26s ease-in-out infinite alternate; }
+.trainer.talking .p-arm-r { transform: rotate(-22deg); }
+.trainer.talking .p-fore-r { animation: gesture 2.6s ease-in-out infinite; }
+.trainer[data-mood='thinking'] .p-fore-r { transform: rotate(118deg); }
+
+/* 보호자 표정 */
+.guardian[data-mood='neutral'] .pm-smile,
+.guardian[data-mood='relieved'] .pm-smile,
+.guardian[data-mood='worried'] .pm-frown,
+.guardian[data-mood='flustered'] .pm-wavy,
+.guardian[data-mood='thinking'] .pm-o,
+.guardian[data-mood='happy'] .pm-open { display: inline; }
+.guardian[data-mood='happy'] .eo, .guardian[data-mood='relieved'] .eo { display: none; }
+.guardian[data-mood='happy'] .ec-happy, .guardian[data-mood='relieved'] .ec-calm { display: inline; }
+.guardian[data-mood='happy'] .g-cheek { opacity: 0.7; }
+.guardian[data-mood='happy'] .p-all { animation: hopSmall 0.9s ease-in-out 2; }
+.guardian[data-mood='worried'] .p-brow-l, .guardian[data-mood='flustered'] .p-brow-l { transform: rotate(-14deg) translateY(-2px); }
+.guardian[data-mood='worried'] .p-brow-r, .guardian[data-mood='flustered'] .p-brow-r { transform: rotate(14deg) translateY(-2px); }
+.guardian[data-mood='worried'] .p-head { transform: rotate(4deg); }
+.guardian[data-mood='flustered'] .g-sweat { opacity: 1; animation: sweat 1.4s ease-in-out infinite; }
+.guardian[data-mood='flustered'] .eo { transform: scale(1.06); transform-box: fill-box; transform-origin: center; }
+.guardian[data-mood='thinking'] .eo { transform: translate(-2px, -3px); }
+.guardian[data-mood='thinking'] .p-brow-l { transform: translateY(-4px); }
+.guardian[data-mood='thinking'] .p-fore-r,
+.guardian[data-mood='relieved'] .p-fore-r { transform: rotate(118deg); }
+.guardian.talking .pm { display: none !important; }
+.guardian.talking .pm-open { display: inline !important; transform-box: fill-box; transform-origin: center top; animation: talk 0.24s ease-in-out infinite alternate; }
+.guardian.walking .p-fore-r { transform: rotate(-12deg); }
+
+/* ---------- 키프레임 ---------- */
+@keyframes breathe { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.018); } }
+@keyframes breatheP { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.008); } }
+@keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 95.5% { transform: scaleY(0.08); } }
+@keyframes wag { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(14deg); } }
+@keyframes wagFast { 0%, 100% { transform: rotate(-16deg); } 50% { transform: rotate(20deg); } }
+@keyframes wagSlow { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(6deg); } }
+@keyframes stiff { 0%, 100% { transform: rotate(-26deg); } 50% { transform: rotate(-22deg); } }
+@keyframes pant { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.14); } }
+@keyframes headBob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-2px) rotate(1.5deg); } }
+@keyframes hop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-14px); } 60% { transform: translateY(-12px); } }
+@keyframes flapL { 0%, 100% { transform: rotate(0); } 45% { transform: rotate(-22deg); } }
+@keyframes flapR { 0%, 100% { transform: rotate(0); } 45% { transform: rotate(22deg); } }
+@keyframes barkJerk { 0% { transform: translateY(0); } 20% { transform: translateY(-8px) rotate(-3deg); } 50% { transform: translateY(-2px); } 100% { transform: translateY(0); } }
+@keyframes lick { 0%, 70%, 100% { transform: scale(0); } 76%, 84% { transform: scale(1.2) translateY(2px); } }
+@keyframes tremble { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(1.2px); } }
+@keyframes sniff { 0%, 100% { transform: translate(0, 30px) rotate(-6deg); } 50% { transform: translate(0, 27px) rotate(-5deg); } }
+@keyframes headSway { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(1.4deg); } }
+@keyframes talk { from { transform: scaleY(0.35); } to { transform: scaleY(1); } }
+@keyframes gesture { 0%, 100% { transform: rotate(-52deg); } 50% { transform: rotate(-38deg); } }
+@keyframes hopSmall { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes sweat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
+@keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+@keyframes bob { 0%, 100% { transform: rotate(18deg) translateY(0); } 50% { transform: rotate(10deg) translateY(-6px); } }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes slideUp { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
+@keyframes bubbleIn { from { opacity: 0; transform: translate(-50%, 8px) scale(0.97); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes pop { 0% { opacity: 0; transform: translate(-50%, -30%) scale(0.6); } 20% { opacity: 1; transform: translate(-50%, -60%) scale(1.1); } 80% { opacity: 1; transform: translate(-50%, -90%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -120%) scale(0.9); } }
+@keyframes floatUp { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-80px); } }
+@keyframes deltaPop { 0% { opacity: 0; transform: translateY(6px); } 15%, 75% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-8px); } }
+@keyframes blinkCursor { 50% { opacity: 0; } }
+@keyframes stamp { from { opacity: 0; transform: scale(1.8) rotate(-8deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
+@keyframes logoIn { from { opacity: 0; transform: translateY(-30px) scale(0.9); } to { opacity: 1; transform: none; } }
+
+/* 새 강아지 자세 */
+.dog-svg .m-howl { display: none; }
+.dog[data-mood='howl'] .m-howl { display: inline; }
+.dog[data-mood='howl'] .d-head { animation: howl 2.2s ease-in-out infinite; }
+.dog[data-mood='howl'] .d-eye { transform: scaleY(0.15); }
+.dog[data-mood='howl'] .d-ear-l { transform: rotate(26deg); }
+.dog[data-mood='howl'] .d-ear-r { transform: rotate(-26deg); }
+.dog[data-mood='howl'] .d-brow-l { transform: rotate(-18deg) translateY(-2px); }
+.dog[data-mood='howl'] .d-brow-r { transform: rotate(18deg) translateY(-2px); }
+.dog[data-mood='howl'] .d-tail { animation: none; transform: rotate(56deg); }
+.dog[data-mood='pace'] .m-tight { display: inline; }
+.dog[data-mood='pace'] .d-lick { animation: lick 2.6s ease-in-out infinite; }
+.dog[data-mood='pace'] .d-all { animation: pace 1.6s ease-in-out infinite; }
+.dog[data-mood='pace'] .d-ear-l { transform: rotate(18deg); }
+.dog[data-mood='pace'] .d-ear-r { transform: rotate(-18deg); }
+.dog[data-mood='pace'] .d-tail { animation: none; transform: rotate(44deg); }
+.dog[data-mood='lie'] .m-closed { display: inline; }
+.dog[data-mood='lie'] .d-body { animation: none; transform: translateY(4px) scaleY(0.62); }
+.dog[data-mood='lie'] .d-head { transform: translateY(54px); }
+.dog[data-mood='lie'] .d-eye { transform: scaleY(0.7); }
+.dog[data-mood='lie'] .d-tail { animation: wagSlow 2.4s ease-in-out infinite; }
+.dog[data-mood='chew'] .m-tight { display: inline; }
+.dog[data-mood='chew'] .d-head { animation: chew 0.36s ease-in-out infinite; }
+.dog[data-mood='chew'] .d-eye { transform: scaleY(0.7); }
+.dog[data-mood='chew'] .d-tail { animation: none; transform: rotate(20deg); }
+@keyframes howl { 0%, 100% { transform: rotate(-7deg) translateY(-12px); } 50% { transform: rotate(-10deg) translateY(-15px); } }
+@keyframes pace { 0%, 100% { transform: translateX(-16px); } 25%, 75% { transform: translateX(0) translateY(-4px); } 50% { transform: translateX(16px); } }
+@keyframes chew { 0%, 100% { transform: translateY(26px) rotate(-3deg); } 50% { transform: translateY(29px) rotate(3deg); } }

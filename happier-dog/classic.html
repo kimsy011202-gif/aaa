@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>우리, 더 행복해지개 — 강아지 행동 교정 시뮬레이션</title>
+  <meta name="description" content="보호자가 되어 훈련사와 상담하고, 원인을 찾고, 훈련 전략을 골라 강아지와의 관계를 개선하는 행동 교정 시뮬레이션 게임">
+  <meta name="theme-color" content="#fbe9c9">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- 폰트가 없어도(오프라인) 맑은 고딕 등 시스템 글꼴로 그대로 동작한다 -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap">
+  <link rel="stylesheet" href="css/characters.css">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f2b54a'%3E%3Cellipse cx='16' cy='20' rx='7.5' ry='6.5'/%3E%3Ccircle cx='7.5' cy='12' r='3.2'/%3E%3Ccircle cx='13' cy='7.5' r='3.2'/%3E%3Ccircle cx='19' cy='7.5' r='3.2'/%3E%3Ccircle cx='24.5' cy='12' r='3.2'/%3E%3C/g%3E%3C/svg%3E">
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <button class="brand" id="homeBtn" type="button" aria-label="시작 화면으로">
+        <span class="paw" data-icon="paw"></span><span class="brand-text">우리, 더 행복해지개</span>
+      </button>
+      <ol class="stepper" id="stepper" aria-label="진행 단계"></ol>
+      <div class="top-actions">
+        <button class="icon-btn" id="logBtn" type="button" title="상담 대화 기록">💬<span class="label">대화</span></button>
+        <button class="icon-btn" id="recordsBtn" type="button" title="이전 훈련 기록">📒<span class="label">기록</span></button>
+        <button class="icon-btn" id="guideBtn" type="button" title="게임 안내">❔<span class="label">안내</span></button>
+        <button class="icon-btn" id="muteBtn" type="button" title="소리 켜기/끄기" aria-label="소리">🔊</button>
+      </div>
+    </header>
+
+    <main class="stage" id="stage" data-scene="center">
+      <div class="viewport" id="viewport">
+        <div class="scene" id="scene"></div>
+        <div class="actor actor-trainer trainer" id="trainer" data-mood="normal"></div>
+        <div class="actor actor-dog" id="dogWrap">
+          <div class="bed" id="bed"></div>
+          <div class="prop" id="prop"></div>
+          <div class="dog" id="dog" data-mood="happy"></div>
+        </div>
+        <div class="actor actor-gate" id="gate"></div>
+        <div class="actor actor-other" id="other"><div class="dog" data-mood="happy"></div></div>
+        <div class="actor actor-guardian guardian" id="guardian" data-mood="neutral"></div>
+        <svg class="leash" id="leash" aria-hidden="true"><path d=""/></svg>
+        <div class="cctv" id="cctv" hidden aria-label="관찰 카메라 영상">
+          <div class="c-scene" id="cctvScene"></div>
+          <div class="c-actor c-other" id="cOther"><div class="dog" data-mood="happy"></div></div>
+          <div class="c-actor c-guard guardian" id="cGuard" data-mood="neutral"></div>
+          <div class="c-actor c-dog" id="cDog"><div class="dog" data-mood="happy"></div></div>
+          <div class="c-fx" id="cFx"></div>
+          <div class="c-overlay" aria-hidden="true"></div>
+          <div class="c-top"><span class="c-rec">● REC</span><span class="c-cam" id="cCam"></span><span class="c-time" id="cTime"></span></div>
+          <span class="c-tone" id="cTone"></span>
+          <span class="c-found" id="cFound"></span>
+          <div class="c-cap" id="cCap" aria-live="polite"></div>
+        </div>
+        <div class="fx-layer" id="fx"></div>
+      </div>
+      <div class="bubble" id="bubble" role="status" aria-live="polite" tabindex="0">
+        <div class="bubble-name"><span class="ico" data-icon="paw"></span><span id="bubbleName">한결 훈련사</span></div>
+        <div class="bubble-text" id="bubbleText"></div>
+      </div>
+      <aside class="status" id="status" aria-label="현재 강아지 상태창"></aside>
+      <section class="dock" id="dock" aria-label="보호자 행동"></section>
+    </main>
+
+    <div class="board-layer" id="board" hidden></div>
+    <div class="title-screen" id="title" hidden></div>
+    <div class="toast" id="toast" role="status"></div>
+  </div>
+
+  <script src="js/art.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/rules.js"></script>
+  <script src="js/observe.js"></script>
+  <script src="js/sfx.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

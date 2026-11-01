@@ -3,76 +3,109 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>우리, 더 행복해지개 — 강아지 행동 교정 시뮬레이션</title>
-  <meta name="description" content="보호자가 되어 훈련사와 상담하고, 원인을 찾고, 훈련 전략을 골라 강아지와의 관계를 개선하는 행동 교정 시뮬레이션 게임">
+  <title>우리 강아지 행복하개? — 1인칭 반려견 행동교정 시뮬레이션</title>
+  <meta name="description" content="보호자의 눈으로 우리 집 강아지를 관찰하고, 훈련사의 방문 코칭과 숙제를 거쳐 행복한 일상을 되찾는 1인칭 행동교정 시뮬레이션">
   <meta name="theme-color" content="#fbe9c9">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <!-- 폰트가 없어도(오프라인) 맑은 고딕 등 시스템 글꼴로 그대로 동작한다 -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/characters.css">
+  <link rel="stylesheet" href="css/fp.css">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f2b54a'%3E%3Cellipse cx='16' cy='20' rx='7.5' ry='6.5'/%3E%3Ccircle cx='7.5' cy='12' r='3.2'/%3E%3Ccircle cx='13' cy='7.5' r='3.2'/%3E%3Ccircle cx='19' cy='7.5' r='3.2'/%3E%3Ccircle cx='24.5' cy='12' r='3.2'/%3E%3C/g%3E%3C/svg%3E">
 </head>
 <body>
-  <div id="app">
-    <header class="topbar">
-      <button class="brand" id="homeBtn" type="button" aria-label="시작 화면으로">
-        <span class="paw" data-icon="paw"></span><span class="brand-text">우리, 더 행복해지개</span>
-      </button>
-      <ol class="stepper" id="stepper" aria-label="진행 단계"></ol>
-      <div class="top-actions">
-        <button class="icon-btn" id="logBtn" type="button" title="상담 대화 기록">💬<span class="label">대화</span></button>
-        <button class="icon-btn" id="recordsBtn" type="button" title="이전 훈련 기록">📒<span class="label">기록</span></button>
-        <button class="icon-btn" id="guideBtn" type="button" title="게임 안내">❔<span class="label">안내</span></button>
-        <button class="icon-btn" id="muteBtn" type="button" title="소리 켜기/끄기" aria-label="소리">🔊</button>
-      </div>
-    </header>
-
-    <main class="stage" id="stage" data-scene="center">
-      <div class="viewport" id="viewport">
-        <div class="scene" id="scene"></div>
-        <div class="actor actor-trainer trainer" id="trainer" data-mood="normal"></div>
-        <div class="actor actor-dog" id="dogWrap">
-          <div class="bed" id="bed"></div>
-          <div class="prop" id="prop"></div>
-          <div class="dog" id="dog" data-mood="happy"></div>
+  <div id="app" class="fp">
+    <!-- 1인칭 세계: 배경 · 현관문 · 강아지 · 훈련사 · 보호자의 손 -->
+    <main class="world" id="world" data-scene="living" aria-label="보호자 시점 화면">
+      <div class="cam" id="cam">
+        <div class="bg" id="bg"></div>
+        <div class="door-rig" id="doorRig" hidden>
+          <div class="hall" id="hall"><div class="visitor trainer" id="visitor" data-mood="normal"></div></div>
+          <div class="leaf" id="leaf"><div class="leaf-face" id="leafFace"></div>
+            <button class="knob" id="knob" type="button" aria-label="현관문 열기"></button>
+          </div>
         </div>
-        <div class="actor actor-gate" id="gate"></div>
-        <div class="actor actor-other" id="other"><div class="dog" data-mood="happy"></div></div>
-        <div class="actor actor-guardian guardian" id="guardian" data-mood="neutral"></div>
-        <svg class="leash" id="leash" aria-hidden="true"><path d=""/></svg>
-        <div class="cctv" id="cctv" hidden aria-label="관찰 카메라 영상">
-          <div class="c-scene" id="cctvScene"></div>
-          <div class="c-actor c-other" id="cOther"><div class="dog" data-mood="happy"></div></div>
-          <div class="c-actor c-guard guardian" id="cGuard" data-mood="neutral"></div>
-          <div class="c-actor c-dog" id="cDog"><div class="dog" data-mood="happy"></div></div>
-          <div class="c-fx" id="cFx"></div>
-          <div class="c-overlay" aria-hidden="true"></div>
-          <div class="c-top"><span class="c-rec">● REC</span><span class="c-cam" id="cCam"></span><span class="c-time" id="cTime"></span></div>
-          <span class="c-tone" id="cTone"></span>
-          <span class="c-found" id="cFound"></span>
-          <div class="c-cap" id="cCap" aria-live="polite"></div>
-        </div>
-        <div class="fx-layer" id="fx"></div>
+        <div class="fp-prop" id="prop"></div>
+        <div class="fp-other" id="other"><div class="dog" data-mood="happy"></div></div>
+        <div class="coach trainer" id="coach" data-mood="normal"></div>
+        <div class="fp-dog" id="dog" role="button" tabindex="-1" aria-label="강아지"><div class="dog" id="dogInner" data-mood="happy"></div></div>
+        <div class="fx" id="fx"></div>
       </div>
-      <div class="bubble" id="bubble" role="status" aria-live="polite" tabindex="0">
-        <div class="bubble-name"><span class="ico" data-icon="paw"></span><span id="bubbleName">한결 훈련사</span></div>
-        <div class="bubble-text" id="bubbleText"></div>
+      <svg class="fp-leash" id="leash" aria-hidden="true"><path d=""/></svg>
+      <div class="hands" id="hands" data-mode="none">
+        <div class="hand hand-l" id="handL"></div>
+        <div class="hand hand-r" id="handR"></div>
       </div>
-      <aside class="status" id="status" aria-label="현재 강아지 상태창"></aside>
-      <section class="dock" id="dock" aria-label="보호자 행동"></section>
+      <div class="vignette" aria-hidden="true"></div>
+      <div class="night" id="night" aria-hidden="true"></div>
     </main>
 
-    <div class="board-layer" id="board" hidden></div>
+    <!-- 관찰 카메라 -->
+    <section class="cctv" id="cctv" hidden aria-label="관찰 카메라">
+      <div class="monitor">
+        <div class="cc-view" id="ccView" data-scene="living">
+          <div class="cc-scene" id="ccScene"></div>
+          <div class="cc-prop" id="ccProp"></div>
+          <div class="cc-other" id="ccOther"><div class="dog" data-mood="happy"></div></div>
+          <div class="cc-guard guardian" id="ccGuard" data-mood="neutral"></div>
+          <div class="cc-dog" id="ccDog"><div class="dog" data-mood="happy"></div></div>
+          <div class="cc-fx" id="ccFx"></div>
+          <div class="cc-idle" id="ccIdle">— 움직임 없음 —</div>
+          <div class="cc-filter" aria-hidden="true"></div>
+          <div class="cc-corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <div class="cc-top"><span class="cc-rec"><b></b>REC</span><span class="cc-cam" id="ccCam"></span><span class="cc-time" id="ccTime">00:00:00</span></div>
+          <div class="cc-bottom"><span class="cc-batt" aria-hidden="true"><i></i><i></i><i></i></span><span id="ccDate"></span><span class="cc-tone" id="ccTone"></span></div>
+          <div class="cc-cap" id="ccCap" aria-live="polite"></div>
+          <div class="cc-glitch" id="ccGlitch" aria-hidden="true"></div>
+        </div>
+        <div class="cc-bar">
+          <div class="cc-cams" id="ccCams" role="group" aria-label="카메라 앵글"></div>
+          <div class="cc-tools">
+            <span class="cc-count" id="ccCount">📌 0</span>
+            <button class="btn btn-rose cc-catch" id="ccCatch" type="button">📌 문제 포착 <kbd>S</kbd></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 상단 HUD -->
+    <header class="hud" id="hud">
+      <button class="brand" id="homeBtn" type="button" title="처음 화면으로"><span class="paw"></span><span class="brand-text">우리 강아지 행복하개?</span></button>
+      <ol class="steps" id="steps" aria-label="진행 단계"></ol>
+      <div class="gauges" id="gauges" aria-label="게이지"></div>
+      <button class="icon-btn" id="muteBtn" type="button" aria-label="소리 켜기/끄기">🔊</button>
+    </header>
+
+    <!-- 설문판·숙제 노트·결과 카드 -->
+    <section class="panel" id="panel" hidden></section>
+
+    <!-- 대사창 -->
+    <div class="dialog" id="dialog" hidden>
+      <div class="portrait trainer" id="portrait" data-mood="normal"></div>
+      <div class="dlg-box" id="dlgBox" role="status" aria-live="polite" tabindex="0">
+        <div class="dlg-name" id="dlgName"></div>
+        <div class="dlg-text" id="dlgText"></div>
+        <span class="dlg-next" aria-hidden="true">▼</span>
+      </div>
+    </div>
+    <div class="choices" id="choices" role="group" aria-label="선택지"></div>
+    <div class="timing" id="timing" hidden></div>
+    <div class="actions" id="actions"></div>
+
+    <div class="modal" id="modal" hidden></div>
+    <div class="wipe" id="wipe" aria-hidden="true"><div class="wipe-card" id="wipeCard"></div></div>
     <div class="title-screen" id="title" hidden></div>
+    <div class="credits" id="credits" hidden></div>
     <div class="toast" id="toast" role="status"></div>
   </div>
 
   <script src="js/art.js"></script>
-  <script src="js/data.js"></script>
   <script src="js/rules.js"></script>
-  <script src="js/observe.js"></script>
   <script src="js/sfx.js"></script>
-  <script src="js/game.js"></script>
+  <script src="js/fp-data.js"></script>
+  <script src="js/fp-rules.js"></script>
+  <script src="js/fp-art.js"></script>
+  <script src="js/fp-game.js"></script>
 </body>
 </html>

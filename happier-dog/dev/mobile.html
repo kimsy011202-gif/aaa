@@ -13,7 +13,7 @@
   const q = new URLSearchParams(location.search).get('q') || 'demo=interview&still=1|demo=training-result&problem=resource&still=1&expand=1'
   q.split('|').forEach((s) => {
     const f = document.createElement('iframe')
-    f.src = '../index.html?' + s
+    f.src = '../' + (new URLSearchParams(location.search).get('page') || 'classic.html') + '?' + s
     document.body.append(f)
   })
 </script>

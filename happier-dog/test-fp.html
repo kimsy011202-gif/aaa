@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>1인칭 모드 테스트</title>
+<style>
+  body { font-family: 'Malgun Gothic', sans-serif; margin: 16px; color: #333; }
+  pre { white-space: pre-wrap; font-size: 13px; }
+  .pass { color: #2a8a4a; } .fail { color: #c33; font-weight: bold; }
+  #summary { font-size: 20px; font-weight: bold; margin: 8px 0; }
+  iframe { width: 1280px; height: 760px; border: 2px solid #ddd; margin-top: 10px; }
+</style>
+</head>
+<body>
+<h1>우리 강아지 행복하개? — 자동 테스트</h1>
+<div id="summary">실행 중…</div>
+<pre id="out"></pre>
+<iframe id="frame" title="게임"></iframe>
+<script src="js/art.js"></script>
+<script src="js/rules.js"></script>
+<script src="js/fp-data.js"></script>
+<script src="js/fp-rules.js"></script>
+<script>
+  const D = HG.fp.data
+  const R = HG.fp.rules
+  const out = document.getElementById('out')
+  let passed = 0, failed = 0
+  function ok(cond, msg) {
+    const line = document.createElement('div')
+    line.className = cond ? 'pass' : 'fail'
+    line.textContent = (cond ? '✔ ' : '✘ ') + msg
+    out.append(line)
+    cond ? passed++ : failed++
+  }
+  const PIDS = Object.keys(D.PROBLEMS)
+  const combos = (qs) => qs.reduce((acc, q) => acc.flatMap((a) => q.options.map((o) => ({ ...a, [q.id]: o.id }))), [{}])
+  const mkState = (problem, answers, extra = [], age = 'adult', name = '보리') => R.newState({ name, breed: 'golden', age, problem, extra }, answers)
+
+  /* ---------- 1. 데이터 ---------- */
+  function walkStrings(o, fn, path = '') {
+    if (typeof o === 'string') return fn(o, path)
+    if (Array.isArray(o)) return o.forEach((v, i) => walkStrings(v, fn, path + '[' + i + ']'))
+    if (o && typeof o === 'object') Object.entries(o).forEach(([k, v]) => walkStrings(v, fn, path + '.' + k))
+  }
+  for (const name of ['보리', '콩', '루루', 'Max']) {
+    const bad = []
+    walkStrings(D, (s, path) => { if (/[{}]/.test(HG.fill(s, { name }))) bad.push(path) })
+    ok(!bad.length, `이름 "${name}"으로 모든 대사의 {자리}가 채워짐 ${bad.slice(0, 3).join(', ')}`)
+  }
+  ok(HG.fill('{name:이/가}', { name: '콩' }) === '콩이' && HG.fill('{name:이/가}', { name: '보리' }) === '보리가', '조사 처리 (콩이 / 보리가)')
+  ok(HG.fill('{name:과/와}', { name: '콩' }) === '콩과' && HG.fill('{name:을/를}', { name: '보리' }) === '보리를', '조사 처리 (콩과 / 보리를)')
+  for (const id of PIDS) {
+    const P = D.PROBLEMS[id]
+    ok(P.lessons.length === 3 && P.lessons.filter((l) => l.type === 'timing').length === 1, `${id}: 현장 교육 3개 (타이밍 1개 포함)`)
+    ok(P.lessons.filter((l) => l.type === 'choice').every((l) => l.options.filter((o) => o.ok).length === 1), `${id}: 선택지 정답이 하나씩`)
+    ok(P.homework.event.options.filter((o) => o.ok).length === 1, `${id}: 중간 고비 정답 하나`)
+    ok(P.homework.tasks.length === R.TASKS_PER_DAY, `${id}: 하루 숙제 ${R.TASKS_PER_DAY}개`)
+    ok(P.cctv.filter((b) => b.secondary).length === 1, `${id}: 대표 장면(secondary) 하나`)
+    ok(['entry', 'living', 'kitchen', 'park'].includes(P.final.scene), `${id}: 최종 점검 장면`)
+  }
+
+  /* ---------- 2. 설문 → 심각도 · 숙제 기간 ---------- */
+  const all = combos(D.QUESTIONS)
+  for (const id of PIDS) {
+    const days = new Set()
+    let bad = 0
+    for (const age of D.AGES) for (const a of all) {
+      const sev = R.severity({ problem: id, age: age.id, extra: [] }, a)
+      const d = R.homeworkDays(sev)
+      if (sev < 0 || sev > 100 || ![7, 14, 21, 30].includes(d)) bad++
+      days.add(d)
+    }
+    ok(!bad, `${id}: 모든 설문 조합(${all.length * 3})에서 심각도 0~100, 기간 7/14/21/30일`)
+    ok(days.has(7) && days.has(30), `${id}: 가장 가벼우면 7일, 가장 심하면 30일 (${[...days].sort((a, b) => a - b).join('/')})`)
+  }
+  const sevOf = (freq) => R.severity({ problem: 'visitor', age: 'adult', extra: [] }, { freq, since: 'new', response: 'ignore', walk: 'enough' })
+  ok(sevOf('rare') < sevOf('often') && sevOf('often') < sevOf('daily'), '자주 나올수록 심각도가 오름')
+  ok(R.severity({ problem: 'visitor', age: 'adult', extra: ['leash', 'alone'] }, {}) > R.severity({ problem: 'visitor', age: 'adult', extra: [] }, {}), '문제가 겹치면 심각도가 오름')
+  ok(R.homeworkDays(49.9) === 7 && R.homeworkDays(50) === 14 && R.homeworkDays(64) === 21 && R.homeworkDays(78) === 30, '기간 경계값')
+
+  /* ---------- 3. 관찰 카메라 ---------- */
+  {
+    const base = { freq: 'often', since: 'year', response: 'scold', walk: 'short' }
+    const S = mkState('visitor', base, ['guard'])
+    const b = R.cctvBeats(S)
+    ok(b.every((x) => x.cap && x.say && x.cam && x.dog), '모든 장면에 자막·해설·카메라·강아지가 있음')
+    ok(b.some((x) => x.extraOf === 'guard'), '함께 고른 문제의 대표 장면이 붙음')
+    ok(b.some((x) => x.signal === '교감 요청 무시'), '산책 부족·혼내기면 유대감 장면이 나옴')
+    const S2 = mkState('visitor', { ...base, response: 'ignore', walk: 'enough' })
+    ok(!R.cctvBeats(S2).some((x) => x.signal === '교감 요청 무시'), '산책 충분·무시 대처면 유대감 장면 없음')
+    const gs = R.cctvBeats(mkState('guard', base))
+    ok(gs.find((x) => x.cap.includes('빼앗아')).say.includes('가장 위험한'), '자원 지키기 + 혼내기는 전용 해설')
+    const idx = b.findIndex((x) => x.signal)
+    const r1 = R.catchSignal(S, idx, b[idx]), r2 = R.catchSignal(S, idx, b[idx])
+    ok(r1.ok && r2.dup && S.caught.length === 1, '같은 신호는 한 번만 포착')
+    ok(!R.catchSignal(S, 0, { cap: 'x' }).ok, '신호 없는 장면은 포착 실패')
+  }
+
+  /* ---------- 4. 숙제 · 건너뛰기 · 판정 ---------- */
+  for (const rate of [1, 0.7, 0.4, 0]) for (const n of [7, 14, 21, 30]) {
+    let sum = 0
+    for (let i = 1; i <= n; i++) sum += R.doneForDay(rate, i)
+    if (sum !== Math.round(rate * 3 * n)) ok(false, `doneForDay ${rate} × ${n}일 = ${sum}`)
+  }
+  ok(true, 'doneForDay: 어떤 기간이든 누적 개수가 이행률과 맞음')
+
+  function play(problem, answers, lessonRes, rate) {
+    const S = mkState(problem, answers)
+    D.PROBLEMS[problem].lessons.forEach((l, i) => R.applyLesson(S, i, l.type === 'timing' ? { grade: lessonRes.grade } : { tries: lessonRes.tries }))
+    S.snap = { ...S.g }
+    R.startHomework(S, S.days)
+    R.skipRemaining(S, rate)
+    return S
+  }
+  const heavy = { freq: 'daily', since: 'long', response: 'scold', walk: 'none' }
+  const light = { freq: 'rare', since: 'new', response: 'ignore', walk: 'enough' }
+  for (const id of PIDS) for (const ans of [heavy, light]) {
+    const tag = `${id}/${ans === heavy ? '심함' : '가벼움'}`
+    const best = play(id, ans, { tries: 1, grade: 'perfect' }, 1)
+    ok(R.homeworkDone(best) && best.hw.log.length === best.hw.days, `${tag}: 건너뛰기로 ${best.hw.days}일 모두 진행`)
+    ok(R.evaluate(best).grade === 'great' && R.compliance(best) === 100, `${tag}: 완벽히 하면 대성공 (교정도 ${best.g.progress})`)
+    const mid = play(id, ans, { tries: 1, grade: 'good' }, 0.7)
+    ok(R.evaluate(mid).pass, `${tag}: 현장 교육 잘하고 70% 이행하면 합격 (교정도 ${mid.g.progress})`)
+    const low = play(id, ans, { tries: 2, grade: 'miss' }, 0.4)
+    ok(!R.evaluate(low).pass, `${tag}: 40%만 하면 재점검 (교정도 ${low.g.progress})`)
+    R.retryRound(low)
+    ok(low.hw.days === R.EXTRA_DAYS && low.round === 2 && low.phase === 'homework', `${tag}: 불합격 → 추가 ${R.EXTRA_DAYS}일`)
+    R.skipRemaining(low, 0.7)
+    ok(R.evaluate(low).pass, `${tag}: 추가 숙제 후 합격 (교정도 ${low.g.progress})`)
+    ok(best.g.stress < best.before.stress && best.g.bond > best.before.bond, `${tag}: 스트레스↓ 호감도↑`)
+  }
+  {
+    const S = mkState('leash', light)
+    S.snap = { ...S.g }
+    R.startHomework(S, 7)
+    R.finishDay(S, 3); R.finishDay(S, 0); R.finishDay(S, 3)
+    ok(R.compliance(S) === 67, '이행률 계산 (6/9 = 67%)')
+    ok(R.eventDue(S) && S.hw.day === 4 && S.hw.eventDay === 4, '7일 숙제의 고비는 4일째')
+    const before = S.g.progress
+    const r = R.resolveEvent(S, D.PROBLEMS.leash.homework.event.options.find((o) => o.ok).id)
+    ok(r.ok && S.g.progress > before && !R.eventDue(S), '고비를 잘 넘기면 교정도 보너스, 다시 나오지 않음')
+  }
+
+  /* ---------- 5. E2E: 실제 화면을 클릭해서 끝까지 ---------- */
+  const PLANS = [
+    { name: '콩', breed: 'shiba', age: 'puppy', problems: ['leash'], main: 'leash', answers: { freq: 'rare', since: 'new', response: 'ignore', walk: 'enough' }, manualDays: 99, tasks: 3, wrongFirst: true, expect: 7 },
+    { name: '보리', breed: 'golden', age: 'adult', problems: ['visitor', 'guard'], main: 'visitor', answers: { freq: 'often', since: 'year', response: 'soothe', walk: 'short' }, manualDays: 2, tasks: 2, rates: ['0.7'], reloadAt: 2 },
+    { name: '루루', breed: 'maltese', age: 'senior', problems: ['alone'], main: 'alone', answers: { freq: 'daily', since: 'long', response: 'scold', walk: 'none' }, manualDays: 0, rates: ['1'], expect: 30 },
+    { name: '두부', breed: 'jindo', age: 'adult', problems: ['guard'], main: 'guard', answers: { freq: 'often', since: 'year', response: 'mixed', walk: 'short' }, manualDays: 0, rates: ['0.4', '1'], missTiming: true, expectRetry: true },
+  ]
+
+  async function e2e() {
+    if (location.protocol === 'file:') {
+      ok(false, 'file:// 에서는 iframe 접근이 막혀 E2E를 건너뜀 — python -m http.server 로 열어 주세요')
+      return
+    }
+    const frame = document.getElementById('frame')
+    for (const plan of PLANS) {
+      const errors = []
+      const load = (url) => new Promise((res) => { frame.onload = res; frame.src = url })
+      await load('index.html?fast=1&t=' + Date.now())
+      const hook = () => {
+        const w = frame.contentWindow
+        w.addEventListener('error', (e) => errors.push(e.message))
+        w.addEventListener('unhandledrejection', (e) => errors.push(String(e.reason)))
+        const ce = w.console.error
+        w.console.error = (...a) => { errors.push(a.join(' ')); ce.apply(w.console, a) }
+      }
+      hook()
+      frame.contentWindow.localStorage.removeItem('hg.fp.v1')
+      const seen = new Set()
+      let rateIdx = 0, wrongDone = false, reloaded = false, missed = 0
+      const res = await new Promise((resolve) => {
+        const t0 = Date.now()
+        const tick = async () => {
+          if (Date.now() - t0 > 240000) {
+            const d = frame.contentDocument
+            const q = (x) => d.querySelector(x)
+            return resolve(`timeout: phase=${frame.contentWindow.HGFP.S && frame.contentWindow.HGFP.S.phase} dialog=${q('#dialog').hidden ? '-' : q('#dialog').className + '/' + q('#dlgText').textContent.slice(0, 40)} panel=${q('#panel').hidden ? '-' : q('#panel').className} wipe=${q('#wipe').className} modal=${!q('#modal').hidden}`)
+          }
+          const w = frame.contentWindow, doc = frame.contentDocument
+          if (!w || !doc || !w.HGFP) return setTimeout(tick, 30)
+          const $ = (s) => doc.querySelector(s)
+          const S = w.HGFP.S
+          if (S) seen.add(S.phase)
+          try {
+            if (!$('#credits').hidden) return resolve('done')
+            if ($('#wipe').classList.contains('in')) return setTimeout(tick, 25)
+            if (!$('#title').hidden) { ($('[data-t=resume]') && reloaded ? $('[data-t=resume]') : $('[data-t=new]')).click(); return setTimeout(tick, 30) }
+            // 숙제 중간에 새로고침 → 이어하기
+            if (plan.reloadAt && !reloaded && S && S.phase === 'homework' && S.hw && S.hw.day === plan.reloadAt + 1 && $('.panel.notebook')) {
+              reloaded = true
+              await load('index.html?fast=1&t=' + Date.now())
+              hook()
+              ok(frame.contentWindow.HGFP.S === null && frame.contentDocument.querySelector('[data-t=resume]'), `${plan.main}: 새로고침 후 이어하기 버튼`)
+              return setTimeout(tick, 30)
+            }
+            if (!$('#modal').hidden) {
+              const rateBtn = $('[data-rate="' + (plan.rates || ['0.7'])[rateIdx] + '"]')
+              if (rateBtn) { rateIdx++; rateBtn.click() } else if ($('[data-hw=next]')) $('[data-hw=next]').click()
+              return setTimeout(tick, 30)
+            }
+            const sv = $('.panel.survey')
+            if (sv) {
+              const page = sv.querySelector('.sv-page').textContent[0]
+              if (page === '1') {
+                const inp = sv.querySelector('#svName'); inp.value = plan.name; inp.dispatchEvent(new w.Event('input'))
+                sv.querySelector(`[data-breed=${plan.breed}]`).click()
+                doc.querySelector(`[data-age=${plan.age}]`).click()
+              } else if (page === '2') {
+                for (const p of plan.problems) { const b = doc.querySelector(`[data-problem=${p}]:not(.on)`); if (b) b.click() }
+                const m = doc.querySelector(`[data-main=${plan.main}]:not(.on)`); if (m) m.click()
+              } else if (page === '3') {
+                for (const [q, o] of Object.entries(plan.answers)) doc.querySelector(`[data-q=${q}][data-o=${o}]`).click()
+              }
+              const nx = doc.querySelector('[data-nav=next]') || doc.querySelector('[data-nav=submit]')
+              if (nx && !nx.disabled) nx.click()
+              return setTimeout(tick, 30)
+            }
+            if ($('[data-hw=accept]')) { $('[data-hw=accept]').click(); return setTimeout(tick, 30) }
+            const nb = $('.panel.notebook:not(.ff)')
+            if (nb) {
+              if (S.hw.day <= plan.manualDays) {
+                const tasks = [...nb.querySelectorAll('[data-task]')]
+                const on = tasks.filter((t) => t.classList.contains('on')).length
+                if (on < plan.tasks) tasks.find((t) => !t.classList.contains('on')).click()
+                else nb.querySelector('[data-hw=finish]').click()
+              } else nb.querySelector('[data-hw=skip]').click()
+              return setTimeout(tick, 30)
+            }
+            if ($('#choices.show')) {
+              const btns = [...doc.querySelectorAll('#choices button')]
+              let i = w.HGFP.hint
+              if (plan.wrongFirst && !wrongDone && S.phase === 'visit') { wrongDone = true; i = (i + 1) % btns.length }
+              btns[i].click()
+              return setTimeout(tick, 30)
+            }
+            const tm = $('#timing')
+            if (!tm.hidden && !tm.dataset.result) {
+              if (plan.missTiming && missed < 3) { if (tm.dataset.in === 'miss') { missed++; tm.querySelector('.tm-go').click() } }
+              else if (tm.dataset.in === 'perfect') tm.querySelector('.tm-go').click()
+              return setTimeout(tick, 8)
+            }
+            if ($('#doorRig.await-knob')) { $('#knob').click(); return setTimeout(tick, 30) }
+            const alert = $('#ccCams .alert')
+            if (alert) { alert.click(); return setTimeout(tick, 30) }
+            // 관찰 카메라: 장면마다 한 번씩 포착 버튼을 눌러 본다 (신호 없는 장면은 실패 처리되어야 함)
+            if (S && S.phase === 'cctv' && !$('#cctv').hidden && $('#dialog.waiting') && $('#ccIdle').hidden) {
+              const key = $('#ccTime').textContent.slice(0, 5) + $('#ccCap').textContent
+              if (tick.lastCatch !== key) { tick.lastCatch = key; $('#ccCatch').click() }
+            }
+            if ($('#actions.show')) {
+              const b = $('#actions [data-act]:not(.did):not([data-act=credits])') || $('#actions [data-act=credits]')
+              if (b) b.click()
+              return setTimeout(tick, 60)
+            }
+            if ($('#dialog.waiting')) { $('#dlgBox').click(); return setTimeout(tick, 25) }
+          } catch (err) { errors.push('driver: ' + err.message) }
+          setTimeout(tick, 30)
+        }
+        tick()
+      })
+      const S = frame.contentWindow.HGFP.S
+      const tag = `E2E ${plan.main} (${plan.name})`
+      ok(res === 'done', `${tag}: 크레딧까지 도달 (${res})`)
+      if (res !== 'done') break
+      ok(['cctv', 'visit', 'homework', 'final', 'ending'].every((p) => seen.has(p)), `${tag}: 5단계 모두 거침 (${[...seen].join('→')})`)
+      if (S) {
+        ok(S.phase === 'done' && S.result && S.result.pass, `${tag}: 합격 후 엔딩 (${S.result && S.result.label}, 교정도 ${S.g.progress})`)
+        if (plan.expect) ok(S.days === plan.expect, `${tag}: 숙제 기간 ${S.days}일 (기대 ${plan.expect})`)
+        if (plan.expectRetry) ok(S.round === 2, `${tag}: 불합격 → 추가 숙제 → 합격 (round ${S.round})`)
+        if (plan.wrongFirst) ok(S.lessons[0].tries === 2, `${tag}: 오답 후 재선택 기록`)
+        if (plan.manualDays >= 99) ok(!S.hw.skipped && S.hw.log.every((d) => d.done === 3), `${tag}: 하루씩 모든 숙제 직접 수행`)
+        ok(S.caught.length > 0, `${tag}: 관찰 카메라 신호 포착 ${S.caught.length}개`)
+        if (plan.reloadAt) ok(reloaded && S.hw.log.length === S.hw.days, `${tag}: 새로고침 이어하기 후 숙제 기록 유지`)
+      }
+      ok(!errors.length, `${tag}: 콘솔 오류 없음 ${errors.slice(0, 3).join(' | ')}`)
+    }
+  }
+
+  e2e().then(() => {
+    const s = document.getElementById('summary')
+    s.textContent = `${failed ? '실패' : '통과'}: ${passed}개 통과, ${failed}개 실패`
+    s.className = failed ? 'fail' : 'pass'
+    document.title = s.textContent
+  })
+</script>
+</body>
+</html>
