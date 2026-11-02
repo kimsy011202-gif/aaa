@@ -44,6 +44,7 @@
   const MG = HG.Minigames(W, cast, D)
   U.portrait = new HG.Portrait($('portrait'), W)
   U.speakers = [trainer]
+  HG.intro.init({ dog }) // 플레이어의 camHook 뒤에 인트로 카메라를 끼운다
   W.start()
 
   const hold = U.hold
@@ -1242,7 +1243,7 @@
 
   async function start(saved) {
     resetAll()
-    $('title').hidden = true
+    HG.intro.dismiss() // 타이틀을 거치지 않고 시작하는 경우(테스트·직접 호출)에도 상태를 PLAYING으로 맞춘다
     player.enabled = true
     $('controls').hidden = false
     if (!saved) await phaseSurvey()
@@ -1255,7 +1256,7 @@
     }
   }
 
-  function showTitle() {
+  function showTitle({ intro = false } = {}) {
     resetAll()
     player.enabled = false
     $('controls').hidden = true
@@ -1265,11 +1266,25 @@
     dog.setBreed('golden')
     goSpot('living', { dogPose: 'sit', mood: 'happy', coach: false })
     W.placePlayer(V(2.2, 2.9), V3(-1.2, 0.4, -0.6))
-    ambient(() => null)
     const saved = load()
     const resumable = saved && saved.phase !== 'done'
-    const t = $('title')
     const phaseLabel = (p) => (D.PHASES.find((x) => x.id === p) || { label: '자유 교감' }).label
+    // 자동 테스트(?fast)는 예전 시작 카드의 [data-t] 버튼을 누르므로 그대로 둔다
+    if (!U.FAST) {
+      // 인트로 카메라가 강아지를 정면으로 담도록 앉혀 두고 카메라(W.fpCam)를 바라보게 한다 (배회는 멈춘다)
+      dog.setPose('sit', 'happy').lookAt(W.fpCam)
+      HG.intro.show({
+        intro,
+        resumable: resumable ? { name: saved.dog.name, phase: phaseLabel(saved.phase) } : null,
+        onStart: (choice) => {
+          if (choice === 'resume') start(load())
+          else { try { localStorage.removeItem(SAVE) } catch (err) {} start(null) }
+        },
+      })
+      return
+    }
+    ambient(() => null)
+    const t = $('title')
     t.innerHTML = `<div class="tt-card">
       <div class="tt-badge">3D 1인칭 반려견 행동교정 시뮬레이션</div>
       <h1 class="tt-logo"><span>우리 강아지</span><span>행복하개?</span></h1>
@@ -1314,5 +1329,6 @@
   if (U.FAST) document.documentElement.classList.add('fast')
   // 자동 테스트 드라이버가 읽는 창구
   window.HGFP = { get S() { return S }, get hint() { return U.chooseHint }, start, showTitle, sandbox, cast, player }
-  showTitle()
+  // 첫 접속: 시네마틱 프롤로그 → 타이틀. ?skipintro 면 타이틀부터. 처음 화면 버튼으로 돌아올 때는 타이틀부터
+  showTitle({ intro: !new URLSearchParams(location.search).has('skipintro') })
 })()

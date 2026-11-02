@@ -31,7 +31,7 @@
   }
 
   // 기본 음: 오실레이터 + 엔벨로프
-  function tone(freq, dur, { type = 'sine', vol = 0.12, at = 0, slide = 0, attack = 0.012 } = {}) {
+  function tone(freq, dur, { type = 'sine', vol = 0.12, at = 0, slide = 0, attack = 0.012, out = null } = {}) {
     const c = ac()
     if (!c) return
     const t = c.currentTime + at
@@ -43,7 +43,7 @@
     g.gain.setValueAtTime(0.0001, t)
     g.gain.exponentialRampToValueAtTime(vol, t + attack)
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
-    o.connect(g).connect(master)
+    o.connect(g).connect(out || master)
     o.start(t)
     o.stop(t + dur + 0.05)
   }
@@ -76,11 +76,84 @@
     noise(0.11, { vol: 0.12, at, freq: 900 * pitch, q: 2, sweep: -500 })
   }
 
+  /* ---------- BGM: 오르골 느낌의 4마디 루프 (C – Am – F – G) ----------
+     lookahead 스케줄러가 0.35초 앞까지만 음을 예약한다. 음소거면 게인을 0으로 두고 예약만 멈춘다. */
+  const BPM_STEP = 60 / 96 / 2
+  const CHORDS = [[261.63, 329.63, 392], [220, 261.63, 329.63], [174.61, 220, 261.63], [196, 246.94, 293.66]]
+  const ARP = [0, 1, 2, 1, 2, 1, 2, 1]
+  const LEAD = [
+    [659, 0, 784, 0, 659, 0, 587, 0],
+    [523, 0, 587, 0, 659, 0, 0, 0],
+    [880, 0, 784, 0, 659, 0, 587, 0],
+    [587, 0, 659, 0, 784, 0, 0, 0],
+  ]
+  let bgmOn = false
+  let bgmGain = null
+  let bgmLevel = 1
+  let bgmTimer = null
+  let bgmNext = 0
+  let bgmStep = 0
+
+  function bgmApply() {
+    if (!ctx || !bgmGain) return
+    bgmGain.gain.setTargetAtTime(muted || !bgmOn ? 0 : bgmLevel, ctx.currentTime, 0.4)
+  }
+  function bgmTick() {
+    const c = ac()
+    if (!c || !bgmOn || !bgmGain) return
+    if (bgmNext < c.currentTime) bgmNext = c.currentTime + 0.05 // 음소거·탭 전환 뒤 밀린 음이 한꺼번에 터지지 않게
+    while (bgmNext < c.currentTime + 0.35) {
+      const at = Math.max(0, bgmNext - c.currentTime)
+      const bar = Math.floor(bgmStep / 8) % 4
+      const i = bgmStep % 8
+      const chord = CHORDS[bar]
+      if (i === 0) tone(chord[0] / 2, 2.2, { vol: 0.07, at, attack: 0.04, out: bgmGain })
+      tone(chord[ARP[i]] * 2, 0.5, { type: 'triangle', vol: 0.035, at, out: bgmGain })
+      if (LEAD[bar][i]) {
+        tone(LEAD[bar][i], 0.7, { type: 'sine', vol: 0.05, at, out: bgmGain })
+        tone(LEAD[bar][i] * 2, 0.3, { type: 'sine', vol: 0.012, at, out: bgmGain })
+      }
+      bgmNext += BPM_STEP
+      bgmStep++
+    }
+  }
+  const bgm = {
+    // 자동재생 정책: 사용자 입력(클릭·키) 이후에만 소리가 난다. 입력 직후에 호출할 것
+    start(level = 1) {
+      bgmLevel = level
+      bgmOn = true
+      const c = ac()
+      if (c && !bgmGain) {
+        bgmGain = c.createGain()
+        bgmGain.gain.value = 0
+        bgmGain.connect(master)
+      }
+      if (c && !bgmTimer) {
+        bgmNext = c.currentTime + 0.05
+        bgmStep = 0
+        bgmTimer = setInterval(bgmTick, 120)
+      }
+      bgmApply()
+    },
+    stop() {
+      bgmOn = false
+      bgmApply()
+      clearInterval(bgmTimer)
+      bgmTimer = null
+    },
+    // 타이틀에서는 크게, 플레이 중에는 효과음을 가리지 않게 작게
+    level(v) { bgmLevel = v; bgmApply() },
+    get playing() { return bgmOn },
+  }
+
   HG.sfx = {
     get muted() { return muted },
+    bgm,
     toggle() {
       muted = !muted
       try { localStorage.setItem('hg.mute', muted ? '1' : '0') } catch (e) {}
+      if (!muted && bgmOn) bgm.start(bgmLevel)
+      bgmApply()
       return muted
     },
     click: () => tone(660, 0.07, { type: 'triangle', vol: 0.07 }),
