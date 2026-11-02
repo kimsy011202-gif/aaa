@@ -45,6 +45,8 @@
   U.portrait = new HG.Portrait($('portrait'), W)
   U.speakers = [trainer]
   HG.intro.init({ dog }) // 플레이어의 camHook 뒤에 인트로 카메라를 끼운다
+  // 안아 올리기: 시범 → 직접 실습 (자유 교감의 「안아 올리기 실습」)
+  const PM = new HG.InteractivePracticeManager(W, cast, { U, sfx, F })
   // 문제 행동 클로즈업·리플레이 카메라 (관찰 카메라 단계에서 쓴다)
   const OBS = new HG.CameraObserver(W, {
     dog, sfx,
@@ -95,6 +97,7 @@
     W.setDay(1)
     W.player.fovT = 70
     OBS.cancel()
+    PM.abort() // 안아 올리기 실습 중이었다면 정리
     stopAmbient()
     sandbox.off()
     player.unlockAll()
@@ -1027,6 +1030,7 @@
         <button type="button" class="act" data-act="pet"><span>🤚</span>쓰다듬기<small>클릭·P·E</small></button>
         <button type="button" class="act" data-act="ball"><span>🎾</span>공 던지기<small>B</small></button>
         <button type="button" class="act" data-act="treat"><span>🦴</span>간식 주기<small>T</small></button>
+        ${mode === 'house' ? '<button type="button" class="act" data-act="lift"><span>🤲</span>안아 올리기<small>시범·실습</small></button>' : ''}
         <button type="button" class="act" data-act="walk"><span>${mode === 'park' ? '🏠' : '🦮'}</span>${mode === 'park' ? '집으로' : '산책 가기'}</button>
         <button type="button" class="act" data-act="cert"><span>📜</span>수료증</button>
         <button type="button" class="act act-end" data-act="credits"><span>🎬</span>엔딩 크레딧</button>`)
@@ -1131,6 +1135,16 @@
         dog.setPose('sit', 'happy').lookAt(W.fpCam)
         fx.emote(dog.emoteAnchor, 'love')
         U.renderGauges(R.addGauges(S, { bond: 1 }))
+        busy = false
+      } else if (a === 'lift') {
+        if (mode !== 'house') return
+        busy = true
+        const grade = await PM.run()
+        goSpot('living', { dogPose: 'sit', mood: 'happy', coach: false })
+        hands.setPose('rest')
+        dog.lookAt(W.fpCam)
+        if (grade === 'perfect' || grade === 'good') U.renderGauges(R.addGauges(S, { bond: grade === 'perfect' ? 2 : 1 }))
+        draw()
         busy = false
       } else if (a === 'walk') {
         busy = true
@@ -1340,7 +1354,7 @@
 
   if (U.FAST) document.documentElement.classList.add('fast')
   // 자동 테스트 드라이버가 읽는 창구
-  window.HGFP = { get S() { return S }, get hint() { return U.chooseHint }, start, showTitle, sandbox, cast, player, observer: OBS }
+  window.HGFP = { get S() { return S }, get hint() { return U.chooseHint }, start, showTitle, sandbox, cast, player, observer: OBS, practice: PM }
   // 첫 접속: 시네마틱 프롤로그 → 타이틀. ?skipintro 면 타이틀부터. 처음 화면 버튼으로 돌아올 때는 타이틀부터
   showTitle({ intro: !new URLSearchParams(location.search).has('skipintro') })
 })()

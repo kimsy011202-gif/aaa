@@ -45,7 +45,12 @@
     pulled: P({ hipsY: -0.03, spine: 0.3, head: -0.1, legs: [[-0.3, 0.2, 0, 0.05], [0.25, 0.1, 0, 0.05]], arms: [[0.3, 0.1, -0.3, 0, 0.3], [0.05, -1.3, -0.05, 0, 1]] }),
     treat: P({ spine: 0.12, head: 0.2, arms: [[0.12, 0.04, -0.18, 0, 0.35], [0.1, -0.9, -0.5, 1.2, 0.2]] }),
     clicker: P({ head: 0.12, arms: [[0.12, 0.04, -0.18, 0, 0.35], [0.1, -0.6, -1.0, 0, 0.8]] }),
+    // 강아지를 안고 선 자세: 무게중심을 살짝 뒤로 실어 상체를 세운다
+    liftHold: P({ spine: -0.1, head: 0.12, legs: [[-0.06, 0.1, 0, 0.1], [-0.06, 0.1, 0, 0.1]], arms: [[0.2, -0.9, -1.5, 0, 0.3], [0.2, -0.9, -1.5, 0, 0.3]] }),
   }
+  const IK_P = new T.Vector3()
+  const IK_OUT = [0, 0, 0]
+  const IK_P2 = new T.Vector3()
 
   class Human {
     constructor(world, look = 'trainer') {
@@ -63,6 +68,8 @@
       this.move = null
       this.cur = null
       this.lookTarget = null
+      this.crouch = 0 // 웅크림 레이어 목표 (0 서기 ~ 1 쪼그려 앉기). 어떤 포즈 위에도 겹쳐 쓴다
+      this.reach = [{ t: null, cw: 0, wrist: 0 }, { t: null, cw: 0, wrist: 0 }] // 팔별 IK 목표 (월드 좌표 또는 함수)
       this.blinkT = 2 + Math.random() * 2
       this.build()
       world.add((dt, t) => this.update(dt, t))
@@ -118,6 +125,7 @@
       J.spine = this.spine = spine
       const chest = group({ parent: spine })
       this.chest = chest
+      this.holdSocket = group({ name: 'HoldSocket', pos: [0, 0.12, 0], parent: chest }) // 안아 든 물건·강아지가 붙는 자리
       mesh(cyl(0.15, 0.16, 0.16, 18), shirt, { pos: [0, 0.07, 0], scale: [1, 1, 0.78], parent: chest }) // 허리
       mesh(sphere(1, 22, 16), shirt, { pos: [0, 0.27, 0], scale: [0.205, 0.235, 0.14], parent: chest }) // 가슴
       if (L.vestOn) {
@@ -256,6 +264,31 @@
 
     /* ---------- 외부 조작 ---------- */
     setPose(p) { if (POSES[p]) this.pose = p; return this }
+    setCrouch(v) { this.crouch = K.clamp(v, 0, 1); return this }
+    // 손 뻗기: arm 0 = 왼손, 1 = 오른손. target = Vector3 | (out)=>Vector3(살아 있는 좌표) | null(놓기)
+    reachTo(arm, target, wrist = 0) { const r = this.reach[arm]; r.t = target; r.wrist = wrist; return this }
+    releaseArms() { this.reach.forEach((r) => (r.t = null)); return this }
+
+    // 2본 IK: 팔은 어깨 z축(벌림) → 상완 x축(앞뒤) → 팔꿈치 x축 순서로만 접힌다. 월드 목표점을 관절 값으로 푼다
+    solveArm(i, wp, out) {
+      const L1 = 0.28, L2 = 0.27
+      const a = this.arms[i]
+      this.spine.updateWorldMatrix(true, false)
+      const v = this.spine.worldToLocal(IK_P.copy(wp)).sub(a.shoulder.position)
+      const rr = Math.hypot(v.x, v.y)
+      // 팔이 도는 면: 목표가 거의 정면이면 수직면(σ→0)으로 눌러서 팔꿈치가 옆으로 꺾이지 않게 한다
+      const w = K.clamp(rr / (0.35 * Math.max(0.2, Math.hypot(rr, v.z))), 0, 1)
+      const sigma = rr > 1e-4 ? Math.atan2(v.x, -v.y) * w : 0
+      const r = Math.max(0, v.x * Math.sin(sigma) - v.y * Math.cos(sigma))
+      const d = K.clamp(Math.hypot(r, v.z), 0.14, (L1 + L2) * 0.985)
+      const psi = Math.atan2(-v.z, r)
+      const al = Math.acos(K.clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1))
+      const be = Math.PI - Math.acos(K.clamp((L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2), -1, 1))
+      out[0] = sigma * a.sx // 벌림 (적용할 때 sx를 곱한다)
+      out[1] = psi + al // 상완 앞뒤
+      out[2] = -be // 팔꿈치
+      return out
+    }
     setMood(m) { this.mood = m; return this }
     lookAt(target) { this.lookTarget = target; return this }
     place(x, z, yaw = 0) {
@@ -391,6 +424,19 @@
         tgt.arms[1][2] = -1.1
         tgt.head += Math.sin(t * 7) * 0.04
       }
+      // 웅크림 레이어(안아 들기 예비 동작·자세 낮추기): 무게중심(골반)을 낮추고 무릎·발목을 접는다
+      this.crouchV = K.damp(this.crouchV || 0, this.crouch, 6, dt) // 서서히 내려가는 예비 동작
+      const cr = this.crouchV
+      if (cr > 0.002) {
+        tgt.hipsY += -0.49 * cr
+        for (let i = 0; i < 2; i++) {
+          tgt.legs[i][0] = K.lerp(tgt.legs[i][0], -1.35, cr)
+          tgt.legs[i][1] = K.lerp(tgt.legs[i][1], 1.9, cr)
+          tgt.legs[i][2] = K.lerp(tgt.legs[i][2], -0.55, cr) // 발바닥은 바닥에 평평하게
+          tgt.legs[i][3] = K.lerp(tgt.legs[i][3], 0.16, cr) // 무릎을 살짝 벌려 안정감
+        }
+        tgt.spine += 0.38 * cr
+      }
       // 시선: 목과 머리가 나눠서 돌아간다
       let lookYaw = 0, lookPitch = 0
       if (this.lookTarget) {
@@ -411,14 +457,24 @@
         for (let j = 0; j < 5; j++) c.arms[i][j] = K.damp(c.arms[i][j], tgt.arms[i][j], k, dt)
       }
 
+      // 손 뻗기(IK): 지정한 월드 좌표로 손을 보낸다. 가중치로 서서히 켜지고 꺼진다 → 팔이 튀지 않는다
+      for (let i = 0; i < 2; i++) {
+        const rch = this.reach[i]
+        rch.cw = K.damp(rch.cw, rch.t ? 1 : 0, 8, dt)
+        if (!rch.t || rch.cw < 0.004) continue
+        this.solveArm(i, typeof rch.t === 'function' ? rch.t(IK_P2) : rch.t, IK_OUT)
+        for (let j = 0; j < 3; j++) c.arms[i][j] = K.lerp(c.arms[i][j], IK_OUT[j], rch.cw)
+        c.arms[i][3] = K.lerp(c.arms[i][3], rch.wrist, rch.cw)
+      }
+
       // 적용
       const breath = Math.sin(t * 2.1)
       this.pelvis.position.y = 0.94 + c.hipsY
       this.pelvis.rotation.z = c.spineZ * 0.5
-      this.spine.rotation.set(c.spine, 0, c.spineZ)
+      this.spine.rotation.set(c.spine + c.lp * 0.1, c.ly * 0.22, c.spineZ) // 상체가 시선 쪽으로 살짝 따라 돈다
       this.chest.scale.set(1 + breath * 0.008, 1 + breath * 0.012, 1 + breath * 0.012)
-      this.neck.rotation.set(c.neck + c.lp * 0.4, c.ly * 0.45, 0)
-      this.head.rotation.set(c.head + c.lp * 0.6 + Math.sin(t * 1.1) * 0.012, c.ly * 0.55, 0)
+      this.neck.rotation.set(c.neck + c.lp * 0.4, c.ly * 0.35, 0)
+      this.head.rotation.set(c.head + c.lp * 0.6 + Math.sin(t * 1.1) * 0.012, c.ly * 0.45, 0)
       this.legs.forEach((l, i) => {
         l.hip.rotation.set(0, 0, l.sx * c.legs[i][3])
         l.thigh.rotation.x = c.legs[i][0]

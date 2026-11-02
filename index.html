@@ -24,7 +24,11 @@
   <link rel="stylesheet" href="./css/style.css">
   <link rel="stylesheet" href="./css/intro.css">
   <link rel="stylesheet" href="./css/observer.css">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f2b54a'%3E%3Cellipse cx='16' cy='20' rx='7.5' ry='6.5'/%3E%3Ccircle cx='7.5' cy='12' r='3.2'/%3E%3Ccircle cx='13' cy='7.5' r='3.2'/%3E%3Ccircle cx='19' cy='7.5' r='3.2'/%3E%3Ccircle cx='24.5' cy='12' r='3.2'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./css/practice.css">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 </head>
 <body>
   <div id="app" data-mode="world">
@@ -83,6 +87,8 @@
     <div class="hint" id="hint" hidden></div>
     <section class="skill" id="skill" hidden aria-label="실습"></section>
     <section class="panel" id="panel" hidden></section>
+    <!-- 안아 올리기 실습 (js/practice.js) -->
+    <section class="practice" id="practice" hidden aria-label="안아 올리기 실습"></section>
 
     <!-- 대사창 (훈련사 얼굴은 작은 3D 렌더러로 그린다) -->
     <div class="dialog" id="dialog" hidden>
@@ -118,6 +124,7 @@
   <script src="./js/three/hands.js"></script>
   <script src="./js/three/leash.js"></script>
   <script src="./js/three/fx.js"></script>
+  <script src="./js/three/lifting.js"></script>
   <script src="./js/three/portrait.js"></script>
   <script src="./js/three/player.js"></script>
   <script src="./js/ui.js"></script>
@@ -125,6 +132,7 @@
   <script src="./js/minigames.js"></script>
   <script src="./js/intro.js"></script>
   <script src="./js/observer.js"></script>
+  <script src="./js/practice.js"></script>
   <script src="./js/game.js"></script>
 </body>
 </html>

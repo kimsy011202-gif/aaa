@@ -8,7 +8,7 @@
   const T = THREE
 
   const EMO = {
-    angry: '💢', anxious: '💦', curious: '❓', love: '💕', alert: '❗', look: '👀', sleep: '💤', music: '🎵', star: '⭐',
+    angry: '💢', anxious: '💦', curious: '❓', love: '💕', alert: '❗', look: '👀', sleep: '💤', music: '🎵', star: '⭐', yawn: '🥱', comfy: '😌',
   }
 
   class FX {

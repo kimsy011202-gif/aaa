@@ -22,6 +22,8 @@
     sniff: { y: -0.01, pitch: 0.12, hx: 0.75, jaw: 0, ear: 0, tail: -0.6, legs: [[0, 0], [0, 0], [0, 0], [0, 0]] },
     eat: { y: -0.02, pitch: 0.2, hx: 0.95, jaw: 0, ear: 0, tail: -0.8, legs: [[-0.15, 0.2], [-0.15, 0.2], [0, 0], [0, 0]] },
     lunge: { y: 0, pitch: 0.12, hx: -0.1, jaw: 0.25, ear: -0.4, tail: -0.2, legs: [[0, 0], [0, 0], [0, 0], [0, 0]] },
+    // 안긴 자세(Puppy_Held): 네 다리가 힘을 빼고 아래로 늘어지고, 꼬리는 편안히 내려가며 귀는 살짝 눕는다
+    held: { y: 0, pitch: -0.08, hx: -0.1, jaw: 0.05, ear: -0.3, tail: -1.45, legs: [[-0.3, 0.62], [-0.2, 0.7], [-0.5, 0.95], [-0.4, 1.0]] },
   }
   const MOOD = {
     // 귀·꼬리 성격 (꼬리 흔들기 진폭/속도, 몸 떨림)
@@ -49,6 +51,7 @@
       this.move = null
       this.lookTarget = null
       this.carry = null
+      this.held = false // true면 소켓(사람 품)에 붙어 있어서 스스로 이동·회전하지 않는다
       this.build(opts.breed || 'golden', opts.age)
       world.add((dt, t) => this.update(dt, t))
     }
@@ -167,6 +170,8 @@
     }
     setMood(m) { this.moodName = m; return this }
     place(x, z, yaw = 0) {
+      if (this.held) { this.world.scene.attach(this.root); this.held = false } // 안겨 있었다면 먼저 내려놓는다
+      this.root.quaternion.identity()
       this.root.position.set(x, 0, z)
       this.root.rotation.set(0, yaw, 0)
       this.yawT = yaw
@@ -192,6 +197,46 @@
     growl() { this.growlT = 1.2; HG.sfx.growl(); return this }
 
     // 물건 물기
+    /* ---------- 안아 들기: 소켓에 붙이기 ----------
+       Object3D.attach()는 월드 위치·회전·스케일을 그대로 두고 부모만 바꾼다 → 붙는 순간 강아지가 튀거나 일그러지지 않는다.
+       붙은 뒤에는 소켓 기준 로컬 값(pos, quat)을 보간해서 품 안으로 끌어당긴다 */
+    holdOn(socket) {
+      socket.attach(this.root)
+      this.held = true
+      this.move = null
+      this.speed = 0
+      this.manual = false
+      this.heldFrom = { pos: this.root.position.clone(), quat: this.root.quaternion.clone() }
+      return this
+    }
+    // e: 0(붙은 순간 자세) ~ 1(품에 안긴 자세)
+    holdBlend(to, e) {
+      const f = this.heldFrom
+      this.root.position.lerpVectors(f.pos, to.pos, e)
+      this.root.quaternion.slerpQuaternions(f.quat, to.quat, e)
+      return this
+    }
+    holdTween(to, dur = 0.9) {
+      return this.world.tween(dur, (t, e) => this.holdBlend(to, e), K.ease.inOut)
+    }
+    // 내려놓기: 월드 자세를 유지한 채 장면으로 돌아오고, 바닥에 부드럽게 내려앉는다
+    release(parent = this.world.scene, dur = 0.8) {
+      parent.attach(this.root)
+      const p0 = this.root.position.clone()
+      const q0 = this.root.quaternion.clone()
+      const yaw = new T.Euler().setFromQuaternion(q0, 'YXZ').y
+      const q1 = new T.Quaternion().setFromEuler(new T.Euler(0, yaw, 0))
+      return this.world.tween(dur, (t, e) => {
+        this.root.position.set(p0.x, p0.y * (1 - e), p0.z)
+        this.root.quaternion.slerpQuaternions(q0, q1, e)
+      }, K.ease.out).then(() => {
+        this.held = false
+        this.root.position.y = 0
+        this.root.rotation.set(0, yaw, 0)
+        this.yawT = yaw
+      })
+    }
+
     hold(obj) {
       this.carry = obj
       if (obj) {
@@ -253,6 +298,7 @@
 
     /* ---------- 매 프레임 ---------- */
     update(dt, t) {
+      if (this.held) { this.move = null; this.speed = 0 } // 안겨 있는 동안 스스로 걷지 않는다
       // 1) 이동 적분
       const mv = this.move
       if (mv) {
@@ -276,7 +322,7 @@
         this.speed = K.damp(this.speed, 0, 8, dt)
       }
       // 방향은 slerp처럼 부드럽게 돈다
-      if (this.yawT != null) {
+      if (this.yawT != null && !this.held) {
         let d = this.yawT - this.root.rotation.y
         while (d > Math.PI) d -= Math.PI * 2
         while (d < -Math.PI) d += Math.PI * 2

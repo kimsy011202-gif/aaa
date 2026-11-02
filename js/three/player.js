@@ -34,6 +34,13 @@
       this.last = new T.Vector3()
       this.dragMoved = 0
       this.camDist = 2.2
+      this.camBack = 2.3 // 3인칭 카메라가 물러나는 거리 (안아 들기 실습에서는 가깝게)
+      this.camUp = 0.32
+      this.camSide = 0.42
+      this.camFixedPitch = null // 숫자면 3인칭 카메라의 기울기를 고정 (안아 들기 실습: 강아지 쪽을 보느라 내려다보지 않게)
+      this.bodyPose = null // 값이 있으면 손짓 대신 이 포즈로 몸을 둔다
+      this.lookLocked = false // true면 드래그로 시선을 돌릴 수 없다 (안아 들기 실습)
+      this.bodyHidden = false // true면 내 몸을 숨긴다 (훈련사 시범을 가리지 않게)
       this.guide = null
       this.bindInput()
       // 3D 안내 표식 (아래를 가리키는 화살표)
@@ -68,7 +75,7 @@
         const dx = e.clientX - drag.x, dy = e.clientY - drag.y
         drag.x = e.clientX; drag.y = e.clientY
         this.dragMoved += Math.abs(dx) + Math.abs(dy)
-        if (this.dragMoved < 4 || this.W.active !== this.W.fpCam || this.W.player.scripted) return
+        if (this.dragMoved < 4 || this.W.active !== this.W.fpCam || this.W.player.scripted || this.lookLocked) return
         const pl = this.W.player
         pl.look = null
         pl.yawT -= dx * 0.0055
@@ -131,7 +138,7 @@
 
       // 내 몸: 카메라(눈) 바로 뒤에 서서 시선 방향을 본다
       const b = this.body
-      const showBody = W.active === W.fpCam && this.enabled
+      const showBody = W.active === W.fpCam && this.enabled && !this.bodyHidden
       b.root.visible = showBody
       const fx = -Math.sin(pl.yaw), fz = -Math.cos(pl.yaw)
       // 1인칭에서 아래를 보면 가슴·다리·발이 보이도록, 숙일수록 몸을 조금 더 뒤로 둔다
@@ -141,7 +148,7 @@
       const moved = Math.hypot(pos.x - this.last.x, pos.z - this.last.z) / Math.max(dt, 1e-3)
       this.last.copy(pos)
       b.ext = Math.min(4, moved)
-      b.setPose(ARM_POSE[this.hands.pose] || 'idle')
+      b.setPose(this.bodyPose || ARM_POSE[this.hands.pose] || 'idle')
 
       // 안내 화살표
       if (this.guide) this.drawGuide(t)
@@ -154,16 +161,20 @@
       const pl = W.player
       const back = new T.Vector3(Math.sin(pl.yaw), 0, Math.cos(pl.yaw))
       const right = new T.Vector3(Math.cos(pl.yaw), 0, -Math.sin(pl.yaw))
-      let want = 2.3
+      // 옆으로 옮길 때 카메라가 튀지 않게 부드럽게 따라간다
+      this.sideCur = this.sideCur == null ? this.camSide : K.damp(this.sideCur, this.camSide, 3.5, dt)
+      const sd = this.sideCur
+      let want = this.camBack
       for (; want > 0.6; want -= 0.1) {
-        const x = pl.pos.x + back.x * want + right.x * 0.42
-        const z = pl.pos.z + back.z * want + right.z * 0.42
+        const x = pl.pos.x + back.x * want + right.x * sd
+        const z = pl.pos.z + back.z * want + right.z * sd
         if (W.free(x, z, 0.12)) break
       }
       this.camDist = K.damp(this.camDist, want, 10, dt)
       const d = this.camDist
-      cam.position.set(pl.pos.x + back.x * d + right.x * 0.42, pl.pos.y + 0.32 - Math.sin(pl.pitch) * d * 0.5, pl.pos.z + back.z * d + right.z * 0.42)
-      cam.rotation.x = pl.pitch - 0.12
+      const pitch = this.camFixedPitch != null ? this.camFixedPitch : pl.pitch
+      cam.position.set(pl.pos.x + back.x * d + right.x * sd, pl.pos.y + this.camUp - Math.sin(pitch) * d * 0.5, pl.pos.z + back.z * d + right.z * sd)
+      cam.rotation.x = pitch - 0.12
     }
 
     drawGuide(t) {
