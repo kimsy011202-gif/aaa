@@ -284,9 +284,14 @@
       }
 
       // 2) 목표 관절값
-      const moving = this.speed > 0.06
+      // Idle ↔ Walk ↔ Run ↔ Interact 를 0.25초 크로스페이드 (걸음 진폭을 가중치로 섞는다)
+      const bl = this.blend || (this.blend = HG.useAnimationBlender({ fade: 0.25 }))
+      bl.drive(this.speed, { walkAt: 0.06, runAt: 2, busy: this.pose !== 'stand' }).update(dt)
+      const wm = bl.move
+      const wr = bl.weight('run')
+      const moving = wm > 0.02
       const back = mv && mv.back
-      const P = POSES[moving && this.pose !== 'lunge' && this.pose !== 'sniff' ? 'stand' : this.pose] || POSES.stand
+      const P = POSES[wm > 0.3 && this.pose !== 'lunge' && this.pose !== 'sniff' ? 'stand' : this.pose] || POSES.stand
       const M = MOOD[this.moodName] || MOOD.calm
       const tgt = {
         y: P.y, pitch: P.pitch, hx: P.hx, hy: 0, hz: 0, jaw: P.jaw,
@@ -294,18 +299,18 @@
         legs: P.legs.map((l) => [l[0], l[1]]),
       }
       if (moving) {
-        const run = this.speed > 2
-        this.phase += this.speed * dt * (run ? 9 : 11) * (back ? -1 : 1)
-        const amp = Math.min(run ? 0.95 : 0.6, 0.25 + this.speed * 0.35)
-        const offs = run ? [0, 0.35, Math.PI, Math.PI + 0.35] : [0, Math.PI, Math.PI, 0]
+        this.phase += this.speed * dt * K.lerp(11, 9, wr) * (back ? -1 : 1)
+        const amp = Math.min(K.lerp(0.6, 0.95, wr), 0.25 + this.speed * 0.35) * wm
+        const walkOffs = [0, Math.PI, Math.PI, 0], runOffs = [0, 0.35, Math.PI, Math.PI + 0.35]
+        const offs = walkOffs.map((w, i) => K.lerp(w, runOffs[i], wr)) // 걷기 ↔ 달리기 다리 위상도 섞는다
         tgt.legs = tgt.legs.map((l, i) => {
           const ph = this.phase + offs[i]
           const lift = Math.max(0, -Math.cos(ph)) // 다리를 들어 앞으로 옮기는 구간에서 무릎을 굽힌다
           return [l[0] + Math.sin(ph) * amp * 0.8, l[1] + lift * amp * (i < 2 ? 0.9 : 0.7)]
         })
-        tgt.y += Math.abs(Math.sin(this.phase)) * 0.018 * Math.min(2, this.speed)
-        if (run) tgt.pitch += Math.sin(this.phase) * 0.08 + 0.06
-        if (back) { tgt.hx += 0.25; tgt.ear = -1 }
+        tgt.y += Math.abs(Math.sin(this.phase)) * 0.018 * Math.min(2, this.speed) * wm
+        tgt.pitch += (Math.sin(this.phase) * 0.08 + 0.06) * wr
+        if (back) { tgt.hx += 0.25 * wm; tgt.ear = -1 }
       }
       // 짖기·으르렁
       if (this.barkT > 0) {
@@ -332,9 +337,10 @@
       // 3) 현재값이 목표를 따라감
       if (!this.cur) this.cur = JSON.parse(JSON.stringify(tgt))
       const c = this.cur
-      const k = 11
+      const k = bl.rate // 포즈 전환은 fade(0.25초) 안에 95% 도달
       for (const key of ['y', 'pitch', 'hx', 'hy', 'hz', 'jaw', 'ear', 'tail']) c[key] = K.damp(c[key], tgt[key], key === 'jaw' ? 22 : k, dt)
-      c.legs.forEach((l, i) => { l[0] = K.damp(l[0], tgt.legs[i][0], moving ? 18 : k, dt); l[1] = K.damp(l[1], tgt.legs[i][1], moving ? 18 : k, dt) })
+      const kl = K.lerp(k, 18, wm)
+      c.legs.forEach((l, i) => { l[0] = K.damp(l[0], tgt.legs[i][0], kl, dt); l[1] = K.damp(l[1], tgt.legs[i][1], kl, dt) })
 
       // 4) Three 객체에 반영
       const s = this.size

@@ -143,6 +143,77 @@
     for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; g.beginPath(); g.arc(w / 2 + Math.cos(a) * 118, h / 2 + Math.sin(a) * 118, 5, 0, 7); g.fill() }
   })
 
+  /* ---------- 한국 생활 환경 텍스처 ---------- */
+  // 밝은 오크 톤 강화마루: 긴 판재가 엇갈려 이어진다
+  const laminateTex = (repeat) => canvasTex(256, 256, (g, w, h) => {
+    const r = rng(5)
+    const rows = 6
+    for (let i = 0; i < rows; i++) {
+      const y = (i * h) / rows
+      const tint = 214 + Math.floor(r() * 18)
+      g.fillStyle = `rgb(${tint},${Math.floor(tint * 0.82)},${Math.floor(tint * 0.6)})`
+      g.fillRect(0, y, w, h / rows)
+      g.strokeStyle = 'rgba(150,110,70,.10)'
+      g.lineWidth = 1
+      for (let k = 0; k < 5; k++) { const gy = y + 3 + r() * (h / rows - 6); g.beginPath(); g.moveTo(0, gy); g.bezierCurveTo(w * 0.3, gy + 2, w * 0.7, gy - 2, w, gy); g.stroke() }
+      g.strokeStyle = 'rgba(120,85,50,.35)'
+      g.lineWidth = 2
+      g.strokeRect(0, y, w, h / rows)
+      const off = (i % 2 ? 0.35 : 0.8) * w
+      g.beginPath(); g.moveTo(off, y); g.lineTo(off, y + h / rows); g.stroke()
+    }
+  }, repeat)
+  // 소형 고압 콘크리트 보도블록 (정사각 + 줄눈)
+  const pavingTex = (repeat) => canvasTex(256, 256, (g, w, h) => {
+    const n = 4, s = w / n, r = rng(21)
+    g.fillStyle = '#8d8a84'; g.fillRect(0, 0, w, h)
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const v = 176 + Math.floor(r() * 22)
+      g.fillStyle = `rgb(${v},${v - 3},${v - 9})`
+      g.fillRect(i * s + 2, j * s + 2, s - 4, s - 4)
+      g.fillStyle = 'rgba(90,86,80,.18)'
+      for (let k = 0; k < 14; k++) g.fillRect(i * s + 3 + r() * (s - 8), j * s + 3 + r() * (s - 8), 2, 2)
+    }
+  }, repeat)
+  // 시각장애인용 노란 점자블록 (선형 유도 블록)
+  const tactileTex = (repeat) => canvasTex(128, 128, (g, w, h) => {
+    g.fillStyle = '#f3c614'; g.fillRect(0, 0, w, h)
+    g.fillStyle = '#ffe36a'
+    for (let i = 0; i < 4; i++) g.fillRect(w * (0.12 + i * 0.22), 6, w * 0.1, h - 12)
+    g.fillStyle = 'rgba(140,100,0,.35)'
+    for (let i = 0; i < 4; i++) g.fillRect(w * (0.22 + i * 0.22), 6, 3, h - 12)
+    g.strokeStyle = 'rgba(120,85,0,.5)'; g.lineWidth = 3; g.strokeRect(0, 0, w, h)
+  }, repeat)
+  // 횡단보도: 아스팔트 + 흰 줄무늬
+  const crosswalkTex = (repeat) => canvasTex(128, 128, (g, w, h) => {
+    g.fillStyle = '#5b5e63'; g.fillRect(0, 0, w, h)
+    g.fillStyle = '#f4f2ea'; g.fillRect(0, 0, w, h * 0.55)
+  }, repeat)
+  // 아파트 단지 외벽: 베이지 벽 + 창 격자
+  const aptTex = (repeat) => canvasTex(128, 256, (g, w, h) => {
+    g.fillStyle = '#ece4d4'; g.fillRect(0, 0, w, h)
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 4; x++) {
+      g.fillStyle = (x + y * 3) % 7 === 0 ? '#f6dc8a' : '#9db6c9'
+      g.fillRect(x * 32 + 6, y * 16 + 4, 20, 10)
+    }
+    g.fillStyle = '#c9bfa9'; g.fillRect(0, h - 10, w, 10)
+  }, repeat)
+  // 배변패드: 흰 바탕 + 하늘색 격자
+  const padTex = () => canvasTex(128, 128, (g, w, h) => {
+    g.fillStyle = '#fbfdff'; g.fillRect(0, 0, w, h)
+    g.strokeStyle = '#a8d4f0'; g.lineWidth = 2
+    for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo((i * w) / 8, 0); g.lineTo((i * w) / 8, h); g.stroke(); g.beginPath(); g.moveTo(0, (i * h) / 8); g.lineTo(w, (i * h) / 8); g.stroke() }
+    g.strokeStyle = '#7fb7e0'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6)
+  })
+  // 롤매트(디딤매트): 베이지 바탕에 굵은 골
+  const rollMatTex = (repeat) => canvasTex(128, 128, (g, w, h) => {
+    g.fillStyle = '#d8b98a'; g.fillRect(0, 0, w, h)
+    g.fillStyle = '#c9a572'
+    for (let i = 0; i < 8; i++) g.fillRect(0, i * 16 + 10, w, 4)
+    g.fillStyle = 'rgba(255,255,255,.18)'
+    for (let i = 0; i < 8; i++) g.fillRect(0, i * 16 + 4, w, 2)
+  }, repeat)
+
   // 이모지 → 스프라이트용 텍스처 (감정 표현)
   const emojiCache = new Map()
   function emojiTex(e) {
@@ -157,5 +228,5 @@
     return t
   }
 
-  HG.kit = { T, toon, std, basic, sphere, box, cyl, capsule, cone, torus, geo, mesh, group, damp, lerp, clamp, ease, rng, canvasTex, woodTex, tileTex, grassTex, rugTex, emojiTex }
+  HG.kit = { T, toon, std, basic, sphere, box, cyl, capsule, cone, torus, geo, mesh, group, damp, lerp, clamp, ease, rng, canvasTex, woodTex, tileTex, grassTex, rugTex, laminateTex, pavingTex, tactileTex, crosswalkTex, aptTex, padTex, rollMatTex, emojiTex }
 })()

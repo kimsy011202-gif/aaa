@@ -17,8 +17,8 @@
 
   const SKIN = 0xf4c9a0
   const LOOKS = {
-    // 훈련사: 네이비 셔츠(걷어 올린 소매) + 카키 멀티 포켓 조끼 + 호루라기 + 간식 파우치 벨트 + 카고 팬츠 + 워커 + 짧은 머리·수염
-    trainer: { shirt: 0x2c3a55, vest: 0x7a7f4e, vestDark: 0x5f633a, pants: 0x8b8268, pantsDark: 0x6f6852, shoes: 0x5a3b26, sole: 0x2b2420, hair: 0x221b18, hairStyle: 'short', vestOn: true, belt: true, rolled: true, beard: true, boots: true },
+    // 훈련사: 네이비 카라 셔츠(긴팔) + 차콜 포켓 조끼 + 호루라기 + 테이퍼드 카고 슬랙스 + 흰 스니커즈 + 이마를 드러낸 슬릭백
+    trainer: { shirt: 0x34507a, shirtDark: 0x27405f, vest: 0x454b55, vestDark: 0x30353d, pants: 0x5a5a56, pantsDark: 0x454542, shoes: 0xf6f6f3, sole: 0xb9bec4, hair: 0x1c1613, hairStyle: 'slick', vestOn: true, collar: true, rolled: false, beard: false, boots: false },
     // 보호자: 크림색 후드티 + 청바지 + 스니커즈 + 올림머리
     guardian: { shirt: 0xf1e3cc, shirtDark: 0xdcc9ab, pants: 0x5f84b8, pantsDark: 0x4c6d9c, shoes: 0xfbfaf7, sole: 0xe07a6a, hair: 0x6b3f25, hairStyle: 'bun', hoodie: true },
     // 손님(택배 기사·친구): 하늘색 재킷 + 캡모자
@@ -139,6 +139,14 @@
         mesh(capsule(0.014, 0.03, 4, 8), toon(0xe9e9ef), { rot: [0, 0, Math.PI / 2], parent: whistle })
         mesh(cyl(0.008, 0.008, 0.02, 8), toon(0xe9e9ef), { rot: [0, 0, Math.PI / 2], pos: [0.03, 0.005, 0], parent: whistle })
       }
+      if (L.collar) {
+        // 카라 셔츠: 목을 감싸는 칼라 두 장 + 단추 여밈
+        const cl = toon(0x3d5c8c)
+        ;[-1, 1].forEach((sx) => mesh(box(0.075, 0.02, 0.07), cl, { pos: [sx * 0.045, 0.462, 0.1], rot: [0.55, sx * -0.42, sx * 0.3], parent: chest }))
+        mesh(torus(0.068, 0.016, 8, 20), cl, { rot: [Math.PI / 2 - 0.25, 0, 0], pos: [0, 0.455, -0.01], parent: chest })
+        mesh(box(0.014, 0.1, 0.008), shirtDark, { pos: [0, 0.4, 0.143], parent: chest })
+        ;[0.43, 0.39].forEach((y) => mesh(sphere(0.006, 6, 6), K.basic(0xf0f0f0), { pos: [0, y, 0.147], cast: false, parent: chest }))
+      }
       if (L.hoodie) {
         // 후드: 목 뒤로 늘어진 모자 + 끈 + 캥거루 주머니
         mesh(sphere(1, 18, 12), shirtDark, { pos: [0, 0.44, -0.1], scale: [0.15, 0.1, 0.1], parent: chest })
@@ -225,6 +233,13 @@
         ;[-0.06, -0.02, 0.02, 0.06].forEach((x, i) => mesh(sphere(1, 10, 8), hair, { pos: [x, 0.265 - Math.abs(x) * 0.25, 0.115], scale: [0.04, 0.028, 0.035], rot: [0.4, 0, (i - 1.5) * 0.15], parent: head }))
         ;[-1, 1].forEach((sx) => mesh(capsule(0.012, 0.04, 3, 6), hair, { pos: [sx * 0.142, 0.15, 0.03], parent: head })) // 구레나룻
         mesh(sphere(1, 16, 12), hair, { pos: [0, 0.14, -0.06], scale: [0.15, 0.13, 0.11], parent: head }) // 뒷머리
+      } else if (L.hairStyle === 'slick') {
+        // 이마가 단정히 드러나는 슬릭백: 정수리에서 뒤로 눕힌 볼륨 + 짧게 정리한 옆머리
+        mesh(K.geo('SphereGeometry', 1, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.43), hair, { pos: [0, 0.16, -0.02], rot: [-0.32, 0, 0], scale: [0.157, 0.168, 0.165], parent: head })
+        mesh(sphere(1, 14, 10), hair, { pos: [0, 0.285, 0.015], rot: [-0.25, 0, 0], scale: [0.105, 0.05, 0.125], parent: head }) // 윗머리 볼륨
+        ;[-1, 1].forEach((sx) => mesh(capsule(0.011, 0.05, 3, 6), hair, { pos: [sx * 0.14, 0.17, 0.02], parent: head })) // 짧은 구레나룻
+        mesh(sphere(1, 16, 12), hair, { pos: [0, 0.14, -0.065], scale: [0.15, 0.125, 0.105], parent: head }) // 뒷머리
+        mesh(sphere(1, 12, 8), hair, { pos: [0, 0.2, -0.1], scale: [0.12, 0.1, 0.08], parent: head })
       } else if (L.hairStyle === 'bun') {
         mesh(sphere(1, 22, 16), hair, { pos: [0, 0.165, -0.03], scale: [0.162, 0.165, 0.158], parent: head })
         mesh(sphere(1, 14, 10), hair, { pos: [0, 0.26, 0.07], scale: [0.13, 0.05, 0.08], rot: [0.5, 0, 0], parent: head }) // 앞머리
@@ -325,35 +340,42 @@
 
       const base = POSES[this.pose] || POSES.idle
       const tgt = JSON.parse(JSON.stringify(base))
-      const moving = this.speed > 0.05
-      const run = this.speed > 2.2
       const upperBusy = !['idle', 'leash', 'pulled'].includes(this.pose)
+      // Idle ↔ Walk ↔ Run ↔ Interact 를 0.25초 크로스페이드: 걸음 진폭을 가중치로 섞어 순간 전환·발 튐을 없앤다
+      const bl = this.blend || (this.blend = HG.useAnimationBlender({ fade: 0.25 }))
+      bl.drive(this.speed, { walkAt: 0.08, runAt: 2.2, busy: upperBusy }).update(dt)
+      const wm = bl.move // 걷기+달리기 가중치
+      const wr = bl.weight('run')
+      const moving = wm > 0.02
       if (moving) {
         // 걷기/달리기: 팔·다리가 반대 위상으로, 무릎·팔꿈치가 굽혀지며 위아래로 튄다
-        this.phase += this.speed * dt * (run ? 4.6 : 5.6) * (mv && mv.back ? -1 : 1)
-        const a = Math.min(run ? 0.85 : 0.55, 0.22 + this.speed * 0.28)
+        this.phase += this.speed * dt * K.lerp(5.6, 4.6, wr) * (mv && mv.back ? -1 : 1)
+        const a = Math.min(K.lerp(0.55, 0.85, wr), 0.22 + this.speed * 0.28) * wm
         const s = Math.sin(this.phase), c = Math.cos(this.phase)
+        const swing = K.lerp(0.1, 0.9, wr)
         tgt.legs[0][0] = s * a
         tgt.legs[1][0] = -s * a
-        tgt.legs[0][1] = Math.max(0, -c) * a * 1.7 + 0.08
-        tgt.legs[1][1] = Math.max(0, c) * a * 1.7 + 0.08
-        tgt.legs[0][2] = -Math.max(0, s) * 0.25
-        tgt.legs[1][2] = -Math.max(0, -s) * 0.25
+        tgt.legs[0][1] = Math.max(0, -c) * a * 1.7 + 0.08 * wm
+        tgt.legs[1][1] = Math.max(0, c) * a * 1.7 + 0.08 * wm
+        tgt.legs[0][2] = -Math.max(0, s) * 0.25 * wm
+        tgt.legs[1][2] = -Math.max(0, -s) * 0.25 * wm
         if (!upperBusy) {
           tgt.arms[0][1] = -s * a * 0.9
-          tgt.arms[0][2] = -0.25 - (run ? 0.9 : 0.1) - Math.abs(s) * 0.15
+          tgt.arms[0][2] = K.lerp(tgt.arms[0][2], -0.25 - swing - Math.abs(s) * 0.15, wm)
           if (this.pose === 'idle') {
             tgt.arms[1][1] = s * a * 0.9
-            tgt.arms[1][2] = -0.25 - (run ? 0.9 : 0.1) - Math.abs(s) * 0.15
+            tgt.arms[1][2] = K.lerp(tgt.arms[1][2], -0.25 - swing - Math.abs(s) * 0.15, wm)
           }
         }
-        tgt.hipsY = (tgt.hipsY || 0) + Math.abs(c) * (run ? 0.05 : 0.025) - (run ? 0.03 : 0)
-        tgt.spine += run ? 0.18 : 0.04
-        tgt.spineZ = s * 0.03
-      } else if (this.pose === 'idle') {
-        // 대기: 느린 체중 이동
-        tgt.spineZ = Math.sin(t * 0.55) * 0.025
-        tgt.legs[0][3] += Math.max(0, Math.sin(t * 0.55)) * 0.03
+        tgt.hipsY = (tgt.hipsY || 0) + (Math.abs(c) * K.lerp(0.025, 0.05, wr) - wr * 0.03) * wm
+        tgt.spine += K.lerp(0.04, 0.18, wr) * wm
+        tgt.spineZ = s * 0.03 * wm
+      }
+      if (this.pose === 'idle' && wm < 0.5) {
+        // 대기: 느린 체중 이동 (걷기에서 멈추는 동안 서서히 켜진다)
+        const idleW = 1 - wm
+        tgt.spineZ += Math.sin(t * 0.55) * 0.025 * idleW
+        tgt.legs[0][3] += Math.max(0, Math.sin(t * 0.55)) * 0.03 * idleW
       }
       if (this.stepT > 0) {
         this.stepT -= dt
@@ -380,7 +402,7 @@
 
       if (!this.cur) this.cur = { ...JSON.parse(JSON.stringify(tgt)), ly: 0, lp: 0 }
       const c = this.cur
-      const k = moving ? 16 : 9
+      const k = bl.rate + wm * 4 // 포즈 전환은 fade(0.25초) 안에 95% 도달, 걸을 땐 조금 더 민첩하게
       for (const key of ['hipsY', 'spine', 'spineZ', 'neck', 'head']) c[key] = K.damp(c[key] || 0, tgt[key] || 0, k, dt)
       c.ly = K.damp(c.ly, lookYaw, 6, dt)
       c.lp = K.damp(c.lp, lookPitch, 6, dt)

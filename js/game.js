@@ -45,6 +45,11 @@
   U.portrait = new HG.Portrait($('portrait'), W)
   U.speakers = [trainer]
   HG.intro.init({ dog }) // 플레이어의 camHook 뒤에 인트로 카메라를 끼운다
+  // 문제 행동 클로즈업·리플레이 카메라 (관찰 카메라 단계에서 쓴다)
+  const OBS = new HG.CameraObserver(W, {
+    dog, sfx,
+    glitch: () => { const g = $('ccGlitch'); g.classList.remove('go'); void g.offsetWidth; g.classList.add('go') },
+  })
   W.start()
 
   const hold = U.hold
@@ -89,6 +94,7 @@
     setCctv(false)
     W.setDay(1)
     W.player.fovT = 70
+    OBS.cancel()
     stopAmbient()
     sandbox.off()
     player.unlockAll()
@@ -263,10 +269,11 @@
     $('cctv').hidden = !on
     $('scene3d').classList.toggle('cctv', on)
     $('app').dataset.mode = on ? 'cctv' : 'world'
-    if (!on) { clearInterval(cc.clock); W.useCamera('fp') }
+    if (!on) { OBS.cancel(); clearInterval(cc.clock); W.useCamera('fp') }
   }
   function ccSwitch(cam) {
     if (cc.cam === cam) return
+    OBS.cancel() // 클로즈업 중에 앵글을 바꾸면 즉시 원래 앵글로 돌려놓는다
     cc.cam = cam
     W.useCamera(cam)
     $('ccCam').textContent = D.CAMS.find((c) => c.id === cam).name
@@ -360,8 +367,13 @@
       const act = DR.ACTS[b.act] || DR.ACTS.napRug
       const actP = act(b, S)
       await wait(1700)
+      // 문제 행동이 나오면 클로즈업 + 슬로우 + 리플레이 (자동 테스트 ?fast 에서는 건너뛴다)
+      const obs = !U.FAST && (b.signal || b.tone === 'bad')
+        ? OBS.observe({ cam: cc.cam, beat: b, text: null, run: () => act(b, S), first: actP })
+        : null
       await U.say([{ who: 'trainer', mood: TONE_MOOD[b.tone], text: b.say }])
       await Promise.race([hold(actP), wait(2000)])
+      if (obs) await obs // 관찰이 끝나 원래 앵글로 돌아온 뒤 다음 장면으로
       if (b.signal && !S.caught.includes(i)) U.toast(`놓친 신호: <b>${esc(b.signal)}</b>`, 2000)
     }
 
@@ -1328,7 +1340,7 @@
 
   if (U.FAST) document.documentElement.classList.add('fast')
   // 자동 테스트 드라이버가 읽는 창구
-  window.HGFP = { get S() { return S }, get hint() { return U.chooseHint }, start, showTitle, sandbox, cast, player }
+  window.HGFP = { get S() { return S }, get hint() { return U.chooseHint }, start, showTitle, sandbox, cast, player, observer: OBS }
   // 첫 접속: 시네마틱 프롤로그 → 타이틀. ?skipintro 면 타이틀부터. 처음 화면 버튼으로 돌아올 때는 타이틀부터
   showTitle({ intro: !new URLSearchParams(location.search).has('skipintro') })
 })()

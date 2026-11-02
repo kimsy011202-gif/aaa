@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
+  <meta name="google-adsense-account" content="ca-pub-2271121954120322">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>우리 강아지 행복하개? 3D — 1인칭 반려견 행동교정 시뮬레이션</title>
   <meta name="description" content="Three.js로 만든 3D 1인칭 반려견 행동교정 시뮬레이션. 관찰 카메라로 문제를 찾고, 훈련사의 방문 코칭과 숙제를 거쳐 해피엔딩까지.">
@@ -22,6 +23,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap">
   <link rel="stylesheet" href="./css/style.css">
   <link rel="stylesheet" href="./css/intro.css">
+  <link rel="stylesheet" href="./css/observer.css">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f2b54a'%3E%3Cellipse cx='16' cy='20' rx='7.5' ry='6.5'/%3E%3Ccircle cx='7.5' cy='12' r='3.2'/%3E%3Ccircle cx='13' cy='7.5' r='3.2'/%3E%3Ccircle cx='19' cy='7.5' r='3.2'/%3E%3Ccircle cx='24.5' cy='12' r='3.2'/%3E%3C/g%3E%3C/svg%3E">
 </head>
 <body>
@@ -38,6 +40,14 @@
       <div class="cc-bottom"><span class="cc-batt" aria-hidden="true"><i></i><i></i><i></i></span><span id="ccDate"></span><span class="cc-tone" id="ccTone" hidden></span></div>
       <div class="cc-cap" id="ccCap" aria-live="polite"></div>
       <div class="cc-glitch" id="ccGlitch" aria-hidden="true"></div>
+      <!-- 문제 행동 클로즈업·리플레이 (js/observer.js) -->
+      <div class="cc-observe" id="ccObs" hidden>
+        <div class="cc-reticle" id="ccReticle" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="cc-obs-top">
+          <div class="cc-obs-banner" role="status" aria-live="polite"><span class="obs-ico" aria-hidden="true">⚠️</span><b>[관찰 중]</b><span id="ccObsText"></span></div>
+          <div class="cc-obs-meta"><span id="ccObsRep"></span><button type="button" id="ccObsSkip">건너뛰기 ▶</button></div>
+        </div>
+      </div>
       <div class="cc-bar">
         <div class="cc-cams" id="ccCams" role="group" aria-label="카메라 앵글"></div>
         <div class="cc-tools">
@@ -101,6 +111,7 @@
   <script src="./js/core/rules.js"></script>
   <script src="./js/core/audio.js"></script>
   <script src="./js/three/kit.js"></script>
+  <script src="./js/three/blender.js"></script>
   <script src="./js/three/world.js"></script>
   <script src="./js/three/dog.js"></script>
   <script src="./js/three/human.js"></script>
@@ -113,6 +124,7 @@
   <script src="./js/director.js"></script>
   <script src="./js/minigames.js"></script>
   <script src="./js/intro.js"></script>
+  <script src="./js/observer.js"></script>
   <script src="./js/game.js"></script>
 </body>
 </html>
