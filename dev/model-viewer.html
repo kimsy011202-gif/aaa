@@ -17,16 +17,21 @@
 <div id="bar"></div>
 <script>window.onerror = (m, f, l) => { document.documentElement.dataset.err = m + ' @' + f + ':' + l }</script>
 <script src="../vendor/three.min.js"></script>
+<script src="../js/core/soha.js"></script>
 <script src="../js/core/data.js"></script>
 <script src="../js/core/audio.js"></script>
 <script src="../js/three/kit.js"></script>
+<script src="../js/three/blender.js"></script>
 <script src="../js/three/world.js"></script>
+<script src="../js/three/street.js"></script>
 <script src="../js/three/dog.js"></script>
 <script src="../js/three/human.js"></script>
 <script src="../js/three/hands.js"></script>
 <script src="../js/three/leash.js"></script>
 <script src="../js/three/fx.js"></script>
+<script src="../js/three/lifting.js"></script>
 <script src="../js/three/player.js"></script>
+<script src="../js/director.js"></script>
 <script>
   // ?show=dogs|people|room|entry|park|hands  &breed=golden
   const P = new URLSearchParams(location.search)
@@ -87,6 +92,34 @@
     W.doorHinge.rotation.y = -1.7
     W.placePlayer(new THREE.Vector3(0, 0, -2.6), new THREE.Vector3(0, 1.0, -6))
     if (P.get('cam')) W.useCamera(P.get('cam'))
+  } else if (show === 'lift') {
+    // ?show=lift&breed=maltese&look=guardian&soothe=1&cx=&cz= : 안아 올려 달래기 시퀀스
+    const d = new HG.Dog(W, { breed }); d.place(-0.4, 0.4, 0.3).setPose('stand', 'anxious')
+    const g = new HG.Human(W, P.get('look') || 'guardian'); g.place(1.2, 1.3, -2.2).setMood('warm')
+    const lc = new HG.LiftingController(W, g, d, { fx })
+    lc.pickUp({ side: P.get('side') || 'left' }).then(() => P.get('soothe') !== '0' && lc.soothe(99))
+    const cx = +(P.get('cx') || 1.9), cz = +(P.get('cz') || 2.6)
+    W.placePlayer(new THREE.Vector3(cx, 0, cz), new THREE.Vector3(-0.2, +(P.get('cy') || 0.8), 0.4))
+    if (P.get('fov')) W.player.fovT = +P.get('fov')
+  } else if (show === 'block' || show === 'exit') {
+    // ?show=block : 현관 보디블로킹 → 걸어 들어오기 / ?show=exit : 강아지를 피해 문을 열고 나가기
+    const dog = new HG.Dog(W, { breed }), trainer = new HG.Human(W, 'trainer'), guardian = new HG.Human(W, 'guardian'), guest = new HG.Human(W, 'guest')
+    const other = new HG.Dog(W, { breed: 'schnauzer' }); other.root.visible = false
+    const DR = HG.Director(W, { dog, trainer, guardian, guest, other, fx, gLeash: new HG.Leash(W, 1.8) })
+    if (show === 'block') {
+      DR.stage()
+      W.doorHinge.rotation.y = -1.72
+      trainer.show(true).place(0, -7.3, 0).setMood('warm')
+      dog.place(0.1, -4.2, Math.PI)
+      DR.doorReact(P.get('react') || 'barkCharge').then(() => W.wait(0.4)).then(() => DR.trainerBlock()).then(() => { trainer.setPose('idle'); return DR.careful(trainer, [new THREE.Vector3(0.92, 0, -3.78)], { max: 1.0, clear: 0.75 }) })
+      W.placePlayer(new THREE.Vector3(-0.25, 0, -3.35), new THREE.Vector3(0.1, 1.0, -6))
+    } else {
+      DR.stage()
+      trainer.show(true).place(-0.15, 2.85, 0).faceTo(new THREE.Vector3(1.55, 0, 2.15), true)
+      dog.place(-0.35, 0.75, 0).setPose('sit', 'happy').lookAt(trainer.head)
+      DR.exitDoor(trainer)
+      W.placePlayer(new THREE.Vector3(1.55, 0, 2.15), new THREE.Vector3(0, 1.0, -3))
+    }
   } else if (show === 'room') {
     const d = new HG.Dog(W, { breed }); d.place(-0.5, 0.6, 0.8).setPose('sit', 'happy')
     W.placePlayer(new THREE.Vector3(1.6, 0, 2.3), new THREE.Vector3(-0.6, 0.5, -0.5))
@@ -101,8 +134,13 @@
     L.attach(() => g.grip.getWorldPosition(new THREE.Vector3()), () => d.collarWorld())
     const o = new HG.Dog(W, { breed: 'schnauzer' }); const op = W.trackPoint(a - 0.6); o.place(op.x, op.z)
     W.placePlayer(W.trackPoint(a + 0.5, 0.4), W.trackPoint(a - 0.2))
+    // &px=&pz=&lx=&lz=&ly= : 원하는 자리·방향에서 보기 (park 로컬 좌표)
+    if (P.get('px')) W.placePlayer(new THREE.Vector3(W.PARK.x + +P.get('px'), 0, W.PARK.z + +P.get('pz')), new THREE.Vector3(W.PARK.x + +P.get('lx'), +(P.get('ly') || 3), W.PARK.z + +P.get('lz')))
     if (P.get('cam')) W.useCamera(P.get('cam'))
   }
+  // &vx=&vz=&tx=&ty=&tz= : 어느 장면이든 원하는 자리(월드 좌표)에서 보기
+  if (P.get('vx')) W.placePlayer(new THREE.Vector3(+P.get('vx'), 0, +P.get('vz')), new THREE.Vector3(+P.get('tx'), +(P.get('ty') || 1.5), +P.get('tz')))
+  if (P.get('day')) W.setDay(+P.get('day'))
   W.start()
 </script>
 </body>

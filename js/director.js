@@ -43,7 +43,7 @@
       W.setLocation(loc)
       fx.clearEmotes()
       gLeash.detach()
-      ;[trainer, guardian, guest].forEach((h) => h.show(false).setPose('idle').setMood('normal'))
+      ;[trainer, guardian, guest].forEach((h) => { h.show(false).setPose('idle').setMood('normal').releaseArms().setCrouch(0).lookAt(null); h.soothe = false })
       other.root.visible = false
       other.stop()
       dog.stop().setPose('stand', 'calm').lookAt(null)
@@ -56,6 +56,8 @@
     }
 
     const emo = (k, o) => fx.emote(dog.emoteAnchor, k, o)
+    // 보호자가 강아지를 안아 올려 달래는 연출 (LiftingController: 옆으로 다가가기 → 무릎 굽히기 → 두 손 받치기 → 품에 안기)
+    const lifter = (h = guardian) => new HG.LiftingController(W, h, dog, { fx, sfx })
     const at = (h, x, z, yaw = 0) => h.show(true).place(x, z, yaw)
 
     /* =========================================================
@@ -181,17 +183,20 @@
       },
       async bigGoodbye() {
         stage()
-        at(guardian, 0.1, -4.6, Math.PI).setPose('hug').setMood('concern')
-        dog.place(0.1, -4.0, Math.PI).setPose('sit', 'anxious')
+        at(guardian, 0.1, -4.7, 0).setMood('concern')
+        dog.place(0.15, -3.9, Math.PI).setPose('sit', 'anxious')
         dog.lookAt(guardian.head)
         emo('anxious')
-        await wait(1.8)
-        guardian.setPose('idle')
-        guardian.faceTo(V(0, -7))
-        await door(true, 0.8)
-        await guardian.walkTo([V(0, -5.6), V(0, -7.4)], { max: 1 })
-        guardian.show(false)
-        await door(false, 0.8)
+        await wait(0.6)
+        // "금방 올게, 미안해~" — 안아 올려 한참 달래 준다
+        const lc = lifter()
+        await lc.pickUp({ side: 'left' })
+        await lc.soothe(3.2, { mood: 'concern' })
+        await lc.putDown()
+        dog.setPose('sit', 'anxious').lookAt(guardian.head)
+        emo('anxious', { particles: false })
+        // 손잡이를 잡고 문을 열고 나가며, 돌아서서 한 번 더 손을 흔든다
+        await exitDoor(guardian, { wave: true })
         dog.setPose('alert', 'anxious')
         dog.lookAt(null)
         dog.moveTo(V(0.05, -5.1), { max: 1.6 })
@@ -286,21 +291,47 @@
           emo(S.dog.problem === 'guard' ? 'angry' : 'anxious')
           if (S.dog.problem === 'guard') dog.growl()
         } else if (r === 'soothe') {
-          guardian.setPose('hug').setMood('warm')
-          await guardian.walkTo(V(dp.x + 0.3, dp.z + 0.3), { max: 0.6 })
-          dog.setPose('rear', 'excited')
-          emo('love', { particles: false })
-          loop(0.5, (n) => dog.setPose(n % 2 ? 'rear' : 'stand', 'excited'), 6)
+          if (S.dog.problem === 'guard') {
+            // 밥그릇을 지키는 강아지는 안아 올리지 않는다: 놀라서 물러나며 "알았어, 알았어" 달랜다
+            guardian.setPose('palm').setMood('concern')
+            dog.setPose('crouch', 'guard')
+            emo('angry')
+            dog.growl()
+            const away = V(gp.x + (gp.x - dp.x) * 0.9, gp.z + (gp.z - dp.z) * 0.9)
+            await guardian.walkTo(away, { max: 0.6, back: true, face: dp })
+            guardian.setPose('idle')
+          } else {
+            // 흥분한 강아지를 번쩍 안아 올려 "괜찮아, 괜찮아" 하며 흔들어 달랜다
+            guardian.setMood('warm')
+            dog.setPose('rear', 'excited')
+            emo('alert', { particles: false })
+            const lc = lifter()
+            await lc.pickUp({ side: 'left' })
+            emo('love', { particles: false })
+            await lc.soothe(4.5)
+          }
         } else if (r === 'ignore') {
           dog.setPose('alert', 'curious')
           await guardian.walkTo(V(gp.x - 1.6, gp.z + 1.2), { max: 1 })
           emo('curious')
-        } else {
-          guardian.setPose('hug').setMood('warm')
-          dog.setPose('stand', 'excited')
+        } else if (S.dog.problem === 'guard') {
+          guardian.setPose('reach').setMood('warm')
+          dog.setPose('crouch', 'guard')
           await wait(1.2)
           guardian.setPose('scold').setMood('serious')
-          dog.setPose('sit', 'anxious')
+          dog.growl()
+          emo('angry')
+        } else {
+          // 처음엔 안아 올려 달래다가, 결국 내려놓고 소리를 지른다
+          guardian.setMood('warm')
+          dog.setPose('stand', 'excited')
+          const lc = lifter()
+          await lc.pickUp({ side: 'left', slow: 1.3 })
+          await lc.soothe(1.6)
+          await lc.putDown({ slow: 1.3 })
+          guardian.faceTo(dog.root.position)
+          guardian.setPose('scold').setMood('serious')
+          dog.setPose('sit', 'anxious').lookAt(guardian.head)
           emo('anxious')
         }
       },
@@ -348,23 +379,97 @@
       }
     }
 
-    // 훈련사가 강아지와 목표물 사이로 미끄러지듯 끼어들어 몸으로 막는다
+    /* ---------- 사람 동선: 강아지를 피해 돌아가기 ---------- */
+    // from→to 직선이 강아지(c) 곁 clear 안쪽을 지나면, 강아지 반대편으로 비켜 가는 경유점 두 개를 넣는다
+    function detour(from, to, c, clear) {
+      const ab = new T.Vector3(to.x - from.x, 0, to.z - from.z)
+      const L = ab.length()
+      if (L < 1e-3) return [V(to.x, to.z)]
+      const u = ab.divideScalar(L)
+      const t = (c.x - from.x) * u.x + (c.z - from.z) * u.z
+      if (t <= -clear || t >= L + clear) return [V(to.x, to.z)]
+      const px = from.x + u.x * HG.kit.clamp(t, 0, L), pz = from.z + u.z * HG.kit.clamp(t, 0, L)
+      if (Math.hypot(c.x - px, c.z - pz) >= clear) return [V(to.x, to.z)]
+      const n = V(-u.z, u.x)
+      const side = (c.x - from.x) * n.x + (c.z - from.z) * n.z > 0 ? -1 : 1 // 강아지가 있는 쪽의 반대편
+      const w = (k) => V(c.x + n.x * side * clear + u.x * k, c.z + n.z * side * clear + u.z * k)
+      return [w(-clear * 0.6), w(clear * 0.6), V(to.x, to.z)]
+    }
+    function around(h, pts, { clear = 0.85, avoid = dog } = {}) {
+      const c = avoid.root.position
+      const out = []
+      let from = h.root.position
+      for (const p of pts) { out.push(...detour(from, p, c, clear)); from = p }
+      return out
+    }
+    // 강아지 곁을 지나가는 동안에는 속도를 늦추고 강아지를 바라본다 (조심조심)
+    function careful(h, pts, { max = 1.0, slow = 0.55, near = 1.3, face, clear = 0.85 } = {}) {
+      const e = ep()
+      const off = W.add(() => {
+        if (e !== ep()) return off() // 초기화되면 걷기 Promise가 풀리지 않으므로 여기서 정리한다
+        const d = h.root.position.distanceTo(dog.root.position)
+        if (h.move) h.move.max = d < near ? slow : max
+        h.lookAt(d < near + 0.4 && dog.root.visible ? dog.head : null)
+      })
+      return h.walkTo(around(h, pts, { clear }), { max, face }).then(() => { off(); h.lookAt(null) })
+    }
+
+    /* ---------- 현관문을 손으로 열고 나간다 ----------
+       ① 손잡이 앞(문짝이 쓸고 가는 자리 바로 옆)에 서서 ② 오른손으로 손잡이를 잡고 ③ 당겨 열며 반걸음 물러선 뒤
+       ④ 문틈으로 정면을 보고 걸어 나가 ⑤ 돌아서서 인사하고 바깥 손잡이를 잡아 문을 닫는다 */
+    const KNOB_IN = new T.Vector3(0.86, 0.98, 0.1)
+    const KNOB_OUT = new T.Vector3(0.86, 0.98, -0.12)
+    const knobAt = (local) => (o) => W.doorHinge.localToWorld(o.copy(local))
+    async function exitDoor(h, { wave = true, bye } = {}) {
+      h.setPose('idle')
+      await careful(h, [V(0.55, -4.35), V(0.36, -5.62)], { max: 0.95, face: V(0.36, -6.4) })
+      h.faceTo(V(0.3, -6.4))
+      await wait(0.25)
+      h.reachTo(1, knobAt(KNOB_IN)) // 오른손으로 손잡이를 잡는다
+      await wait(0.55)
+      sfx.latch()
+      const opening = door(true, 1.25)
+      await wait(0.2)
+      await h.walkTo(V(0.66, -5.08), { max: 0.55, back: true, face: V(0.2, -6.2) }) // 문을 당기며 반걸음 물러선다
+      h.reachTo(1, null)
+      await opening
+      await h.walkTo([V(0.2, -5.62), V(0.05, -6.35), V(0, -6.85)], { max: 0.9 }) // 문틈으로 정면을 보고 나간다
+      h.faceTo(V(0, -4))
+      await wait(0.45)
+      if (wave) { h.setPose('palm').setMood('warm'); if (bye) await bye(); else await wait(0.9); h.setPose('idle') }
+      h.reachTo(1, knobAt(KNOB_OUT)) // 바깥 손잡이를 잡고 닫는다
+      await wait(0.4)
+      await door(false, 1.0)
+      h.reachTo(1, null)
+      h.show(false)
+    }
+
+    // 훈련사가 현관 문턱에서 강아지 정면에 똑바로 서서 몸으로 막고, 앞으로 걸어 들어가며 공간을 되찾는다.
+    // (등을 보이거나 뒷걸음질로 들어오지 않는다 — 몸의 정면이 늘 강아지를 향한다)
     async function trainerBlock() {
-      const d = dog.root.position
-      const spot = V(d.x * 0.5, Math.max(-5.75, d.z - 0.62))
+      const d = dog.root.position.clone()
+      const x = HG.kit.clamp(d.x * 0.6, -0.25, 0.25)
+      // ① 강아지 정면 0.7m, 문턱 바깥쪽에 정자세로 선다
+      const spot = V(x, Math.min(-5.9, d.z - 0.7))
       trainer.setPose('block').setMood('serious')
+      trainer.faceTo(d)
       sfx.whoosh()
-      await trainer.slideTo(spot, 0.55, d)
+      await trainer.slideTo(spot, 0.5, d)
       // 제지 순간: 파동 · 카메라 흔들림 · 줌 펀치
       sfx.block()
       fx.wave(d, { color: 0x8fd0ff })
       W.shake(0.045)
       W.punch(60, 70)
-      // 강아지: 감속 → 뒷걸음질 → 귀를 내리고 → 앉기
+      // ② 강아지: 감속 → 귀를 내리고 → 뒷걸음질. 훈련사는 정면을 본 채 앞으로 걸어 들어가며 공간을 차지한다
       dog.lookAt(trainer.head)
       dog.setPose('stand', 'anxious')
       emo('anxious', { particles: false })
-      await dog.moveTo(V(d.x * 0.8, d.z + 0.85), { max: 0.7, accel: 2, back: true })
+      const back = V(d.x * 0.8, Math.max(d.z + 0.95, -4.75))
+      const dogBack = dog.moveTo(back, { max: 0.7, accel: 2, back: true })
+      await wait(0.25)
+      await trainer.walkTo(V(x, Math.min(back.z - 0.85, -5.3)), { max: 0.6, accel: 2, face: back })
+      trainer.faceTo(back)
+      await dogBack
       dog.setPose('sit', 'calm')
       await wait(0.5)
       emo('curious')
@@ -398,7 +503,7 @@
       HG.sfx.chime()
     }
 
-    return { ACTS, stage, door, ring, doorReact, trainerBlock, trainerKneel, loop, emo, V }
+    return { ACTS, stage, door, ring, doorReact, trainerBlock, trainerKneel, exitDoor, careful, around, loop, emo, V }
   }
 
   HG.Director = Director

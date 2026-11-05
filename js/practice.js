@@ -633,6 +633,7 @@
       fx.emote(dog.emoteAnchor, 'comfy', { particles: false, size: 0.28 })
       dog.lookAt(player.body.head)
       this.sfx.chime()
+      if (this.lc && dog.held) this.lc.soothe(3.5) // 품에 안은 채 살살 흔들며 등을 토닥여 달랜다
       if (!this.best || ['miss', 'good', 'perfect'].indexOf(grade) > ['miss', 'good', 'perfect'].indexOf(this.best)) this.best = grade
       const counts = m.reduce((a, k) => ((a[k] = (a[k] || 0) + 1), a), {})
       const lines = Object.keys(counts).map((k) => `<li>${{ frontal: '정면에서 다가갔어요', standing: '서서 들려고 했어요', belly: '엉덩이를 받치지 않고 들려고 했어요', belly2: '배만 잡았어요', miss: '손 위치가 조금 벗어났어요' }[k]} ×${counts[k]}</li>`).join('')
@@ -662,6 +663,8 @@
       player.lookLocked = false
       player.lock(false)
       player.keys = {}
+      player.body.soothe = false
+      if (this.lc) { this.lc.pat = 0; this.lc.wrap = 0 }
       if (this.attached || this.cast.dog.held) {
         player.body.setCrouch(0.7)
         await W.wait(0.5)

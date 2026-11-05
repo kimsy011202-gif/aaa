@@ -1,8 +1,9 @@
-/* 3D 월드: 렌더러, 조명, 실내 가정집, 야외 산책로, 1인칭 카메라, 관찰 카메라 3대, 낮/밤, 업데이트 루프.
+/* 3D 월드: 렌더러, 조명, 우리 집(광명시 소하동 아파트), 산책 거리(소하로), 1인칭 카메라, 관찰 카메라 3대, 낮/밤, 업데이트 루프.
    좌표 단위는 미터, 위쪽이 +y.
    - 거실: x -5~5, z -4.8~4. 현관(신발장 공간): x -1.6~1.6, z -6~-4.8. 현관문은 z=-6, 경첩은 x=-0.5
-   - 복도(집 밖): z -10~-6
-   - 산책로: 중심 PARK=(80,0,0), 반지름 11의 원형 트랙 */
+   - 아파트 엘리베이터 홀(집 밖): z -10~-6
+   - 산책 거리: js/three/street.js가 PARK=(400,0,0)을 원점으로 소하로를 세운다 (집과 서로 카메라 far 밖이라 겹쳐 보이지 않는다).
+     산책 동선(트랙)은 z = PARK.z + TRACK_R 의 직선 보도이고, trackPoint(a)는 a가 줄어들수록 +x로 나아간다 */
 (function () {
   const HG = (window.HG = window.HG || {})
   const K = HG.kit
@@ -13,7 +14,7 @@
   const FAST = params.has('fast')
   const HQ = params.has('hq') // 캡처용: 빠른 진행 + 정상 화질
   const TIMER = FAST || params.has('timer') // 헤드리스 테스트·캡처용 타이머 루프
-  const PARK = new T.Vector3(80, 0, 0)
+  const PARK = new T.Vector3(400, 0, 0)
   const TRACK_R = 11
   const EYE = 1.55
 
@@ -88,6 +89,13 @@
 
     buildHouse(scene)
     buildPark(scene)
+    // CAM 03은 소하로 가로등 기둥에 달려 있다
+    if (W.streetInfo) {
+      const c = W.cctv.park
+      c.position.set(...W.streetInfo.cctv.pos)
+      c.lookAt(...W.streetInfo.cctv.at)
+      c.userData.base = c.quaternion.clone()
+    }
     setLocation('house')
     setDay(1)
     resize()
@@ -162,13 +170,22 @@
     })
 
     // 베란다 슬라이딩 이중창: 바닥~2.3m, 알루미늄 프레임 + 반투명 유리 두 짝(레일이 겹친다) + 바깥 베란다·난간·하늘
-    W.skyMat = K.basic(0x9fd6f5)
-    mesh(new T.PlaneGeometry(9, 4.4), W.skyMat, { pos: [2, 2.0, 6.4], rot: [0, Math.PI, 0], cast: false, receive: false, parent: house })
-    const silMat = K.basic(0x8cc9a0)
+    // 창밖: 소하휴먼시아 3단지 8층에서 내다본 풍경 — 맞은편 동들, 저 멀리 산 능선, 하늘, 아득히 아래 단지 마당
+    W.skyMat = K.basic(0x9fd6f5, { fog: false })
+    mesh(new T.PlaneGeometry(260, 140), W.skyMat, { pos: [2, 25, 104], rot: [0, Math.PI, 0], cast: false, receive: false, parent: house })
+    const silMat = K.basic(0x8cc9a0, { fog: false })
     W.silMat = silMat
-    ;[[0.2, 1.6, 0.9], [1.7, 1.9, 1.1], [3.2, 1.7, 0.95], [4.6, 1.5, 0.8]].forEach(([x, y, r]) => mesh(sphere(r, 12, 8), silMat, { pos: [x, y, 6.2], cast: false, receive: false, parent: house }))
-    W.aptMat = K.basic(0xd9d2c2) // 멀리 보이는 아파트 단지
-    ;[[-0.8, 3.2, 1.3], [1.2, 3.8, 1.1], [3.9, 3.4, 1.4]].forEach(([x, h, w]) => mesh(box(w, h, 0.4), W.aptMat, { pos: [x, h / 2 - 0.4, 6.3], cast: false, receive: false, parent: house }))
+    ;[[-46, 8, 34], [-10, 12, 40], [28, 9, 36], [62, 6, 30]].forEach(([x, y, r]) => mesh(sphere(r, 16, 10), silMat, { pos: [x, y - 21, 98], scale: [1.4, 0.55, 0.3], cast: false, receive: false, parent: house })) // 구름산 쪽 산 능선
+    const FLOOR = 21.5 // 우리 집 바닥 높이 (8층)
+    mesh(new T.PlaneGeometry(220, 120), K.basic(0x8fae7a, { fog: false }), { rot: [-Math.PI / 2, 0, 0], pos: [2, -FLOOR, 66], cast: false, receive: false, parent: house })
+    W.aptMat = K.basic(0xd9d2c2, { map: K.aptTex([2, 3]), fog: false }) // 맞은편 아파트 동 (낮/밤에 따라 어두워진다)
+    const sideApt = K.basic(0xcfc6b4, { fog: false })
+    W.aptSide = sideApt
+    ;[[-18, 14, 52], [6, 15, 46], [30, 13, 58], [-42, 15, 70], [52, 12, 74], [-4, 12, 82]].forEach(([x, lv, z]) => {
+      const h = lv * 2.9
+      mesh(box(12, h, 10), [sideApt, sideApt, sideApt, sideApt, sideApt, W.aptMat], { pos: [x, h / 2 - FLOOR, z], cast: false, receive: false, parent: house })
+      mesh(box(5, 2.4, 4), sideApt, { pos: [x, h - FLOOR + 1.2, z], cast: false, receive: false, parent: house }) // 옥탑
+    })
     const alu = toon(0xe9ecef)
     const gmat = K.basic(0xcfe8f7, { transparent: true, opacity: 0.2, depthWrite: false })
     mesh(box(3.1, 0.07, 0.18), alu, { pos: [2, 2.27, 4], parent: house }) // 상부 레일
@@ -200,12 +217,14 @@
     /* ---------- 현관문 (경첩 피벗) ---------- */
     const hinge = group({ name: 'doorHinge', pos: [-0.5, 0, -6.02], parent: house })
     W.doorHinge = hinge
-    const doorMat = toon(0xa86d40)
+    // 아파트 현관문: 짙은 회색 철제 방화문 + 디지털 도어락 + 도어 스코프
+    const doorMat = toon(0x5d636b)
     const leaf = mesh(box(1, 2.08, 0.07), doorMat, { pos: [0.5, 1.04, 0], parent: hinge })
-    const panel = toon(0xb9814f)
-    mesh(box(0.74, 0.8, 0.02), panel, { pos: [0.5, 1.5, 0.045], parent: hinge })
-    mesh(box(0.74, 0.75, 0.02), panel, { pos: [0.5, 0.55, 0.045], parent: hinge })
-    mesh(box(0.74, 0.8, 0.02), panel, { pos: [0.5, 1.5, -0.045], parent: hinge })
+    const panel = toon(0x6b727b)
+    mesh(box(0.8, 1.9, 0.012), panel, { pos: [0.5, 1.04, 0.04], parent: hinge })
+    mesh(box(0.8, 1.9, 0.012), panel, { pos: [0.5, 1.04, -0.04], parent: hinge })
+    mesh(cyl(0.012, 0.012, 0.09, 10), toon(0xc9ced4), { pos: [0.5, 1.55, 0], rot: [Math.PI / 2, 0, 0], parent: hinge }) // 도어 스코프
+    mesh(box(0.95, 0.04, 0.08), toon(0x4a4f56), { pos: [0.5, 2.07, 0], parent: hinge })
     // 손잡이 (도어락 + 레버) — 클릭 대상
     const knob = group({ name: 'knob', pos: [0.86, 1.0, 0.06], parent: hinge })
     W.knobMat = toon(0xe3e6ea, { unique: true, emissive: 0x000000 })
@@ -219,10 +238,25 @@
     mesh(box(0.08, 2.2, 0.2), trimMat, { pos: [-0.54, 1.1, -6], parent: house })
     mesh(box(0.08, 2.2, 0.2), trimMat, { pos: [0.54, 1.1, -6], parent: house })
     mesh(box(1.16, 0.08, 0.2), trimMat, { pos: [0, 2.14, -6], parent: house })
-    // 초인종 (밖) + 인터폰 (안)
+    // 초인종 (밖) + 호수 표지판 + 월패드 (안: 단지 이름이 뜬다)
     mesh(box(0.14, 0.22, 0.04), toon(0xf7f7f7), { pos: [0.85, 1.35, -6.1], parent: house })
-    mesh(box(0.2, 0.26, 0.04), toon(0xf2f2f2), { pos: [1.15, 1.45, -5.95], parent: house })
-    mesh(box(0.14, 0.1, 0.01), K.basic(0x9fc9e5), { pos: [1.15, 1.5, -5.925], parent: house })
+    const HOME_NAME = ((HG.soha && HG.soha.home.name) || '소하휴먼시아 3단지아파트').replace(/아파트$/, '')
+    const label = (txt, w, h, bg, fg, px = 0.62) => K.canvasTex(256, Math.round((256 * h) / w), (g, cw, ch) => {
+      g.fillStyle = bg; g.fillRect(0, 0, cw, ch)
+      g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'
+      g.font = `bold ${Math.round(ch * px)}px 'Jua','Malgun Gothic',sans-serif`; g.fillText(txt, cw / 2, ch / 2 + 2)
+    })
+    W.label = label
+    mesh(box(0.3, 0.11, 0.015), K.basic(0xffffff, { map: label('802호', 0.3, 0.11, '#2f3740', '#f2f2ee') }), { pos: [0.95, 1.85, -6.13], rot: [0, Math.PI, 0], parent: house })
+    const wallpad = K.canvasTex(256, 192, (g, w, h) => {
+      g.fillStyle = '#1d2733'; g.fillRect(0, 0, w, h)
+      g.fillStyle = '#7fd0ff'; g.textAlign = 'center'; g.textBaseline = 'middle'
+      g.font = "bold 30px 'Jua','Malgun Gothic',sans-serif"; g.fillText(HOME_NAME, w / 2, h * 0.32)
+      g.fillStyle = '#ffffff'; g.font = "bold 44px 'Jua','Malgun Gothic',sans-serif"; g.fillText('802호', w / 2, h * 0.62)
+      g.fillStyle = '#9fb3c3'; g.font = "22px 'Malgun Gothic',sans-serif"; g.fillText('경기도 광명시 소하동', w / 2, h * 0.86)
+    })
+    mesh(box(0.26, 0.3, 0.04), toon(0xf2f2f2), { pos: [1.15, 1.45, -5.95], parent: house })
+    mesh(box(0.2, 0.15, 0.01), K.basic(0xffffff, { map: wallpad }), { pos: [1.15, 1.5, -5.925], parent: house })
 
     // 현관 소품: 신발장, 신발, 매트, 실내화, 리드줄 걸이
     mesh(box(0.42, 1.0, 1.0), toon(0xe2c08c), { pos: [1.36, 0.5, -5.35], parent: house })
@@ -349,184 +383,55 @@
     mesh(capsule(0.035, 0.18, 4, 8), toon(0xf2e2c0), { rot: [0, 0, Math.PI / 2], pos: [0, 0.035, 0], parent: W.toy })
     ;[-0.12, 0.12].forEach((x) => mesh(sphere(0.045, 10, 8), toon(0xf2e2c0), { pos: [x, 0.04, 0], parent: W.toy }))
 
-    /* ---------- 복도 (집 밖) ---------- */
+    /* ---------- 아파트 엘리베이터 홀 (집 밖) ---------- */
     const hall = group({ name: 'hall', parent: house })
-    const hallMat = toon(0xe9eff3)
+    const hallMat = toon(0xe4e7e9)
     wallBox(hall, -2.5 - T2, -2.5, -10, -6, 0, 2.65, hallMat)
     wallBox(hall, 2.5, 2.5 + T2, -10, -6, 0, 2.65, hallMat)
-    wallBox(hall, -2.5, 2.5, -10 - T2, -10, 0, 2.65, toon(0xdfe8ee))
-    mesh(box(0.06, 2.0, 0.95), toon(0x9fb3c3), { pos: [2.47, 1.0, -8.4], parent: hall })
-    mesh(box(0.9, 2.0, 0.06), toon(0x9fb3c3), { pos: [0, 1.0, -9.96], parent: hall })
+    wallBox(hall, -2.5, 2.5, -10 - T2, -10, 0, 2.65, toon(0xd6dadd))
+    // 우리 집 현관 벽 양옆(엘리베이터 홀 폭이 현관보다 넓은 부분)을 막는다
+    wallBox(hall, -2.5, -1.6 - T2, -6.0 - T2, -6.0, 0, 2.8, hallMat)
+    wallBox(hall, 1.6 + T2, 2.5, -6.0 - T2, -6.0, 0, 2.8, hallMat)
+    mesh(box(5, 0.9, 0.02), toon(0xc3c9ce), { pos: [0, 0.45, -9.985], cast: false, parent: hall }) // 아래쪽 석재 패널
+    const steel = toon(0xc8cdd3)
+    // 엘리베이터 두 대: 스테인리스 문(가운데 이음매) + 문틀 + 층 표시창 + 호출 버튼
+    ;[-0.95, 0.95].forEach((x, i) => {
+      mesh(box(1.25, 2.25, 0.08), toon(0x9aa1a8), { pos: [x, 1.125, -9.95], parent: hall })
+      mesh(box(1.05, 2.1, 0.05), steel, { pos: [x, 1.05, -9.9], parent: hall })
+      mesh(box(0.012, 2.1, 0.06), toon(0x7f868d), { pos: [x, 1.05, -9.88], parent: hall })
+      mesh(box(0.42, 0.18, 0.02), K.basic(0xffffff, { map: label(i ? '▲ 12' : '▼ 1', 0.42, 0.18, '#111418', '#ff5a3c', 0.7) }), { pos: [x, 2.42, -9.93], parent: hall })
+    })
+    mesh(box(0.12, 0.26, 0.03), toon(0xd9dde1), { pos: [0, 1.15, -9.94], parent: hall }) // 호출 버튼
+    ;[1.2, 1.1].forEach((y) => mesh(cyl(0.025, 0.025, 0.02, 12), K.basic(0xffe9a8), { pos: [0, y, -9.92], rot: [Math.PI / 2, 0, 0], parent: hall }))
+    // 층 표시 "8F" · 옆집 현관문(801호) · 소화전 · 감지등
+    mesh(box(0.5, 0.36, 0.02), K.basic(0xffffff, { map: label('8F', 0.5, 0.36, '#2f7d4a', '#ffffff') }), { pos: [-1.9, 2.0, -9.93], parent: hall })
+    const nd = group({ pos: [2.47, 0, -8.4], parent: hall })
+    mesh(box(0.07, 2.08, 1.0), toon(0x5d636b), { pos: [0, 1.04, 0], parent: nd })
+    mesh(box(0.04, 0.26, 0.09), toon(0x2d3540), { pos: [-0.05, 1.05, -0.36], parent: nd })
+    mesh(box(0.015, 0.11, 0.3), K.basic(0xffffff, { map: label('801호', 0.3, 0.11, '#2f3740', '#f2f2ee') }), { pos: [-0.04, 1.85, 0.75], parent: nd })
+    const hyd = group({ pos: [-2.46, 0, -8.6], parent: hall })
+    mesh(box(0.1, 1.1, 0.75), toon(0xd8392b), { pos: [0, 0.9, 0], parent: hyd })
+    mesh(box(0.012, 0.18, 0.5), K.basic(0xffffff, { map: label('소화전', 0.5, 0.18, '#d8392b', '#ffffff') }), { pos: [0.06, 1.3, 0], parent: hyd })
     mesh(cyl(0.18, 0.18, 0.04, 16), toon(0xffffff, { emissive: 0x888877 }), { pos: [0, 2.62, -8], cast: false, parent: hall })
     // 택배 상자
     mesh(box(0.45, 0.3, 0.35), toon(0xd9a86c), { pos: [-1.6, 0.15, -7], rot: [0, 0.3, 0], parent: hall })
   }
 
   /* =========================================================
-     야외 산책로
+     산책 거리: 광명시 소하동 소하로 (js/three/street.js · 데이터 js/core/soha.js)
      ========================================================= */
   function buildPark(scene) {
     const park = group({ name: 'park', pos: [PARK.x, 0, PARK.z], parent: scene })
     W.park = park
-    W.pillars = [] // 관찰 카메라가 시야 가림을 피하는 데 쓰는 기둥들 {x, z, r} (월드 좌표)
-    const G = -Math.PI / 2 // 바닥에 눕히는 회전
-    const GREEN_IRON = toon(0x2f6b46) // 한국 가로수 보호 펜스·울타리의 녹색 철제
-    mesh(new T.PlaneGeometry(90, 90), std(0xffffff, { map: K.grassTex([18, 18]) }), { rot: [G, 0, 0], cast: false, parent: park })
-
-    /* ---------- 보도: 소형 고압 콘크리트 블록 + 연석 ---------- */
-    // RingGeometry의 UV는 원판 전체에 평면으로 펼쳐지므로, 블록 한 장(30cm)이 맞도록 반복 횟수를 지름에서 계산한다
-    const outerR = TRACK_R + 1.1
-    const rep = (2 * outerR) / 1.2
-    mesh(new T.RingGeometry(TRACK_R - 1.1, outerR, 96), std(0xffffff, { map: K.pavingTex([rep, rep]) }), { rot: [G, 0, 0], pos: [0, 0.01, 0], cast: false, parent: park })
-    const curb = toon(0xcfcac0)
-    mesh(new T.RingGeometry(TRACK_R - 1.28, TRACK_R - 1.1, 96), curb, { rot: [G, 0, 0], pos: [0, 0.03, 0], cast: false, parent: park })
-    mesh(new T.RingGeometry(outerR, outerR + 0.18, 96), curb, { rot: [G, 0, 0], pos: [0, 0.03, 0], cast: false, parent: park })
-
-    // 시각장애인용 노란 점자블록: 보도 중앙을 따라 1m 단위 조각으로 이어 붙인다 (줄무늬가 진행 방향과 나란하다)
-    const tactile = std(0xffffff, { map: K.tactileTex([1, 3]) })
-    const seg = Math.round((2 * Math.PI * (TRACK_R + 0.6)) / 1.0)
-    for (let i = 0; i < seg; i++) {
-      const a = (i / seg) * Math.PI * 2
-      mesh(box(0.3, 0.018, 1.0), tactile, { pos: [Math.cos(a) * (TRACK_R + 0.6), 0.019, Math.sin(a) * (TRACK_R + 0.6)], rot: [0, -a, 0], cast: false, parent: park })
-    }
-
-    // 횡단보도: 보도를 가로지르는 아스팔트 + 흰 줄무늬 (정지선·노란 점자 경고블록 포함)
-    {
-      const A = 2.75
-      const cw = group({ pos: [Math.cos(A) * TRACK_R, 0, Math.sin(A) * TRACK_R], rot: [0, -A, 0], parent: park }) // 로컬 +x = 바깥, +z = 진행 방향
-      mesh(box(4.4, 0.014, 5.2), toon(0x5b5e63), { pos: [0, 0.018, 0], cast: false, parent: cw })
-      for (let i = -4; i <= 4; i++) mesh(box(3.4, 0.016, 0.34), toon(0xf4f2ea), { pos: [0, 0.027, i * 0.55], cast: false, parent: cw })
-      ;[-1, 1].forEach((s) => {
-        mesh(box(0.2, 0.016, 5.0), toon(0xf4f2ea), { pos: [s * 2.0, 0.027, 0], cast: false, parent: cw })
-        mesh(box(0.9, 0.02, 0.9), std(0xffffff, { map: K.tactileTex([3, 3]) }), { pos: [s * 2.55, 0.03, 2.7], cast: false, parent: cw }) // 점형 경고블록 자리
-      })
-    }
-
-    // 가운데 연못
-    mesh(new T.CircleGeometry(4, 40), toon(0x7fc6e8), { rot: [G, 0, 0], pos: [0, 0.015, 0], cast: false, parent: park })
-    mesh(new T.RingGeometry(4, 4.4, 40), toon(0xd8d2c4), { rot: [G, 0, 0], pos: [0, 0.02, 0], cast: false, parent: park })
-
-    const r = K.rng(11)
-    const trunk = toon(0x8a6444)
-
-    /* ---------- 가로수: 은행나무(타원형 수관) · 느티나무(넓은 우산형) ---------- */
-    const ginkgo = (x, z, s) => {
-      const t = group({ pos: [x, 0, z], parent: park })
-      mesh(cyl(0.12 * s, 0.18 * s, 2.2 * s, 10), trunk, { pos: [0, 1.1 * s, 0], parent: t })
-      const c = [0xe3c943, 0xd9c23e, 0xc9d043][Math.floor(r() * 3)]
-      mesh(sphere(1, 14, 10), toon(c), { pos: [0, 3.2 * s, 0], scale: [0.95 * s, 1.55 * s, 0.95 * s], parent: t })
-      mesh(sphere(1, 12, 8), toon(c), { pos: [0.3 * s, 2.5 * s, 0.2 * s], scale: [0.7 * s, 0.8 * s, 0.7 * s], parent: t })
-      return t
-    }
-    const zelkova = (x, z, s) => {
-      const t = group({ pos: [x, 0, z], parent: park })
-      mesh(cyl(0.16 * s, 0.24 * s, 1.9 * s, 10), trunk, { pos: [0, 0.95 * s, 0], parent: t })
-      ;[[0.5, 1.7, 0.2], [-0.45, 1.9, -0.2]].forEach(([a, b, c]) => mesh(cyl(0.05 * s, 0.09 * s, 0.9 * s, 6), trunk, { pos: [a * s * 0.6, b * s, c * s * 0.6], rot: [c * 0.8, 0, -a * 0.9], parent: t }))
-      const c = [0x6fb35a, 0x7cc46b, 0x62a850][Math.floor(r() * 3)]
-      mesh(sphere(1, 14, 10), toon(c), { pos: [0, 2.9 * s, 0], scale: [1.5 * s, 0.95 * s, 1.5 * s], parent: t })
-      mesh(sphere(1, 12, 8), toon(c), { pos: [0.9 * s, 2.5 * s, 0.3 * s], scale: [0.95 * s, 0.7 * s, 0.95 * s], parent: t })
-      mesh(sphere(1, 12, 8), toon(c), { pos: [-0.85 * s, 2.6 * s, -0.35 * s], scale: [0.9 * s, 0.7 * s, 0.9 * s], parent: t })
-      return t
-    }
-    // 녹색 철제 가로수 보호 펜스(보호틀) + 흙 바닥
-    const treeGuard = (x, z) => {
-      const g = group({ pos: [x, 0, z], parent: park })
-      mesh(box(1.1, 0.02, 1.1), toon(0x6f5a44), { pos: [0, 0.03, 0], cast: false, parent: g })
-      ;[[0, 0.52, 1.1, 0.03], [0, -0.52, 1.1, 0.03], [0.52, 0, 0.03, 1.1], [-0.52, 0, 0.03, 1.1]].forEach(([a, b, w, d]) => {
-        mesh(box(w, 0.04, d), GREEN_IRON, { pos: [a, 0.62, b], cast: false, parent: g })
-        mesh(box(w, 0.025, d), GREEN_IRON, { pos: [a, 0.25, b], cast: false, parent: g })
-      })
-      ;[[-0.52, -0.52], [0.52, -0.52], [-0.52, 0.52], [0.52, 0.52]].forEach(([a, b]) => mesh(box(0.04, 0.64, 0.04), GREEN_IRON, { pos: [a, 0.32, b], cast: false, parent: g }))
-    }
-    // 가로수는 보도 바깥쪽에 일정 간격으로. 관찰 카메라(+z 쪽) 시야는 가리지 않는다
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * Math.PI * 2 + 0.17
-      if (Math.abs(a - Math.PI / 2) < 0.75) continue
-      const d = TRACK_R + 3.6
-      const x = Math.cos(a) * d, z = Math.sin(a) * d
-      treeGuard(x, z)
-      i % 2 ? zelkova(x, z, 0.85) : ginkgo(x, z, 0.85)
-    }
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + 0.3
-      zelkova(Math.cos(a) * 6.6, Math.sin(a) * 6.6, 0.6)
-    }
-    for (let i = 0; i < 30; i++) {
-      const a = r() * Math.PI * 2
-      const d = 19 + r() * 14
-      const x = Math.cos(a) * d, z = Math.sin(a) * d
-      r() < 0.5 ? ginkgo(x, z, 0.9 + r() * 0.5) : zelkova(x, z, 0.9 + r() * 0.5)
-    }
-
-    /* ---------- 벤치 · 한국식 가로등 · 분리수거함 ---------- */
-    const bench = (a) => {
-      const b = group({ pos: [Math.cos(a) * (TRACK_R + 2.2), 0, Math.sin(a) * (TRACK_R + 2.2)], rot: [0, -a - Math.PI / 2, 0], parent: park })
-      const wd = toon(0xc08d5b)
-      mesh(box(1.6, 0.06, 0.45), wd, { pos: [0, 0.45, 0], parent: b })
-      mesh(box(1.6, 0.4, 0.06), wd, { pos: [0, 0.72, -0.22], parent: b })
-      ;[-0.7, 0.7].forEach((x) => mesh(box(0.06, 0.45, 0.4), GREEN_IRON, { pos: [x, 0.22, 0], parent: b }))
-    }
-    ;[Math.PI / 2 + 0.25, Math.PI * 1.2, -0.4].forEach(bench)
-    // 가로등: 회색 폴 + 안쪽으로 뻗는 암 + 납작한 LED 헤드 (모두 보도 위로 불빛을 내린다)
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2
-      const l = group({ pos: [Math.cos(a) * (TRACK_R + 1.6), 0, Math.sin(a) * (TRACK_R + 1.6)], rot: [0, Math.PI - a, 0], parent: park })
-      W.pillars.push({ x: PARK.x + Math.cos(a) * (TRACK_R + 1.6), z: PARK.z + Math.sin(a) * (TRACK_R + 1.6), r: 0.1 })
-      mesh(cyl(0.05, 0.08, 4.0, 8), toon(0x7b8591), { pos: [0, 2.0, 0], parent: l })
-      mesh(cyl(0.1, 0.1, 0.3, 8), toon(0x6d7a86), { pos: [0, 0.15, 0], parent: l })
-      mesh(box(1.1, 0.05, 0.05), toon(0x7b8591), { pos: [0.5, 4.0, 0], parent: l })
-      mesh(box(0.55, 0.09, 0.22), toon(0x8b95a0), { pos: [1.05, 3.97, 0], parent: l })
-      mesh(box(0.45, 0.012, 0.16), K.basic(0xfff3c8), { pos: [1.05, 3.92, 0], cast: false, receive: false, parent: l })
-    }
-    // 분리수거함 세트: 일반·플라스틱·캔/병
-    const bins = group({ pos: [Math.cos(0.9) * (TRACK_R + 2.6), 0, Math.sin(0.9) * (TRACK_R + 2.6)], rot: [0, -0.9 - Math.PI / 2, 0], parent: park })
-    ;[[0x6b7380, 'gen'], [0x4a8fd6, 'pla'], [0x58b368, 'can'], [0xf0c63d, 'pap']].forEach(([c, _], i) => {
-      mesh(box(0.62, 0.95, 0.55), toon(c), { pos: [(i - 1.5) * 0.68, 0.475, 0], parent: bins })
-      mesh(box(0.68, 0.07, 0.6), toon(0x3e4650), { pos: [(i - 1.5) * 0.68, 0.98, 0], parent: bins })
-      mesh(box(0.34, 0.06, 0.012), K.basic(0x222a33), { pos: [(i - 1.5) * 0.68, 0.74, 0.28], cast: false, parent: bins }) // 투입구
-      mesh(box(0.4, 0.14, 0.012), K.basic(0xffffff), { pos: [(i - 1.5) * 0.68, 0.45, 0.28], cast: false, parent: bins }) // 라벨
-    })
-
-    /* ---------- 화단: 보도 안쪽 곡선 화단 (돌 경계 + 철쭉·꽃) ---------- */
-    const bedR0 = TRACK_R - 3.0, bedR1 = TRACK_R - 1.6
-    ;[0.2, 2.5, 3.9, 5.2].forEach((th0) => {
-      const len = 0.85
-      const ts = -(th0 + len) // 바닥에 눕히면 z가 뒤집혀서, 월드 각도 th0..th0+len 구간은 -(th0+len)에서 시작한다
-      mesh(new T.RingGeometry(bedR0, bedR1, 24, 1, ts, len), toon(0x7a5a3c), { rot: [G, 0, 0], pos: [0, 0.03, 0], cast: false, parent: park })
-      mesh(new T.RingGeometry(bedR1, bedR1 + 0.12, 24, 1, ts, len), toon(0xd8d2c4), { rot: [G, 0, 0], pos: [0, 0.035, 0], cast: false, parent: park })
-      mesh(new T.RingGeometry(bedR0 - 0.12, bedR0, 24, 1, ts, len), toon(0xd8d2c4), { rot: [G, 0, 0], pos: [0, 0.035, 0], cast: false, parent: park })
-      for (let k = 0; k < 16; k++) {
-        const a = th0 + r() * len
-        const d = bedR0 + 0.2 + r() * (bedR1 - bedR0 - 0.4)
-        const bush = k % 4 === 0
-        mesh(sphere(bush ? 0.28 : 0.07, 10, 8), toon(bush ? 0x4f9a52 : [0xe8508a, 0xffb3c1, 0xffffff, 0xffd75e][k % 4]), { pos: [Math.cos(a) * d, bush ? 0.25 : 0.12, Math.sin(a) * d], cast: false, parent: park })
-        if (bush) mesh(sphere(0.1, 8, 6), toon(0xe8508a), { pos: [Math.cos(a) * d, 0.5, Math.sin(a) * d], cast: false, parent: park }) // 철쭉 꽃
-      }
-    })
-    for (let i = 0; i < 30; i++) {
-      const a = r() * Math.PI * 2
-      const d = TRACK_R + 4.8 + r() * 2.5
-      mesh(sphere(0.07, 8, 6), toon([0xffb3c1, 0xffffff, 0xffd75e, 0xc9a8ff][i % 4]), { pos: [Math.cos(a) * d, 0.08, Math.sin(a) * d], cast: false, parent: park })
-    }
-
-    /* ---------- 녹색 철제 울타리 + 배경 아파트 단지 ---------- */
-    for (let i = 0; i < 60; i++) {
-      const a = (i / 60) * Math.PI * 2
-      mesh(box(0.06, 0.9, 0.06), GREEN_IRON, { pos: [Math.cos(a) * 34, 0.45, Math.sin(a) * 34], parent: park })
-    }
-    mesh(new T.TorusGeometry(34, 0.025, 6, 120), GREEN_IRON, { rot: [G, 0, 0], pos: [0, 0.85, 0], cast: false, parent: park })
-    mesh(new T.TorusGeometry(34, 0.025, 6, 120), GREEN_IRON, { rot: [G, 0, 0], pos: [0, 0.4, 0], cast: false, parent: park })
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2 + 0.2
-      const h = 20 + r() * 14
-      const apt = mesh(box(9, h, 6), std(0xffffff, { map: K.aptTex([2, Math.round(h / 8)]) }), { pos: [Math.cos(a) * 52, h / 2, Math.sin(a) * 52], rot: [0, -a + Math.PI / 2, 0], cast: false, receive: false, parent: park })
-      apt.material.fog = true
-    }
+    const info = HG.street.build(W, park)
+    W.pillars = info.pillars // 관찰 카메라가 시야 가림을 피하는 데 쓰는 기둥들 {x, z, r} (월드 좌표)
+    W.streetInfo = info
   }
 
-  // 트랙 위의 점과 진행 방향 (각도 a, 반지름 오프셋 off)
+  // 산책 동선 위의 점. a는 예전 원형 트랙의 각도 단위를 그대로 쓴다: a = π/2가 기준점, a가 1 줄면 TRACK_R(m)만큼 +x로.
+  // off는 동선에서 옆으로 벗어난 거리(+ = 차도 쪽, − = 건물 쪽)
   function trackPoint(a, off = 0) {
-    return new T.Vector3(PARK.x + Math.cos(a) * (TRACK_R + off), 0, PARK.z + Math.sin(a) * (TRACK_R + off))
+    return new T.Vector3(PARK.x + (Math.PI / 2 - a) * TRACK_R, 0, PARK.z + TRACK_R + off)
   }
 
   /* =========================================================
@@ -551,8 +456,9 @@
   // 반지름 r인 원이 (x,z)에 설 수 있는가
   function free(x, z, r = 0.24) {
     if (W.location === 'park') {
-      const d = Math.hypot(x - PARK.x, z - PARK.z)
-      return d > 4.4 + r && d < 33 - r
+      // 소하로 보도 위만 걸을 수 있다 (가로수·가로등 띠와 차도로는 내려가지 않는다)
+      const w = W.streetInfo.walk
+      return x > w.x0 + r && x < w.x1 - r && z > w.z0 + r && z < w.z1 - r
     }
     const regs = doorOpen() ? REGIONS.concat(HALL) : REGIONS
     // 몸 둘레(중심 + 네 끝점)가 모두 어느 구역 안에 있어야 한다 → 구역 사이 통로도 자연스럽게 지나간다
@@ -578,9 +484,9 @@
     if (loc === 'park') {
       s.background.set(0xbfe6fb)
       s.fog.color.set(0xd6effb)
-      s.fog.near = 22; s.fog.far = 60
-      W.sun.position.set(PARK.x + 14, 11, PARK.z + 7) // 낮게 비스듬한 오후 햇살 → 길고 부드러운 그림자
-      W.sun.target.position.set(PARK.x, 0, PARK.z + 8)
+      s.fog.near = 30; s.fog.far = 95
+      W.sun.position.set(PARK.x + 14, 16, PARK.z + 18) // 차도 쪽에서 비스듬히 드는 오후 햇살 → 보도에 가로수 그림자
+      W.sun.target.position.set(PARK.x, 0, PARK.z + 10)
       W.lamps.forEach((l) => (l.visible = false))
       W.winLight.visible = false
     } else {
@@ -610,10 +516,11 @@
     W.sun.intensity = 0.12 + (out ? 0.85 : 0.5) * v
     W.sun.color.setHSL(0.1, 0.6 + 0.3 * (1 - v), 0.75 + 0.2 * v)
     W.winLight.intensity = 0.04 + 0.55 * v
-    if (W.aptMat) W.aptMat.color.setRGB(0.85 * (0.25 + 0.75 * v), 0.82 * (0.25 + 0.75 * v), 0.76 * (0.3 + 0.7 * v))
+    if (W.aptMat) W.aptMat.color.setRGB(0.25 + 0.75 * v, 0.25 + 0.73 * v, 0.3 + 0.66 * v)
+    if (W.aptSide) W.aptSide.color.setRGB(0.81 * (0.25 + 0.75 * v), 0.78 * (0.25 + 0.75 * v), 0.71 * (0.3 + 0.7 * v))
     W.lamps[0].intensity = 0.25 + 0.75 * (1 - v)
     W.lamps[1].intensity = 0.2 + 0.4 * (1 - v)
-    if (W.location === 'house') W.scene.background.setRGB(0.96 - 0.6 * (1 - v), 0.89 - 0.6 * (1 - v), 0.77 - 0.45 * (1 - v))
+    if (W.location === 'house') W.scene.background.copy(W.skyMat.color) // 집 안에서 배경은 창밖 하늘로만 보인다
   }
 
   /* =========================================================

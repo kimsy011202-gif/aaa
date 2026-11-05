@@ -543,9 +543,9 @@
       } else await U.showLine(l)
     }
     U.toast(`<b>🛡 시범으로 배운 기술</b> ${esc(P.door.technique)}`)
-    // 훈련사가 들어오고 문을 닫는다
+    // 훈련사가 정면을 보고 걸어 들어온다. 앉아 있는 강아지 곁은 천천히 비켜 지나가고, 들어온 뒤 문을 닫는다
     trainer.setPose('idle').setMood('normal')
-    await hold(trainer.walkTo([V(0.1, -5.0), V(-0.95, -3.7)], { max: 1.1, face: W.player.pos }))
+    await hold(DR.careful(trainer, [V(0.92, -3.78)], { max: 1.0, clear: 0.75, face: W.player.pos }))
     DR.door(false)
     if (dog.carry) dog.drop(W.house)
 
@@ -1204,8 +1204,10 @@
       U.renderGauges()
     })
     await U.say(D.LINES.ending)
-    await hold(trainer.walkTo([V(0, -3.5), V(0, -5.6), V(0, -7.4)], { max: 1.2 }))
-    trainer.show(false)
+    // 훈련사가 강아지를 피해 조심히 현관으로 가서, 손잡이를 잡고 문을 열고 나간 뒤 인사하고 문을 닫는다
+    dog.lookAt(trainer.head)
+    await hold(DR.exitDoor(trainer, { bye: () => { sfx.chime(); return W.wait(0.9) } }))
+    dog.lookAt(W.fpCam)
     await U.say([{ who: 'sys', text: '훈련사가 웃으며 돌아갔어요. 이제 {name:과/와} 마음껏 교감해 보세요!' }])
     U.hideDialog()
     dog.lookAt(W.fpCam)
@@ -1228,6 +1230,8 @@
       ['교정한 문제 행동', P.label],
       ['숙제 기간', `${S.days}일${S.round > 1 ? ` + 추가 ${(S.round - 1) * R.EXTRA_DAYS}일` : ''}`],
       ['3D 엔진', 'Three.js (절차적 모델링)'],
+      ['우리 동네', '경기도 광명시 소하동 · 소하로'],
+      ['지도 데이터', '© OpenStreetMap contributors (ODbL)'],
       ['사운드', 'Web Audio API (실시간 합성)'],
       ['함께해 주셔서', '고마워요 🐾'],
     ]

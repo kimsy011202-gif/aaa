@@ -24,6 +24,9 @@
     lunge: { y: 0, pitch: 0.12, hx: -0.1, jaw: 0.25, ear: -0.4, tail: -0.2, legs: [[0, 0], [0, 0], [0, 0], [0, 0]] },
     // 안긴 자세(Puppy_Held): 네 다리가 힘을 빼고 아래로 늘어지고, 꼬리는 편안히 내려가며 귀는 살짝 눕는다
     held: { y: 0, pitch: -0.08, hx: -0.1, jaw: 0.05, ear: -0.3, tail: -1.45, legs: [[-0.3, 0.62], [-0.2, 0.7], [-0.5, 0.95], [-0.4, 1.0]] },
+    // 품에 마주 안긴 자세(Cuddle): 몸을 세워 사람 가슴에 기대고, 앞발은 가슴 앞으로 모아 늘어뜨리고,
+    // 뒷다리는 받친 팔 위에 앉듯 접는다. 고개는 숙여 어깨에 턱을 괸다
+    cuddle: { y: 0, pitch: 0, hx: 0.78, jaw: 0, ear: -0.55, tail: -2.1, legs: [[0.95, 0.45], [0.75, 0.55], [-1.25, 2.1], [-1.15, 2.0]] },
   }
   const MOOD = {
     // 귀·꼬리 성격 (꼬리 흔들기 진폭/속도, 몸 떨림)
@@ -219,19 +222,32 @@
     holdTween(to, dur = 0.9) {
       return this.world.tween(dur, (t, e) => this.holdBlend(to, e), K.ease.inOut)
     }
-    // 내려놓기: 월드 자세를 유지한 채 장면으로 돌아오고, 바닥에 부드럽게 내려앉는다
+    // 내려놓기: 월드 자세를 유지한 채 장면으로 돌아오고, 바닥에 부드럽게 내려앉는다.
+    // 마주 안겨 있으면 root(발 기준점)가 사람 몸 안쪽에 있으므로, 몸통 바로 아래(사람 앞쪽 바닥)에 내려놓는다
     release(parent = this.world.scene, dur = 0.8) {
+      const holder = this.held && this.root.parent ? this.root.parent.getWorldPosition(new T.Vector3()) : null
+      const bodyW = this.body.getWorldPosition(new T.Vector3())
       parent.attach(this.root)
       const p0 = this.root.position.clone()
       const q0 = this.root.quaternion.clone()
       const yaw = new T.Euler().setFromQuaternion(q0, 'YXZ').y
       const q1 = new T.Quaternion().setFromEuler(new T.Euler(0, yaw, 0))
+      const to = new T.Vector3(p0.x, 0, p0.z)
+      if (holder) {
+        const out = new T.Vector3(bodyW.x - holder.x, 0, bodyW.z - holder.z)
+        if (out.lengthSq() < 1e-6) out.set(Math.sin(yaw), 0, Math.cos(yaw)).negate()
+        out.normalize()
+        // 몸통 아래 + 사람에게서 조금 더 떨어진 자리: 강아지 몸 절반 길이만큼 밀어낸다
+        to.set(bodyW.x, 0, bodyW.z).addScaledVector(out, 0.12 * this.size)
+        to.x -= parent.position.x
+        to.z -= parent.position.z
+      }
       return this.world.tween(dur, (t, e) => {
-        this.root.position.set(p0.x, p0.y * (1 - e), p0.z)
+        this.root.position.set(K.lerp(p0.x, to.x, e), p0.y * (1 - e), K.lerp(p0.z, to.z, e))
         this.root.quaternion.slerpQuaternions(q0, q1, e)
       }, K.ease.out).then(() => {
         this.held = false
-        this.root.position.y = 0
+        this.root.position.set(to.x, 0, to.z)
         this.root.rotation.set(0, yaw, 0)
         this.yawT = yaw
       })

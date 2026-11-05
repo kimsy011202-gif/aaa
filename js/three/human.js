@@ -45,8 +45,9 @@
     pulled: P({ hipsY: -0.03, spine: 0.3, head: -0.1, legs: [[-0.3, 0.2, 0, 0.05], [0.25, 0.1, 0, 0.05]], arms: [[0.3, 0.1, -0.3, 0, 0.3], [0.05, -1.3, -0.05, 0, 1]] }),
     treat: P({ spine: 0.12, head: 0.2, arms: [[0.12, 0.04, -0.18, 0, 0.35], [0.1, -0.9, -0.5, 1.2, 0.2]] }),
     clicker: P({ head: 0.12, arms: [[0.12, 0.04, -0.18, 0, 0.35], [0.1, -0.6, -1.0, 0, 0.8]] }),
-    // 강아지를 안고 선 자세: 무게중심을 살짝 뒤로 실어 상체를 세운다
-    liftHold: P({ spine: -0.1, head: 0.12, legs: [[-0.06, 0.1, 0, 0.1], [-0.06, 0.1, 0, 0.1]], arms: [[0.2, -0.9, -1.5, 0, 0.3], [0.2, -0.9, -1.5, 0, 0.3]] }),
+    // 강아지를 가슴에 마주 안고 선 자세: 무게를 살짝 뒤로 실어 상체를 세우고, 고개를 숙여 강아지를 내려다본다.
+    // 팔은 IK(엉덩이 받치기 · 등 감싸기)가 덮어쓰고, 여기 값은 손을 놓을 때 돌아갈 기본값이다
+    liftHold: P({ spine: -0.07, neck: 0.12, head: 0.26, legs: [[-0.05, 0.1, 0, 0.1], [-0.02, 0.06, 0, 0.1]], arms: [[0.25, -0.75, -1.6, 0, 0.5], [0.25, -0.75, -1.6, 0, 0.5]] }),
   }
   const IK_P = new T.Vector3()
   const IK_OUT = [0, 0, 0]
@@ -68,6 +69,7 @@
       this.move = null
       this.cur = null
       this.lookTarget = null
+      this.soothe = false // true면 안은 채로 몸을 좌우로 천천히 흔들며 달랜다 (어떤 포즈 위에도 겹쳐 쓴다)
       this.crouch = 0 // 웅크림 레이어 목표 (0 서기 ~ 1 쪼그려 앉기). 어떤 포즈 위에도 겹쳐 쓴다
       this.reach = [{ t: null, cw: 0, wrist: 0 }, { t: null, cw: 0, wrist: 0 }] // 팔별 IK 목표 (월드 좌표 또는 함수)
       this.blinkT = 2 + Math.random() * 2
@@ -302,7 +304,7 @@
     faceTo(p, instant) {
       const d = new T.Vector3().subVectors(p, this.root.position)
       this.yawT = Math.atan2(d.x, d.z)
-      if (instant) this.root.rotation.y = this.yawT
+      if (instant) this.root.rotation.set(0, this.yawT, 0)
       return this
     }
     show(v) { this.root.visible = v; return this }
@@ -326,19 +328,22 @@
       })
     }
 
-    /* 보디블로킹 스텝: 지정한 지점으로 미끄러지듯 끼어든다 (Vector3 lerp + 방향 slerp + 옆걸음 다리) */
+    /* 보디블로킹 스텝: 지정한 지점으로 미끄러지듯 끼어든다 (Vector3 lerp + 방향 보간 + 옆걸음 다리)
+       방향은 yaw 각도 하나로만 보간한다. 쿼터니언을 slerp한 뒤 rotation.y를 읽으면 90°를 넘는 방향에서
+       오일러 각이 (π, π-yaw, π)로 뒤집혀, 이후 걷기에서 몸이 거꾸로 돌아 뒷걸음질처럼 보였다 */
     slideTo(p, dur = 0.55, face) {
       const from = this.root.position.clone()
       const to = new T.Vector3(p.x, 0, p.z)
-      const q0 = this.root.quaternion.clone()
-      const q1 = new T.Quaternion()
-      if (face) q1.setFromEuler(new T.Euler(0, Math.atan2(face.x - to.x, face.z - to.z), 0))
-      else q1.copy(q0)
+      this.root.rotation.set(0, this.root.rotation.y, 0)
+      const y0 = this.root.rotation.y
+      let y1 = face ? Math.atan2(face.x - to.x, face.z - to.z) : y0
+      while (y1 - y0 > Math.PI) y1 -= Math.PI * 2
+      while (y1 - y0 < -Math.PI) y1 += Math.PI * 2
       this.move = null
       this.stepT = dur
       return this.world.tween(dur, (t, e) => {
         this.root.position.lerpVectors(from, to, e)
-        this.root.quaternion.slerpQuaternions(q0, q1, e)
+        this.root.rotation.set(0, y0 + (y1 - y0) * e, 0)
         this.yawT = this.root.rotation.y
       }, K.ease.out)
     }
@@ -437,6 +442,22 @@
         }
         tgt.spine += 0.38 * cr
       }
+      // 달래기 레이어: 아기를 어르듯 2.4초 주기로 체중을 좌우로 옮기고(골반 기울기·무릎 반동), 상체를 살짝 비튼다
+      this.sootheW = K.damp(this.sootheW || 0, this.soothe ? 1 : 0, 2.5, dt)
+      const sw = this.sootheW
+      let sway = 0
+      if (sw > 0.003) {
+        const ph = t * 2.6
+        const sn = Math.sin(ph)
+        sway = sn * 0.11 * sw
+        tgt.spineZ += sn * 0.045 * sw
+        tgt.legs[0][3] += Math.max(0, sn) * 0.07 * sw
+        tgt.legs[1][3] += Math.max(0, -sn) * 0.07 * sw
+        tgt.legs[0][1] += (0.06 + Math.max(0, -sn) * 0.08) * sw
+        tgt.legs[1][1] += (0.06 + Math.max(0, sn) * 0.08) * sw
+        tgt.hipsY -= (0.012 + Math.abs(Math.cos(ph)) * 0.012) * sw
+        tgt.head += 0.05 * sw
+      }
       // 시선: 목과 머리가 나눠서 돌아간다
       let lookYaw = 0, lookPitch = 0
       if (this.lookTarget) {
@@ -471,7 +492,7 @@
       const breath = Math.sin(t * 2.1)
       this.pelvis.position.y = 0.94 + c.hipsY
       this.pelvis.rotation.z = c.spineZ * 0.5
-      this.spine.rotation.set(c.spine + c.lp * 0.1, c.ly * 0.22, c.spineZ) // 상체가 시선 쪽으로 살짝 따라 돈다
+      this.spine.rotation.set(c.spine + c.lp * 0.1, c.ly * 0.22 + sway, c.spineZ) // 상체가 시선 쪽으로 살짝 따라 돈다 (+ 달래기 비틀기)
       this.chest.scale.set(1 + breath * 0.008, 1 + breath * 0.012, 1 + breath * 0.012)
       this.neck.rotation.set(c.neck + c.lp * 0.4, c.ly * 0.35, 0)
       this.head.rotation.set(c.head + c.lp * 0.6 + Math.sin(t * 1.1) * 0.012, c.ly * 0.45, 0)

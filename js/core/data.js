@@ -6,6 +6,10 @@
   const HG = (window.HG = window.HG || {})
 
   const TRAINER = { name: '한결 훈련사', short: '한결' }
+  // 우리 집과 산책 거리: js/core/soha.js (OpenStreetMap 실제 지도 데이터: 경기도 광명시 소하동)
+  const SOHA = HG.soha || { street: '소하로', home: { name: '소하휴먼시아 3단지아파트' } }
+  const HOME = SOHA.home.name.replace(/아파트$/, '')
+  const STREET = SOHA.street
 
   const PHASES = [
     { id: 'survey', n: 1, label: '클리닉 접수', icon: '📝' },
@@ -74,7 +78,7 @@
   const CAMS = [
     { id: 'living', name: 'CAM 01 · 거실 천장' },
     { id: 'entry', name: 'CAM 02 · 현관 다용도실' },
-    { id: 'park', name: 'CAM 03 · 야외 산책로' },
+    { id: 'park', name: `CAM 03 · ${STREET} 길거리` },
   ]
 
   // 대처 방식별 해설 (문제마다 자막만 다르다)
@@ -172,7 +176,7 @@
       cctv: [
         { cam: 'entry', t: '07:30', tone: 'warn', act: 'leashExcite', cap: '리드줄을 꺼내자마자 {name:이/가} 현관에서 펄쩍펄쩍 뛰어요.', say: '산책 시작부터 흥분이 최고치예요. 이 상태로 나가면 이미 진 게임이에요.', signal: '출발 전 과흥분' },
         { cam: 'park', t: '07:35', tone: 'warn', act: 'walkPull', cap: '{name:이/가} 앞장서서 줄을 팽팽하게 끌고 가요. 보호자가 끌려가요.', say: '줄이 빨갛게 팽팽하죠? 산책의 주도권이 {name}에게 넘어가 있어요.', signal: '팽팽한 리드줄', secondary: true },
-        { cam: 'park', t: '07:41', tone: 'warn', act: 'otherFar', cap: '저 멀리 다른 강아지가 산책로로 들어와요.', say: '벌써 몸이 굳었어요. 지금이 바로 거리를 벌려야 할 타이밍이에요.', signal: '다른 개를 응시하며 굳음' },
+        { cam: 'park', t: '07:41', tone: 'warn', act: 'otherFar', cap: `저 앞 ${STREET} 인도로 다른 강아지가 걸어와요.`, say: '벌써 몸이 굳었어요. 지금이 바로 거리를 벌려야 할 타이밍이에요.', signal: '다른 개를 응시하며 굳음' },
         { cam: 'park', t: '07:42', tone: 'bad', act: 'otherLunge', cap: '{name:이/가} 다른 강아지를 향해 짖으며 달려들어요.', say: '통제가 안 되는 상황이에요. 좋지 않아요. 저 상태에선 간식도, 이름도 안 들려요.' },
         { response: true, cam: 'park', t: '07:43', caps: { scold: '보호자가 줄을 홱 잡아당기며 "안 돼!" 하고 소리쳐요.', soothe: '보호자가 {name:을/를} 번쩍 안아 올려 달래요.', ignore: '보호자가 짖는 {name:을/를} 끌고 그냥 지나가요.', mixed: '보호자가 달랬다가, 줄을 당겼다가 허둥대요.' } },
       ],
@@ -184,7 +188,7 @@
           { who: 'trainer', mood: 'serious', text: '나가는 거 아니야. 기다려.' },
           { who: 'sys', text: '훈련사가 열린 문틈을 몸으로 채우듯 들어서며 {name}의 앞길을 막아요.', act: 'trainerBlock' },
           { who: 'trainer', mood: 'normal', text: '문이 열리면 나가는 게 당연하다고 배운 거예요. 현관에서 흥분하면 산책 내내 흥분해요.' },
-          { who: 'trainer', mood: 'warm', text: '차분해야 문이 열린다. 이게 산책 교육의 첫 단추예요. 같이 산책로로 나가 볼까요?' },
+          { who: 'trainer', mood: 'warm', text: `차분해야 문이 열린다. 이게 산책 교육의 첫 단추예요. 같이 ${STREET} 거리로 나가 볼까요?` },
         ],
       },
       lessons: [
@@ -369,12 +373,12 @@
 
   const LINES = {
     surveyIntro: [
-      { who: 'sys', text: '따뜻한 오후, 우리 집 거실.' },
+      { who: 'sys', text: `따뜻한 오후, 광명시 소하동 ${HOME} 우리 집 거실.` },
       { who: 'me', text: '(우리 강아지, 이대로 괜찮을까…? 행동교정 클리닉에 사연을 보내 보자.)' },
     ],
     cctvIntro: [
       { who: 'trainer', mood: 'normal', text: '안녕하세요, 보호자님. 반려견 행동 교정 훈련사 한결입니다.' },
-      { who: 'trainer', mood: 'thinking', text: '사연 잘 읽었어요. 말로 듣는 것보다 직접 보는 게 정확해요. 집 안과 산책로에 관찰 카메라 세 대를 설치해 두었어요.' },
+      { who: 'trainer', mood: 'thinking', text: `사연 잘 읽었어요. 말로 듣는 것보다 직접 보는 게 정확해요. 집 안과 산책하는 ${STREET} 길에 관찰 카메라 세 대를 설치해 두었어요.` },
       { who: 'trainer', mood: 'normal', text: '{name}의 하루를 같이 보면서, 문제가 보이면 [📌 문제 포착] 버튼을 눌러 주세요.' },
     ],
     cctvOutro: [{ who: 'trainer', mood: 'thinking', text: '영상 잘 봤어요. 정리해 볼게요.' }],
