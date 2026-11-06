@@ -44,9 +44,18 @@
   const MG = HG.Minigames(W, cast, D)
   U.portrait = new HG.Portrait($('portrait'), W)
   U.speakers = [trainer]
-  HG.intro.init({ dog }) // 플레이어의 camHook 뒤에 인트로 카메라를 끼운다
+  // 오프닝 시네마틱(문제 행동 → 훈련사 솔루션 → 달라진 모습). 끝나거나 건너뛰면 타이틀용 거실로 되돌린다
+  const prologue = new HG.Prologue(W, cast, DR, { restore: () => titleScene() })
+  HG.intro.init({ dog, prologue }) // 플레이어의 camHook 뒤에 인트로 카메라를 끼운다
   // 안아 올리기: 시범 → 직접 실습 (자유 교감의 「안아 올리기 실습」)
   const PM = new HG.InteractivePracticeManager(W, cast, { U, sfx, F })
+  // 자유 교감 확장 활동 (js/extras.js): 컨디션·사진·캡처링·거리 읽기·외출 연습·펫티켓 산책
+  function funCount(k) { S.fun = S.fun || {}; S.fun[k] = (S.fun[k] || 0) + 1; save() }
+  const EX = HG.Extras(W, cast, {
+    U, R, D, F, esc, hold: (p) => U.hold(p), save: () => save(), player, getS: () => S, fun: (k) => funCount(k),
+    getMode: () => sandbox.mode,
+    goLiving: () => { goSpot('living', { dogPose: 'sit', mood: 'happy', coach: false }); hands.setPose('rest'); dog.lookAt(W.fpCam) },
+  })
   // 문제 행동 클로즈업·리플레이 카메라 (관찰 카메라 단계에서 쓴다)
   const OBS = new HG.CameraObserver(W, {
     dog, sfx,
@@ -94,6 +103,7 @@
     leash.detach()
     hands.setPose('hidden')
     setCctv(false)
+    $('cctv').classList.remove('petcam') // 외출 연습 펫캠이었다면 원래 관찰 카메라로
     W.setDay(1)
     W.player.fovT = 70
     OBS.cancel()
@@ -144,6 +154,28 @@
       dog.setPose('rear', 'excited').lookAt(W.fpCam)
       fx.emote(dog.emoteAnchor, 'alert')
       await W.wait(1.4)
+    } else if (kind === 'listen') {
+      // 복도 발소리 → 귀를 세우고 현관으로 달려가 짖기
+      dog.setPose('down', 'calm')
+      for (let i = 0; i < 4 && alive(); i++) { sfx.step(); await W.wait(0.3) }
+      if (!alive()) return
+      dog.setPose('alert', 'angry')
+      fx.emote(dog.emoteAnchor, 'alert')
+      await W.wait(0.5)
+      dog.setPose('lunge', 'angry')
+      await dog.moveTo(V(0.05, -4.6), { max: 2.8, accel: 6 })
+      if (!alive()) return
+      dog.setPose('rear', 'angry')
+      dog.bark(3)
+      await W.wait(1.6)
+    } else if (kind === 'nip') {
+      // 보호자 발치로 달려와 앙앙 물기
+      dog.setPose('lunge', 'excited')
+      await dog.moveTo(V(W.player.pos.x - 0.35, W.player.pos.z - 0.8), { max: 2.2, face: W.player.pos })
+      if (!alive()) return
+      dog.lookAt(W.fpCam)
+      fx.emote(dog.emoteAnchor, 'alert')
+      for (let i = 0; i < 5 && alive(); i++) { dog.setPose(i % 2 ? 'lunge' : 'crouch', 'excited'); dog.barkT = 0.2; await W.wait(0.35) }
     } else if (kind === 'whine') {
       dog.setPose('stand', 'anxious')
       await dog.moveTo(V(0.05, -4.9), { max: 1.1, face: V(0, -6) })
@@ -169,14 +201,14 @@
   async function phaseSurvey() {
     setS(null)
     U.renderGauges()
-    const draft = { name: '보리', breed: 'golden', age: 'adult', problems: [], main: null, answers: {} }
+    const draft = { name: '보리', breed: 'golden', age: 'adult', problems: [], main: null, answers: {}, custom: { text: '', as: null } }
     await U.wipe('survey', () => {
       resetWorld()
       dog.setBreed('golden')
       goSpot('living', { dogPose: 'sit', mood: 'happy', coach: false })
       U.renderSteps('survey')
     })
-    ambient(() => draft.main || draft.problems[draft.problems.length - 1])
+    ambient(() => typeOf(draft, draft.main || draft.problems[draft.problems.length - 1]))
     await U.say(D.LINES.surveyIntro)
     U.hideDialog()
     hands.setPose('clipboard')
@@ -185,7 +217,9 @@
     hands.setPose('hidden')
     stopAmbient()
 
-    setS(R.newState({ name: picked.name, breed: picked.breed, age: picked.age, problem: picked.main, extra: picked.problems.filter((p) => p !== picked.main) }, picked.answers))
+    const rs = resolveDraft(picked)
+    const custom = picked.problems.includes('custom') ? picked.custom.text : ''
+    setS(R.newState({ name: picked.name, breed: picked.breed, age: picked.age, problem: rs.problem, extra: rs.extra, custom, customAs: custom ? picked.custom.as : null, customMain: picked.main === 'custom' }, picked.answers))
     S.phase = 'survey'
     U.renderGauges()
     sfx.fanfare()
@@ -194,6 +228,18 @@
     U.hidePanel()
     S.phase = 'cctv'
     save()
+  }
+
+  // 설문 초안의 문제 목록 → 실제 유형. 'custom'(직접 적은 고민)은 보호자가 고른(또는 추천된) 유형으로 바꾼다
+  const typeOf = (draft, id) => (id === 'custom' ? draft.custom.as : id)
+  function resolveDraft(draft) {
+    const problem = typeOf(draft, draft.main)
+    const extra = [...new Set(draft.problems.map((id) => typeOf(draft, id)).filter((id) => id && id !== problem))]
+    return { problem, extra }
+  }
+  // 화면에 보이는 문제 이름: 직접 적었다면 그 글을 그대로
+  function problemLabel(st = S) {
+    return st.dog.customMain && st.dog.custom ? `✍️ "${st.dog.custom}"` : D.PROBLEMS[st.dog.problem].label
   }
 
   function surveyForm(draft) {
@@ -211,24 +257,36 @@
           <div class="sv-label">나이</div>
           <div class="chips">${D.AGES.map((a) => `<button type="button" class="chip ${draft.age === a.id ? 'on' : ''}" data-age="${a.id}">${a.label}</button>`).join('')}</div>`
       } else if (page === 1) {
+        const C = draft.custom
+        const hasC = draft.problems.includes('custom')
+        const cname = (id) => (id === 'custom' ? `✍️ ${C.text.length > 12 ? C.text.slice(0, 12) + '…' : C.text}` : `${P[id].icon} ${P[id].short}`)
         body = `<h2>어떤 문제 행동이 있나요?</h2><p class="sv-sub">여러 개 고를 수 있어요. 고르면 강아지가 그 행동을 보여 줘요.</p>
-          <div class="prob-list">${Object.entries(P).map(([id, p]) => `<button type="button" class="prob ${draft.problems.includes(id) ? 'on' : ''}" data-problem="${id}"><span class="prob-ico">${p.icon}</span><span class="prob-txt"><b>${p.label}</b><small>${p.desc}</small></span><span class="prob-check">${draft.problems.includes(id) ? '✔' : ''}</span></button>`).join('')}</div>
-          ${draft.problems.length > 1 ? `<div class="sv-label">그중 가장 큰 고민은?</div><div class="chips">${draft.problems.map((id) => `<button type="button" class="chip ${draft.main === id ? 'on' : ''}" data-main="${id}">${P[id].icon} ${P[id].short}</button>`).join('')}</div>` : ''}`
+          <div class="prob-list">${Object.entries(P).map(([id, p]) => `<button type="button" class="prob ${draft.problems.includes(id) ? 'on' : ''}" data-problem="${id}"><span class="prob-ico">${p.icon}</span><span class="prob-txt"><b>${p.label}</b><small>${p.desc}</small></span><span class="prob-check">${draft.problems.includes(id) ? '✔' : ''}</span></button>`).join('')}
+          ${hasC ? `<button type="button" class="prob on custom" data-problem="custom"><span class="prob-ico">✍️</span><span class="prob-txt"><b>${esc(C.text)}</b><small>직접 적은 고민 · 누르면 빼요</small></span><span class="prob-check">✔</span></button>` : ''}</div>
+          <div class="sv-label">✍️ 목록에 없나요? 직접 적어 주세요</div>
+          <div class="sv-custom"><input id="svCustom" maxlength="40" placeholder="예) 밤마다 복도 발소리에 짖어요" value="${esc(C.text)}" autocomplete="off"><button type="button" class="btn" data-custom="add">${hasC ? '고쳐 쓰기' : '＋ 추가'}</button></div>
+          ${hasC ? `<div class="sv-label">"${esc(C.text)}"는 어떤 유형과 가장 비슷한가요? <small>${C.auto ? '(적은 내용을 보고 골라 봤어요. 다르면 바꿔 주세요)' : '(골라 주시면 그 유형의 훈련으로 도와 드려요)'}</small></div>
+          <div class="chips">${Object.entries(P).map(([id, p]) => `<button type="button" class="chip ${C.as === id ? 'on' : ''}" data-as="${id}">${p.icon} ${p.short}</button>`).join('')}</div>` : ''}
+          ${draft.problems.length > 1 ? `<div class="sv-label">그중 가장 큰 고민은?</div><div class="chips">${draft.problems.map((id) => `<button type="button" class="chip ${draft.main === id ? 'on' : ''}" data-main="${id}">${esc(cname(id))}</button>`).join('')}</div>` : ''}`
       } else if (page === 2) {
         body = `<h2>조금 더 자세히 알려 주세요</h2>${D.QUESTIONS.map((q) => `<div class="sv-q"><div class="sv-label">${esc(q.q)}</div><div class="chips">${q.options.map((o) => `<button type="button" class="chip ${draft.answers[q.id] === o.id ? 'on' : ''}" data-q="${q.id}" data-o="${o.id}">${esc(o.label)}</button>`).join('')}</div></div>`).join('')}`
       } else {
         const ans = D.QUESTIONS.map((q) => `<li><span>${esc(q.q)}</span><b>${esc(q.options.find((o) => o.id === draft.answers[q.id]).label)}</b></li>`).join('')
-        const sev = R.severity({ problem: draft.main, age: draft.age, extra: draft.problems.filter((p) => p !== draft.main) }, draft.answers)
+        const rs = resolveDraft(draft)
+        const sev = R.severity({ problem: rs.problem, age: draft.age, extra: rs.extra }, draft.answers)
+        const named = (id) => (id === 'custom' ? `✍️ "${esc(draft.custom.text)}" <small>(${P[draft.custom.as].short} 유형)</small>` : `${P[id].icon} ${P[id].label}`)
         body = `<h2>이대로 접수할까요?</h2>
           <ul class="sv-sum"><li><span>이름</span><b>${esc(draft.name)}</b></li><li><span>견종 · 나이</span><b>${D.BREEDS[draft.breed].label} · ${D.AGES.find((a) => a.id === draft.age).label}</b></li>
-          <li><span>가장 큰 고민</span><b>${P[draft.main].icon} ${P[draft.main].label}</b></li>
-          ${draft.problems.length > 1 ? `<li><span>함께 있는 고민</span><b>${draft.problems.filter((p) => p !== draft.main).map((p) => P[p].short).join(', ')}</b></li>` : ''}${ans}
+          <li><span>가장 큰 고민</span><b>${named(draft.main)}</b></li>
+          ${draft.problems.length > 1 ? `<li><span>함께 있는 고민</span><b>${draft.problems.filter((p) => p !== draft.main).map((p) => (p === 'custom' ? '✍️ ' + esc(draft.custom.text) : P[p].short)).join(', ')}</b></li>` : ''}${ans}
           <li><span>예상 심각도</span><b>${R.severityLabel(sev)} · 숙제 약 ${R.homeworkDays(sev)}일</b></li></ul>`
       }
-      const ready = page === 0 ? draft.name.trim().length > 0 : page === 1 ? !!draft.main : page === 2 ? D.QUESTIONS.every((q) => draft.answers[q.id]) : true
+      const ready = page === 0 ? draft.name.trim().length > 0 : page === 1 ? !!draft.main && (!draft.problems.includes('custom') || !!draft.custom.as) : page === 2 ? D.QUESTIONS.every((q) => draft.answers[q.id]) : true
       const nav = `<div class="sv-nav">${page ? '<button type="button" class="btn" data-nav="prev">◀ 이전</button>' : '<span></span>'}
         ${page < PAGES - 1 ? `<button type="button" class="btn btn-honey" data-nav="next" ${ready ? '' : 'disabled'}>다음 ▶</button>` : '<button type="button" class="btn btn-rose" data-nav="submit">📮 접수하기</button>'}</div>`
       U.showPanel('survey', head + `<div class="sv-body">${body}</div>` + nav)
+      const cin = $('svCustom')
+      if (cin) cin.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('panel').querySelector('[data-custom=add]').click() } }
       const name = $('svName')
       if (name) name.oninput = () => {
         draft.name = name.value.replace(/[<>{}]/g, '').trim()
@@ -251,7 +309,17 @@
           draft.problems = draft.problems.includes(id) ? draft.problems.filter((p) => p !== id) : [...draft.problems, id]
           if (!draft.problems.includes(draft.main)) draft.main = null
           if (draft.problems.length === 1) draft.main = draft.problems[0]
-        } else if (b.dataset.main) draft.main = b.dataset.main
+        } else if (b.dataset.custom) {
+          // 직접 적은 고민을 목록에 넣고, 적은 낱말로 가장 비슷한 유형을 추천한다
+          const text = R.cleanCustom($('svCustom').value)
+          if (!text) { U.toast('고민을 한 줄로 적어 주세요 ✍️', 1300); return }
+          const guess = R.classify(text)
+          draft.custom = { text, as: guess, auto: !!guess }
+          if (!draft.problems.includes('custom')) draft.problems = [...draft.problems, 'custom']
+          if (draft.problems.length === 1) draft.main = 'custom'
+          if (guess) { dog.setBreed(draft.breed, draft.age); fx.emote(dog.emoteAnchor, 'curious') }
+        } else if (b.dataset.as) { draft.custom.as = b.dataset.as; draft.custom.auto = false }
+        else if (b.dataset.main) draft.main = b.dataset.main
         else if (b.dataset.q) draft.answers[b.dataset.q] = b.dataset.o
         else if (b.dataset.nav === 'prev') page -= 1
         else if (b.dataset.nav === 'next') page += 1
@@ -349,6 +417,10 @@
       U.renderGauges()
     })
     await U.say(D.LINES.cctvIntro)
+    if (S.dog.custom) {
+      const as = D.PROBLEMS[S.dog.customAs || S.dog.problem]
+      await U.say([{ who: 'trainer', mood: 'thinking', text: `직접 적어 주신 "${S.dog.custom}" 고민도 꼼꼼히 읽었어요. '${as.short}' 유형과 비슷해서, 그 부분을 중심으로 같이 살펴볼게요.` }])
+    }
 
     for (let i = 0; i < cc.beats.length; i++) {
       const b = cc.beats[i]
@@ -389,7 +461,7 @@
     const rc = (D.RESPONSE[S.answers.response] || {}).cause
     if (rc) causes.push(rc)
     U.showPanel('board', `<div class="board-head">🔎 원인 분석 보드</div>
-      <div class="board-sub">${esc(F('{name}'))} · ${esc(P.label)}${S.dog.extra.length ? ` 외 ${S.dog.extra.length}개` : ''}</div>
+      <div class="board-sub">${esc(F('{name}'))} · ${esc(problemLabel())}${S.dog.extra.length ? ` 외 ${S.dog.extra.length}개` : ''}</div>
       <ol class="causes">${causes.map((c) => `<li>${esc(F(c))}</li>`).join('')}</ol>
       <div class="board-foot">📌 포착한 신호 ${S.caught.length}개 · 심각도 <b>${R.severityLabel(S.sev)}</b></div>`)
     await U.say([{ who: 'trainer', mood: 'thinking', text: '보호자님이 직접 포착하신 장면들이 이 원인들을 말해 주고 있어요.' }])
@@ -521,12 +593,13 @@
     DR.ring()
     dog.setPose('alert', 'angry')
     fx.emote(dog.emoteAnchor, 'alert')
-    if (S.dog.problem === 'visitor') dog.bark(2)
-    const toDoor = dog.moveTo(V(0.2, -3.95), { max: S.dog.problem === 'visitor' ? 3 : 1.6, accel: 5 })
+    const barky = P.door.react === 'barkCharge'
+    if (barky) dog.bark(2)
+    const toDoor = dog.moveTo(V(0.2, -3.95), { max: barky ? 3 : 1.6, accel: 5 })
     await U.say([{ who: 'sys', text: '딩동—! 초인종이 울리자 {name:이/가} 벌떡 일어나 현관으로 향해요. WASD로 직접 현관까지 걸어가 보세요.' }])
     U.hideDialog()
     trainer.show(true).place(0, -7.3, 0).setPose('idle').setMood('warm')
-    toDoor.then(() => { dog.faceTo(V(0, -6)); dog.setPose('alert', S.dog.problem === 'alone' ? 'excited' : 'angry') })
+    toDoor.then(() => { dog.faceTo(V(0, -6)); dog.setPose('alert', ['alone', 'jump', 'mouthing'].includes(S.dog.problem) ? 'excited' : 'angry') })
     await openDoorFirstPerson()
     await U.say([{ who: 'trainer', mood: 'warm', text: '안녕하세요, 보호자님! 한결입니—' }])
     // 문이 열리자마자 돌발 상황
@@ -678,10 +751,23 @@
       if (kind === 'sit' || kind === 'look') { hands.setPose('clicker'); hands.press() }
     }
     if (!alive()) return
-    fx.emote(dog.emoteAnchor, 'love')
+    // 보상 스케줄: 처음엔 매번 간식 → 가끔 간식 → 칭찬·생활 보상
+    const plan = R.rewardPlan(S.hw.day, S.hw.days)
+    rewardN++
+    if (plan.id === 'every' || (plan.id === 'some' && rewardN % 2 === 1)) {
+      hands.setPose('treat')
+      sfx.crunch()
+      fx.emote(dog.emoteAnchor, 'love')
+    } else {
+      hands.setPose('palm')
+      sfx.ok()
+      fx.emote(dog.emoteAnchor, 'star', { particles: false })
+      U.toast(plan.id === 'some' ? '🎲 이번엔 간식 대신 <b>"옳지~!"</b> 칭찬만' : '💬 <b>"옳지, 잘했어!"</b> 칭찬과 쓰다듬기로 보상', 1300)
+    }
     await W.wait(0.9)
     if (alive()) hands.setPose('rest')
   }
+  let rewardN = 0
 
   function calendarHTML() {
     const hw = S.hw
@@ -697,6 +783,7 @@
     const P = D.PROBLEMS[S.dog.problem]
     U.showPanel('notebook', `<div class="nb-head"><span class="nb-title">📅 훈련 숙제${S.round > 1 ? ' · 추가' : ''}</span><span class="nb-day">Day <b>${hw.day}</b> / ${hw.days}</span></div>
       ${calendarHTML()}
+      ${(() => { const pl = R.rewardPlan(hw.day, hw.days); return `<div class="nb-plan" data-plan="${pl.id}"><span>${pl.icon}</span><div><b>오늘의 보상: ${pl.label}</b> <small>간식 ${pl.ratio}%</small><p>${pl.sub}</p></div></div>` })()}
       <div class="nb-sub">오늘의 숙제 <small>(누르면 3D로 연습해요)</small></div>
       <div class="tasks">${P.homework.tasks.map((t, i) => `<button type="button" class="task ${checked[i] ? 'on' : ''}" data-task="${i}"><span class="box">${checked[i] ? '✔' : ''}</span>${esc(F(t))}</button>`).join('')}</div>
       <div class="nb-nav">
@@ -744,8 +831,9 @@
   async function runEvent() {
     const ev = D.PROBLEMS[S.dog.problem].homework.event
     U.hidePanel()
-    dog.setPose(S.dog.problem === 'guard' ? 'crouch' : S.dog.problem === 'alone' ? 'howl' : 'rear', S.dog.problem === 'alone' ? 'anxious' : 'angry')
-    fx.emote(dog.emoteAnchor, S.dog.problem === 'alone' ? 'anxious' : 'angry')
+    const pr = S.dog.problem
+    dog.setPose(ev.pose || (pr === 'guard' ? 'crouch' : pr === 'alone' ? 'howl' : 'rear'), ev.mood || (pr === 'alone' ? 'anxious' : 'angry'))
+    fx.emote(dog.emoteAnchor, ev.emo || (pr === 'alone' ? 'anxious' : 'angry'))
     W.shake(0.03)
     U.toast('<b>⚠️ 고비가 찾아왔어요!</b>')
     U.showLine({ who: 'sys', text: `⚠️ Day ${S.hw.day} · ${ev.text}` }, { hold: true })
@@ -930,7 +1018,16 @@
         other.moveTo(W.trackPoint(Math.PI / 2 + 0.5, -0.9), { max: 0.8 })
         dog.setPose('stand', ev.pass ? 'happy' : 'angry').lookAt(ev.pass ? W.fpCam : other.head)
         if (!ev.pass) { dog.bark(2); leash.length = 1.4 }
-      } else if (S.dog.problem === 'alone') {
+      } else if (P.final.act === 'play') {
+        // 훈련사가 손을 내밀어 놀아 준다: 합격이면 손 대신 장난감을 문다
+        dog.place(-0.4, 0.8, 0.4).setPose('stand', 'excited')
+        if (ev.pass) dog.hold(W.toy)
+        trainer.walkTo(V(0.25, 1.55), { max: 0.8, face: dog.root.position })
+        await wait(1500)
+        trainer.setPose('kneelPet')
+        await wait(900)
+        if (ev.pass) { dog.setPose('down', 'happy').lookAt(trainer.head); fx.emote(dog.emoteAnchor, 'love') } else { dog.setPose('lunge', 'excited'); dog.barkT = 0.2; dog.bark(1, 1.3) }
+      } else if (P.final.act === 'kennel') {
         if (ev.pass) { dog.place(3.6, 2.9, -Math.PI / 2).setPose('down', 'calm') } else { dog.setPose('stand', 'anxious'); dog.moveTo(V(2.6, 2.6), { max: 0.8 }) }
       } else {
         dog.place(-1.25, 2.85, 0).setPose('eat', 'calm')
@@ -971,12 +1068,38 @@
       <li><span>❤️ 호감도</span><b>${Math.round(S.before.bond)} → ${Math.round(S.g.bond)}</b></li>
       <li><span>💧 스트레스</span><b>${Math.round(S.before.stress)} → ${Math.round(S.g.stress)}</b></li></ul>`
   }
+  // 변화 리포트: 처음과 지금의 게이지 비교 · 원인과 솔루션 정리 · 앞으로도 이어 갈 평생 숙제 · 교감 기록
+  function reportHTML() {
+    const P = D.PROBLEMS[S.dog.problem]
+    const bar = (label, a, b, good) => {
+      const better = good === 'up' ? b >= a : b <= a
+      return `<div class="rp-row"><span class="rp-l">${label}</span><div class="rp-bars"><i class="rp-a" style="width:${Math.round(a)}%"></i><i class="rp-b ${better ? 'ok' : ''}" style="width:${Math.round(b)}%"></i></div><b>${Math.round(a)} → ${Math.round(b)}</b></div>`
+    }
+    const f = S.fun || {}
+    return `<div class="gc-head">📈 ${esc(F('{name}'))}의 변화 리포트</div>
+      <p class="rp-sub">${esc(problemLabel())} · 숙제 ${S.days}일${S.round > 1 ? ` + 추가 ${(S.round - 1) * R.EXTRA_DAYS}일` : ''}</p>
+      <div class="rp-legend"><span><i class="rp-a"></i>처음</span><span><i class="rp-b ok"></i>지금</span></div>
+      ${bar('⭐ 교정도', S.before.progress, S.g.progress, 'up')}${bar('❤️ 호감도', S.before.bond, S.g.bond, 'up')}${bar('💧 스트레스', S.before.stress, S.g.stress, 'down')}
+      <div class="rp-cols">
+        <div><h4>🔍 원인이었던 것</h4><ul>${P.causes.map((c) => `<li>${esc(F(c))}</li>`).join('')}</ul></div>
+        <div><h4>🛠 솔루션 · 평생 숙제</h4><ul><li><b>${esc(P.door.technique)}</b></li>${P.homework.tasks.map((t) => `<li>${esc(F(t))}</li>`).join('')}</ul></div>
+      </div>
+      <p class="rp-fun">🐾 함께한 교감: 개인기 ${f.trick || 0}번 · 노즈워크 ${f.nose || 0}번 · 마음 읽기 ${f.quiz || 0}번 · 가르치기 ${f.teach || 0}번 · 거리 읽기 ${f.ladder || 0}번 · 외출 연습 ${f.depart || 0}번 · 펫티켓 미션 ${f.mission || 0}번 · 사진 ${f.photo || 0}장 · 다시 만난 날 ${S.visits || 0}번</p>
+      <ul class="rp-badges">
+        ${EX.learned().map((t) => `<li>💡 배운 개인기 <b>${esc(t.word)}</b></li>`).join('')}
+        ${S.sep ? `<li>🚪 외출 연습 <b>${S.sep.level + 1}단계</b> · 성공 ${S.sep.clears}번</li>` : ''}
+        ${S.mission ? `<li>🚶 펫티켓 최고 <b>${S.mission.best}/4</b></li>` : ''}
+        ${S.ladder ? `<li>🧭 거리 읽기 간식 <b>${S.ladder.best}/3</b></li>` : ''}
+      </ul>
+      ${EX.compareHTML()}
+      <p class="rp-note">교정은 끝이 아니라 습관이에요. 문제가 다시 보이면 평생 숙제를 하루 5분씩 이어 가 주세요.</p>`
+  }
   function certificateHTML(ev) {
     const now = new Date()
     return `<div class="cert">
       <div class="cert-ribbon">🎓</div>
       <div class="cert-title">행동교정 완료 수료증</div>
-      <p class="cert-body">반려견 <b>${esc(F('{name}'))}</b>(${D.BREEDS[S.dog.breed].label})와 보호자는<br><b>${esc(D.PROBLEMS[S.dog.problem].label)}</b> 교정 과정을<br>성실히 마쳤기에 이 증서를 드립니다.</p>
+      <p class="cert-body">반려견 <b>${esc(F('{name}'))}</b>(${D.BREEDS[S.dog.breed].label})와 보호자는<br><b>${esc(problemLabel())}</b> 교정 과정을<br>성실히 마쳤기에 이 증서를 드립니다.</p>
       <div class="gc-stamp">${ev.label}!</div>
       ${statsHTML(ev)}
       <div class="cert-sign"><span>${now.getFullYear()}. ${now.getMonth() + 1}. ${now.getDate()}.</span><span>${D.TRAINER.name} 🐾</span></div></div>`
@@ -1020,20 +1143,34 @@
         window.removeEventListener('pointermove', pm)
         canvas.removeEventListener('pointerup', pu)
         stopUpd()
+        $('actions').classList.remove('dock')
         canvas.style.cursor = ''
         if (ball) { W.scene.remove(ball.mesh); ball = null }
       }
       draw()
     }
+    // 활동 버튼은 탭(놀기·훈련·배우기·기록)으로 묶은 아래쪽 독에 둔다. 버튼은 모두 그려 두고 CSS로 고른 탭만 보인다
+    let tab = 'play'
+    const TABS = [['play', '🎾 놀기'], ['train', '🎓 훈련'], ['learn', '🧠 배우기'], ['log', '📒 기록']]
+    const B = (id, tb, icon, label, small = '') => `<button type="button" class="act" data-act="${id}" data-tab="${tb}"><span>${icon}</span>${label}${small ? `<small>${small}</small>` : ''}</button>`
     function draw() {
-      U.setActions(`
-        <button type="button" class="act" data-act="pet"><span>🤚</span>쓰다듬기<small>클릭·P·E</small></button>
-        <button type="button" class="act" data-act="ball"><span>🎾</span>공 던지기<small>B</small></button>
-        <button type="button" class="act" data-act="treat"><span>🦴</span>간식 주기<small>T</small></button>
-        ${mode === 'house' ? '<button type="button" class="act" data-act="lift"><span>🤲</span>안아 올리기<small>시범·실습</small></button>' : ''}
-        <button type="button" class="act" data-act="walk"><span>${mode === 'park' ? '🏠' : '🦮'}</span>${mode === 'park' ? '집으로' : '산책 가기'}</button>
-        <button type="button" class="act" data-act="cert"><span>📜</span>수료증</button>
-        <button type="button" class="act act-end" data-act="credits"><span>🎬</span>엔딩 크레딧</button>`)
+      const h = mode === 'house'
+      U.setActions(`<div class="dock-cond">${EX.cond.html()}</div>
+        <div class="dock-tabs" role="tablist">${TABS.map(([k, l]) => `<button type="button" class="dock-tab ${k === tab ? 'on' : ''}" data-tab-go="${k}" role="tab">${l}</button>`).join('')}</div>
+        <div class="dock-row">
+        ${B('pet', 'play', '🤚', '쓰다듬기', '클릭·P·E')}${B('ball', 'play', '🎾', '공 던지기', 'B')}${B('treat', 'play', '🦴', '간식 주기', 'T')}${B('photo', 'play', '📸', '사진 찍기', '앨범에 저장')}
+        ${B('trick', 'train', '🐕', '개인기', '앉아·손·🎤')}${B('teach', 'train', '💡', '가르치기', '캡처링')}
+        ${h ? B('nose', 'train', '👃', '노즈워크', '간식 찾기') + B('ladder', 'train', '🧭', '거리 읽기', '스트레스 사다리') + B('depart', 'train', '🚪', '외출 연습', '분리불안 예방') : B('mission', 'train', '🚶', '펫티켓 미션', '소하로 산책')}
+        ${B('quiz', 'learn', '🧠', '마음 읽기', '몸짓 퀴즈')}${h ? B('lift', 'learn', '🤲', '안아 올리기', '시범·실습') : ''}
+        ${B('report', 'log', '📈', '변화 리포트')}${B('album', 'log', '📷', '성장 앨범')}${B('cert', 'log', '📜', '수료증')}
+        ${B('walk', 'all', mode === 'park' ? '🏠' : '🦮', mode === 'park' ? '집으로' : '산책 가기')}
+        <button type="button" class="act act-end" data-act="credits" data-tab="all"><span>🎬</span>엔딩 크레딧</button></div>`)
+      const el = $('actions')
+      el.classList.add('dock')
+      el.dataset.tab = tab
+      const f = (S && S.fun) || {}
+      const n = Object.values(f).reduce((a, b) => a + b, 0)
+      if (n) U.toast(`🐾 오늘의 교감 ${n}번 · 개인기 ${f.trick || 0} · 노즈워크 ${f.nose || 0} · 마음 읽기 ${f.quiz || 0}`, 1600)
       U.hint(mode === 'park' ? '🦮 WASD로 걸으면 {name:이/가} 옆에서 함께 걸어요 · V로 3인칭'.replace('{name:이/가}', F('{name:이/가}')) : '🖱 드래그로 둘러보기 · WASD 이동 · 강아지를 클릭해 쓰다듬기')
     }
 
@@ -1136,6 +1273,31 @@
         fx.emote(dog.emoteAnchor, 'love')
         U.renderGauges(R.addGauges(S, { bond: 1 }))
         busy = false
+      } else if (a === 'trick') {
+        await trick()
+      } else if (a === 'nose') {
+        if (mode !== 'house') return
+        await nosework()
+      } else if (a === 'quiz') {
+        await quiz()
+      } else if (a === 'photo') {
+        EX.snap()
+      } else if (a === 'teach') {
+        busy = true
+        await EX.teach()
+        busy = false
+      } else if (a === 'ladder' || a === 'depart') {
+        if (mode !== 'house') return
+        busy = true
+        const grade = await (a === 'ladder' ? EX.ladder() : EX.depart())
+        if (grade === 'perfect' || grade === 'clear') U.renderGauges(R.addGauges(S, { bond: 1, stress: -2 }))
+        draw()
+        busy = false
+      } else if (a === 'mission') {
+        if (mode !== 'park') return
+        busy = true
+        await EX.mission()
+        busy = false
       } else if (a === 'lift') {
         if (mode !== 'house') return
         busy = true
@@ -1177,14 +1339,164 @@
       }
     }
 
+    const fun = funCount
+    // 강아지를 내 앞 0.8m로 부른다
+    async function comeFront(face = true) {
+      const pl = W.player
+      const p = V(pl.pos.x - Math.sin(pl.yaw) * 0.8, pl.pos.z - Math.cos(pl.yaw) * 0.8)
+      if (!W.free(p.x, p.z, 0.2)) return
+      dog.setPose('stand', 'happy').lookAt(W.fpCam)
+      await hold(dog.moveTo(p, { max: 1.6, face: face ? pl.pos : undefined }))
+    }
+
+    /* ---------- 개인기: 손짓 + 말 → 동작 → 클리커 · 간식 ---------- */
+    const TRICKS = [
+      { id: 'sit', word: '앉아', text: '🐕 "앉아"', pose: 'sit', hand: 'palm', say: '엉덩이를 바닥에 착! 붙였어요.' },
+      { id: 'down', word: '엎드려', text: '🛏 "엎드려"', pose: 'down', hand: 'palm', say: '배를 바닥에 대고 납작 엎드렸어요.' },
+      { id: 'paw', word: '손', text: '🐾 "손"', pose: 'paw', hand: 'treat', say: '앞발을 보호자님 손 위에 톡 올려요.' },
+      { id: 'stay', word: '기다려', text: '✋ "기다려"', pose: 'sit', hand: 'palm', say: '눈을 맞춘 채 꾹 참고 기다렸어요!' },
+      { id: 'bow', word: '인사', text: '🎉 "인사"', pose: 'bow', hand: 'treat', say: '앞다리를 쭉 뻗어 꾸벅! 같이 놀자는 인사예요.' },
+    ]
+    async function trick() {
+      busy = true
+      U.showLine({ who: 'sys', text: '어떤 개인기를 해 볼까요? 손짓과 함께 짧고 또렷하게 말해 주세요.' }, { hold: true })
+      const list = [...TRICKS, ...EX.learned().map((t) => ({ ...t, hand: 'treat' }))]
+      let o = await U.choose([...list, ...(EX.canListen() ? [{ id: 'voice', text: '🎤 말로 시키기 (마이크)' }] : []), { id: 'no', text: '그만할래요' }])
+      U.hideDialog()
+      if (o.id === 'voice') o = (await hold(EX.listen(list))) || { id: 'no' }
+      if (o.id === 'no') { busy = false; return }
+      await comeFront()
+      dog.setPose('stand', 'curious').lookAt(W.fpCam)
+      hands.setPose(o.hand)
+      sfx.whoosh()
+      await hold(W.wait(0.6))
+      if (o.cap) await EX.perform(o.cap)
+      else dog.setPose(o.pose, 'happy')
+      if (o.id === 'stay') {
+        fx.emote(dog.emoteAnchor, 'look', { particles: false })
+        await hold(W.wait(2.2)) // 기다려… 기다려…
+        dog.setPose('stand', 'excited')
+        U.toast('"좋아!" 하고 풀어 주면 기다림이 끝나요', 1400)
+      }
+      await hold(W.wait(0.5))
+      hands.setPose('clicker')
+      hands.press()
+      sfx.clicker()
+      await hold(W.wait(0.3))
+      hands.setPose('treat')
+      sfx.crunch()
+      fx.emote(dog.emoteAnchor, 'love')
+      U.toast(`<b>${esc(o.text)}</b> ${esc(o.say)}`, 1800)
+      U.renderGauges(R.addGauges(S, { bond: 1 }))
+      fun('trick')
+      await hold(W.wait(0.9))
+      if (o.pose !== 'sit') dog.setPose('sit', 'happy')
+      hands.setPose('rest')
+      busy = false
+    }
+
+    /* ---------- 노즈워크: 거실 바닥에 간식을 숨기고 코로 찾기 ---------- */
+    async function nosework() {
+      busy = true
+      const spots = [V(-1.8, -1.6), V(2.0, -2.4), V(1.4, 0.2), V(-0.9, 2.3)].filter((q) => W.free(q.x, q.z, 0.25))
+      const treats = spots.map((q) => {
+        const m = K.mesh(K.capsule(0.018, 0.05, 3, 8), K.toon(0xe9b86e), { pos: [q.x, 0.03, q.z], rot: [0, 0, Math.PI / 2] })
+        W.house.add(m)
+        return m
+      })
+      hands.setPose('treat')
+      U.toast('👃 간식 4개를 거실 곳곳에 숨겼어요. {name:이/가} 코로 찾아요!'.replace('{name:이/가}', F('{name:이/가}')), 1800)
+      dog.setPose('sit', 'curious').lookAt(W.fpCam)
+      await hold(W.wait(0.9))
+      hands.setPose('palm')
+      sfx.whoosh()
+      U.toast('"찾아!"', 900)
+      await hold(W.wait(0.5))
+      dog.lookAt(null)
+      for (let i = 0; i < spots.length; i++) {
+        const q = spots[i]
+        dog.setPose('sniff', 'curious')
+        await hold(dog.moveTo(V(q.x + 0.05, q.z + 0.25), { max: 0.9, face: q }))
+        dog.setPose('sniff', 'happy')
+        await hold(W.wait(0.8))
+        W.house.remove(treats[i])
+        sfx.crunch()
+        fx.emote(dog.emoteAnchor, i === spots.length - 1 ? 'love' : 'star', { particles: i === spots.length - 1 })
+        await hold(W.wait(0.4))
+      }
+      await comeFront()
+      dog.setPose('down', 'happy').lookAt(W.fpCam)
+      hands.setPose('rest')
+      U.renderGauges(R.addGauges(S, { bond: 1, stress: -2 }))
+      fun('nose')
+      await U.say([{ who: 'sys', text: '노즈워크 성공! 냄새로 먹이를 찾는 놀이는 머리를 쓰게 해서, 집 안에서도 에너지와 스트레스를 풀어 줘요.' }])
+      U.hideDialog()
+      busy = false
+    }
+
+    /* ---------- 마음 읽기: 강아지 몸짓(카밍 시그널) 퀴즈 ---------- */
+    const SIGNALS = [
+      { id: 'yawn', act: () => { dog.setPose('sit', 'calm').yawn() }, ans: '긴장돼서 마음을 진정시키고 싶어요', tip: '졸리지 않은데 하는 하품은 "카밍 시그널"이에요. 낯선 상황에서 스스로 마음을 가라앉히거나, 상대에게 "싸울 마음 없어요"라고 알리는 몸짓이에요. 긴장한 강아지 옆에서 보호자가 천천히 하품해 주면 마음이 풀리기도 해요.' },
+      { id: 'lick', act: () => { dog.setPose('sit', 'calm').lookAt(null).lick() }, ans: '불편해요, 조금만 천천히요', tip: '먹을 것도 없는데 코를 날름 핥는 것도 대표적인 카밍 시그널이에요. 너무 곧장 다가오거나 머리 위로 손을 뻗을 때 자주 보여요. 손을 거두고 옆으로 비켜 서 주세요.' },
+      { id: 'away', act: () => { dog.setPose('sit', 'calm').lookAt(new T.Vector3(W.player.pos.x + Math.cos(W.player.yaw) * 3, 0.5, W.player.pos.z - Math.sin(W.player.yaw) * 3)) }, ans: '부담스러워요, 천천히 다가와 주세요', tip: '눈을 피하고 고개를 돌리는 건 무시가 아니라 "조금 부담스러워요"라는 정중한 신호예요. 정면으로 다가가지 말고 옆으로 천천히 다가가 주세요.' },
+      { id: 'bow', act: () => { dog.setPose('bow', 'excited').lookAt(W.fpCam) }, ans: '같이 놀자!', tip: '앞다리를 쭉 뻗고 엉덩이를 드는 "플레이 바우"는 놀이 초대장이에요. 이어지는 거친 몸짓은 진짜 싸움이 아니라 놀이라는 뜻이기도 해요.' },
+      { id: 'fear', act: () => { dog.setPose('crouch', 'anxious').lookAt(null) }, ans: '무서워요', tip: '몸을 낮추고 귀를 뒤로 젖히고 꼬리를 말아 넣으면 겁이 난 상태예요. 달래려고 덥석 안기보다, 거리를 두고 스스로 다가올 때까지 기다려 주세요.' },
+      { id: 'stiff', act: () => { dog.setPose('alert', 'guard').lookAt(W.fpCam) }, ans: '경계 중이에요, 지금은 다가오지 마세요', tip: '몸이 뻣뻣하게 굳고 한곳을 빤히 응시하면 경고예요. 이때 손을 뻗으면 입질로 이어질 수 있어요. 시선을 거두고 천천히 물러나 주세요.' },
+      { id: 'happy', act: () => { dog.setPose('stand', 'happy').lookAt(W.fpCam) }, ans: '반가워요, 편안해요', tip: '입을 살짝 벌리고 엉덩이까지 함께 흔드는 부드러운 꼬리는 편안하고 기분 좋다는 뜻이에요. 꼬리가 높이 뻣뻣하게 빠르게 흔들리면 흥분·경계일 수도 있어요.' },
+    ]
+    async function quiz() {
+      busy = true
+      const n = ((S.fun && S.fun.quiz) || 0)
+      const q = SIGNALS[n % SIGNALS.length]
+      await comeFront()
+      q.act()
+      await hold(W.wait(0.9))
+      // 정답 1 + 다른 신호의 뜻 2개 (순서는 문제마다 돌아간다)
+      const others = SIGNALS.filter((x) => x !== q)
+      const opts = [{ id: q.id, text: q.ans, ok: true }, { id: 'x1', text: others[n % others.length].ans }, { id: 'x2', text: others[(n + 2) % others.length].ans }]
+      const order = [[0, 1, 2], [1, 0, 2], [2, 1, 0]][n % 3].map((i) => opts[i])
+      U.showLine({ who: 'sys', text: '🧠 지금 {name}의 몸짓은 무슨 뜻일까요?' }, { hold: true })
+      const o = await U.choose(order)
+      U.hideDialog()
+      ;(o.ok ? sfx.good : sfx.bad)()
+      fx.emote(dog.emoteAnchor, o.ok ? 'star' : 'curious', { particles: o.ok })
+      await U.say([{ who: 'sys', text: (o.ok ? '⭕ 정답! ' : `❌ 정답은 "${q.ans}"예요. `) + q.tip }])
+      U.hideDialog()
+      if (o.ok) U.renderGauges(R.addGauges(S, { bond: 0.5 }))
+      fun('quiz')
+      dog.setPose('sit', 'happy').setMood('happy').lookAt(W.fpCam)
+      busy = false
+    }
+
+    // 활동이 끝나면 컨디션(에너지·심심함)에 반영한다. 산책은 길에 나갈 때만
+    const USE = { pet: 'pet', treat: 'treat', ball: 'ball', trick: 'trick', nose: 'nose', quiz: 'quiz', lift: 'lift', walk: 'walk' }
     $('actions').addEventListener('click', (e) => {
+      const tg = e.target.closest('[data-tab-go]')
+      if (tg && off) {
+        tab = tg.dataset.tabGo
+        $('actions').dataset.tab = tab
+        $('actions').querySelectorAll('.dock-tab').forEach((x) => x.classList.toggle('on', x === tg))
+        sfx.tick()
+        return
+      }
       const b = e.target.closest('[data-act]')
       if (!b || !off) return
       const a = b.dataset.act
-      if (a === 'cert') {
+      if (a === 'album') {
+        sfx.click()
+        const p = U.showPanel('grade-card great album-view', EX.albumHTML() + '<button type="button" class="btn btn-honey" data-cert="close">닫기</button>')
+        p.onclick = (ev2) => { if (ev2.target.closest('[data-cert=close]')) { p.onclick = null; U.hidePanel() } }
+      } else if (USE[a]) {
+        const ran = !busy || a === 'walk'
+        act(a).then(() => { if (ran && (a !== 'walk' || mode === 'park')) EX.cond.use(USE[a]) })
+      } else if (a === 'cert') {
         sfx.click()
         const ev = S.result || R.evaluate(S)
         const p = U.showPanel('grade-card great cert-view', certificateHTML(ev) + '<button type="button" class="btn btn-honey" data-cert="close">닫기</button>')
+        p.onclick = (ev2) => { if (ev2.target.closest('[data-cert=close]')) { p.onclick = null; U.hidePanel() } }
+      } else if (a === 'report') {
+        sfx.click()
+        const p = U.showPanel('grade-card great report-view', reportHTML() + '<button type="button" class="btn btn-honey" data-cert="close">닫기</button>')
         p.onclick = (ev2) => { if (ev2.target.closest('[data-cert=close]')) { p.onclick = null; U.hidePanel() } }
       } else if (a === 'credits') showCredits()
       else act(a)
@@ -1216,6 +1528,27 @@
   }
   let endingDone = null
 
+  // 엔딩을 마친 뒤 처음 화면에서 다시 들어오는 자유 교감 (몇 번이든)
+  async function phaseFree() {
+    await U.wipe(null, () => {
+      resetWorld()
+      U.renderSteps('ending')
+      dog.setBreed(S.dog.breed, S.dog.age)
+      goSpot('living', { dogPose: 'sit', mood: 'happy', coach: false })
+      hands.setPose('rest')
+      U.renderGauges()
+    })
+    S.visits = (S.visits || 0) + 1
+    save()
+    await U.say([{ who: 'sys', text: `다시 만난 {name}! 꼬리를 흔들며 반겨요. (함께한 교감 시간 ${S.visits + 1}번째)` }])
+    U.hideDialog()
+    await EX.greet()
+    dog.lookAt(W.fpCam)
+    fx.emote(dog.emoteAnchor, 'love')
+    sandbox.on()
+    await U.gate((done) => { endingDone = done })
+  }
+
   function showCredits() {
     sandbox.off()
     S.phase = 'done'
@@ -1227,7 +1560,7 @@
       ['주인공', F('{name}') + ` (${D.BREEDS[S.dog.breed].label})`],
       ['보호자', '나 (1인칭)'],
       ['훈련사', '한결 (가상의 인물)'],
-      ['교정한 문제 행동', P.label],
+      ['교정한 문제 행동', problemLabel()],
       ['숙제 기간', `${S.days}일${S.round > 1 ? ` + 추가 ${(S.round - 1) * R.EXTRA_DAYS}일` : ''}`],
       ['3D 엔진', 'Three.js (절차적 모델링)'],
       ['우리 동네', '경기도 광명시 소하동 · 소하로'],
@@ -1278,12 +1611,23 @@
     $('controls').hidden = false
     if (!saved) await phaseSurvey()
     else setS(saved)
+    if (S.phase === 'done') return phaseFree()
     while (S && PHASE_FN[S.phase]) {
       const r = U.RUN
       U.renderSteps(S.phase)
       await PHASE_FN[S.phase]()
       if (r !== U.RUN) return
     }
+  }
+
+  // 타이틀 뒤 배경: 거실에 앉은 우리 강아지
+  function titleScene() {
+    resetWorld()
+    const saved = load()
+    dog.setBreed(saved ? saved.dog.breed : 'golden', saved ? saved.dog.age : undefined)
+    goSpot('living', { dogPose: 'sit', mood: 'happy', coach: false })
+    W.placePlayer(V(2.2, 2.9), V3(-1.2, 0.4, -0.6))
+    if (!U.FAST) dog.setPose('sit', 'happy').lookAt(W.fpCam)
   }
 
   function showTitle({ intro = false } = {}) {
@@ -1293,11 +1637,9 @@
     setS(null)
     U.renderGauges()
     U.renderSteps(null)
-    dog.setBreed('golden')
-    goSpot('living', { dogPose: 'sit', mood: 'happy', coach: false })
-    W.placePlayer(V(2.2, 2.9), V3(-1.2, 0.4, -0.6))
+    titleScene()
     const saved = load()
-    const resumable = saved && saved.phase !== 'done'
+    const resumable = !!saved // 엔딩까지 마친 저장도 남겨 두고 「자유 교감」으로 몇 번이든 다시 들어간다
     const phaseLabel = (p) => (D.PHASES.find((x) => x.id === p) || { label: '자유 교감' }).label
     // 자동 테스트(?fast)는 예전 시작 카드의 [data-t] 버튼을 누르므로 그대로 둔다
     if (!U.FAST) {
@@ -1361,4 +1703,6 @@
   window.HGFP = { get S() { return S }, get hint() { return U.chooseHint }, start, showTitle, sandbox, cast, player, observer: OBS, practice: PM }
   // 첫 접속: 시네마틱 프롤로그 → 타이틀. ?skipintro 면 타이틀부터. 처음 화면 버튼으로 돌아올 때는 타이틀부터
   showTitle({ intro: !new URLSearchParams(location.search).has('skipintro') })
+  // 개발용 화면 캡처 스크립트 (?devshot): 자유 교감 활동 화면을 바로 열어 멈춘다
+  if (new URLSearchParams(location.search).has('devshot')) { const sc = document.createElement('script'); sc.src = './dev/_shot.js'; document.body.appendChild(sc) }
 })()

@@ -271,6 +271,96 @@
         dog.setPose('down', 'sleepy')
         dog.lookAt(null)
       },
+      /* ----- 점핑 ----- */
+      async homeJump() {
+        stage()
+        at(guardian, 0, -7.2, 0).setMood('normal')
+        dog.place(0.1, -4.2, Math.PI).setPose('sit', 'curious')
+        await wait(0.5)
+        sfx.latch() // 도어락 소리
+        door(true, 0.9)
+        dog.setPose('alert', 'excited')
+        emo('alert')
+        await guardian.walkTo(V(0.05, -5.45), { max: 0.9 })
+        guardian.faceTo(V(0, -3))
+        dog.setPose('lunge', 'excited')
+        await dog.moveTo(V(0.1, -4.85), { max: 2.6, accel: 7, face: guardian.root.position })
+        dog.lookAt(guardian.head)
+        emo('love', { particles: false })
+        guardian.setMood('concern')
+        loop(0.42, (n) => { dog.setPose(n % 2 ? 'rear' : 'stand', 'excited'); if (n % 3 === 0) sfx.whine() }, 12)
+      },
+      async jumpGuest() {
+        stage()
+        at(guest, -4.2, 0.2, Math.PI / 2).setPose('sit').setMood('normal')
+        at(guardian, -4.2, 1.15, Math.PI / 2).setPose('sit').setMood('concern')
+        dog.place(-1.6, 0.4, -Math.PI / 2).setPose('stand', 'excited')
+        await dog.moveTo(V(-3.5, 0.25), { max: 2.2, face: V(-4.2, 0.2) })
+        dog.lookAt(guest.head)
+        guest.setMood('concern')
+        emo('alert')
+        loop(0.45, (n) => { dog.setPose(n % 2 ? 'rear' : 'stand', 'excited'); if (n % 4 === 1) dog.bark(1, 1.2) }, 12)
+      },
+      /* ----- 소리 경계 짖음 ----- */
+      async hallNoise() {
+        stage()
+        dog.place(-0.6, 0.6, 0.6).setPose('down', 'sleepy')
+        await wait(0.8)
+        loop(0.35, () => sfx.step(), 5) // 복도 발소리
+        await wait(0.6)
+        dog.setPose('alert', 'angry').faceTo(V(0, -6))
+        emo('alert')
+        await wait(0.7)
+        sfx.chime() // 엘리베이터 도착음
+        dog.bark(1)
+        dog.setPose('lunge', 'angry')
+        await dog.moveTo([V(0.2, -1.8), V(0.1, -4.6)], { max: 3, accel: 6 })
+        dog.setPose('rear', 'angry')
+        emo('angry')
+        loop(0.75, () => dog.bark(2), 4)
+      },
+      async doorBark() {
+        stage()
+        dog.place(0.05, -5.1, Math.PI).setPose('rear', 'angry')
+        at(guardian, -1.6, 0.4, Math.PI * 0.9).setMood('concern')
+        emo('angry')
+        loop(0.7, (n) => { dog.bark(2); dog.setPose(n % 2 ? 'rear' : 'alert', 'angry') }, 6)
+        await wait(3.6)
+        sfx.bell() // 경비실 인터폰
+        await guardian.walkTo(V(-0.6, -3.9), { max: 1.2 })
+      },
+      /* ----- 입질 놀이 ----- */
+      async playBite() {
+        stage()
+        dog.place(-0.5, 0.7, 0.9).setPose('stand', 'excited')
+        at(guardian, 0.1, 1.45, Math.PI + 0.67).setPose('kneelPet').setMood('warm')
+        dog.lookAt(guardian.arms[1].hand)
+        await wait(0.9)
+        dog.setPose('lunge', 'excited')
+        dog.bark(1, 1.3)
+        emo('alert')
+        loop(0.4, (n) => { dog.setPose(n % 2 ? 'lunge' : 'stand', 'excited'); dog.barkT = 0.2 }, 8) // 소리 없이 앙앙 무는 입
+        await wait(2.0)
+        guardian.setPose('idle').setMood('concern') // "아야!" 하고 일어선다
+      },
+      async chaseFeet() {
+        stage()
+        at(guardian, -2.6, 2.4, Math.PI / 2).setMood('concern')
+        dog.place(-1.6, 1.4, 0).setPose('stand', 'excited')
+        const g = guardian.walkTo([V(-0.6, 2.2), V(1.4, 1.2), V(2.0, -1.2)], { max: 1.0 })
+        await wait(0.3)
+        dog.setPose('lunge', 'excited')
+        emo('alert')
+        // 걸어가는 발 뒤꿈치를 계속 쫓아간다
+        loop(0.35, (n) => {
+          const q = guardian.root.position, yaw = guardian.root.rotation.y
+          dog.moveTo(V(q.x - Math.sin(yaw) * 0.45, q.z - Math.cos(yaw) * 0.45), { max: 1.7, accel: 6 })
+          dog.barkT = 0.2
+          if (n % 3 === 0) dog.bark(1, 1.3)
+        }, 14)
+        await g
+        emo('angry', { particles: false })
+      },
       // 보호자 대처 장면 (문제·대처 방식마다 다르다)
       async response(beat, S) {
         const r = beat.response
@@ -368,6 +458,13 @@
         await dog.moveTo(toward, { max: 2.4, accel: 6 })
         dog.setPose('rear', 'excited')
         emo('alert')
+      } else if (kind === 'nipPants') {
+        // 훈련사 바짓단에 달려들어 앙앙 문다
+        dog.setPose('lunge', 'excited')
+        emo('alert')
+        await dog.moveTo(V(0.1, -5.7), { max: 2.8, accel: 7, face: trainer.root.position })
+        dog.lookAt(trainer.root)
+        loop(0.32, (n) => { dog.setPose(n % 2 ? 'lunge' : 'crouch', 'excited'); dog.barkT = 0.2; if (n % 3 === 0) dog.bark(1, 1.25) }, 10)
       } else if (kind === 'guardSlipper') {
         dog.hold(W.slipper)
         dog.setPose('crouch', 'guard').lookAt(trainer.head)
@@ -480,6 +577,57 @@
       HG.sfx.chime()
     }
 
+    // 무관심 인사: 문턱에 들어선 뒤 몸을 옆으로 돌리고 시선을 거둔다. 강아지가 스스로 앉으면 그때 차분히 인사한다
+    async function trainerTurn() {
+      const d = dog.root.position.clone()
+      trainer.setPose('idle').setMood('normal')
+      await trainer.walkTo(V(0, Math.min(-6.2, d.z - 0.75)), { max: 0.7, face: d })
+      const tz = trainer.root.position.z
+      trainer.faceTo(V(3, tz))
+      trainer.lookAt(new T.Vector3(3, 1.7, tz - 1.5))
+      sfx.whoosh()
+      dog.lookAt(trainer.head)
+      for (let i = 0; i < 4; i++) { dog.setPose(i % 2 ? 'stand' : 'rear', 'excited'); await wait(0.45) }
+      dog.setPose('stand', 'curious')
+      emo('curious')
+      await wait(0.6)
+      dog.setPose('sit', 'calm')
+      await wait(0.5)
+      trainer.lookAt(dog.head).faceTo(dog.root.position)
+      trainer.setPose('kneelPet').setMood('warm')
+      await wait(1.0)
+      dog.setMood('happy')
+      emo('love')
+      HG.sfx.chime()
+      trainer.setPose('idle').lookAt(null)
+    }
+
+    // 놀이 중단 + 장난감 바꿔 주기: 움직임을 멈췄다가, 무릎을 굽혀 물어도 되는 장난감을 굴려 준다
+    async function trainerToy() {
+      const d = dog.root.position.clone()
+      trainer.setPose('idle').setMood('serious').faceTo(d)
+      await wait(0.9)
+      dog.setPose('stand', 'curious')
+      emo('curious')
+      await trainer.walkTo(V(d.x - 0.35, d.z - 0.7), { max: 0.7, face: d })
+      trainer.setPose('kneel').setMood('warm')
+      await wait(0.5)
+      const toy = W.toy
+      W.house.add(toy)
+      const from = trainer.root.position.clone().setY(0.6)
+      const to = V(d.x + 0.35, d.z + 0.2)
+      HG.sfx.pop()
+      await W.tween(0.55, (t) => { toy.position.lerpVectors(from, to, t); toy.position.y = from.y * (1 - t) + Math.sin(t * Math.PI) * 0.35 })
+      toy.position.y = 0
+      dog.setPose('sniff', 'happy')
+      await dog.moveTo(V(to.x, to.z - 0.15), { max: 1 })
+      dog.hold(toy)
+      dog.setPose('down', 'happy')
+      emo('love')
+      HG.sfx.chime()
+      trainer.setPose('idle')
+    }
+
     async function trainerKneel() {
       const d = dog.root.position
       await trainer.walkTo(V(d.x - 0.5, d.z - 0.55), { max: 0.8, face: d })
@@ -503,7 +651,7 @@
       HG.sfx.chime()
     }
 
-    return { ACTS, stage, door, ring, doorReact, trainerBlock, trainerKneel, exitDoor, careful, around, loop, emo, V }
+    return { ACTS, stage, door, ring, doorReact, trainerBlock, trainerKneel, trainerTurn, trainerToy, exitDoor, careful, around, loop, emo, V }
   }
 
   HG.Director = Director

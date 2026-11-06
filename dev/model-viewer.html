@@ -101,6 +101,13 @@
     const cx = +(P.get('cx') || 1.9), cz = +(P.get('cz') || 2.6)
     W.placePlayer(new THREE.Vector3(cx, 0, cz), new THREE.Vector3(-0.2, +(P.get('cy') || 0.8), 0.4))
     if (P.get('fov')) W.player.fovT = +P.get('fov')
+  } else if (show === 'act') {
+    // ?show=act&act=homeJump&cam=entry : 관찰 카메라 장면 하나를 그 카메라로 재생
+    const dog = new HG.Dog(W, { breed }), trainer = new HG.Human(W, 'trainer'), guardian = new HG.Human(W, 'guardian'), guest = new HG.Human(W, 'guest')
+    const other = new HG.Dog(W, { breed: 'schnauzer' }); other.root.visible = false
+    const DR = HG.Director(W, { dog, trainer, guardian, guest, other, fx, gLeash: new HG.Leash(W, 1.8) })
+    DR.ACTS[P.get('act')]()
+    W.useCamera(P.get('cam') || 'living')
   } else if (show === 'block' || show === 'exit') {
     // ?show=block : 현관 보디블로킹 → 걸어 들어오기 / ?show=exit : 강아지를 피해 문을 열고 나가기
     const dog = new HG.Dog(W, { breed }), trainer = new HG.Human(W, 'trainer'), guardian = new HG.Human(W, 'guardian'), guest = new HG.Human(W, 'guest')

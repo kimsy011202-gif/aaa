@@ -26,6 +26,10 @@
     held: { y: 0, pitch: -0.08, hx: -0.1, jaw: 0.05, ear: -0.3, tail: -1.45, legs: [[-0.3, 0.62], [-0.2, 0.7], [-0.5, 0.95], [-0.4, 1.0]] },
     // 품에 마주 안긴 자세(Cuddle): 몸을 세워 사람 가슴에 기대고, 앞발은 가슴 앞으로 모아 늘어뜨리고,
     // 뒷다리는 받친 팔 위에 앉듯 접는다. 고개는 숙여 어깨에 턱을 괸다
+    // 플레이 바우(같이 놀자!): 앞다리를 쭉 뻗어 가슴을 낮추고 엉덩이는 높이, 꼬리는 위로
+    bow: { y: -0.06, pitch: 0.4, hx: -0.3, jaw: 0.18, ear: 0.4, tail: 0.1, legs: [[-1.3, 0.35], [-1.3, 0.35], [0.05, 0], [0.05, 0]] },
+    // 손(앉아서 앞발 하나 내밀기)
+    paw: { y: -0.075, pitch: -0.55, hx: 0.3, jaw: 0.12, ear: 0.2, tail: -1.8, legs: [[-1.35, 0.7], [0.55, 0], [-0.8, 2.3], [-0.8, 2.3]] },
     cuddle: { y: 0, pitch: 0, hx: 0.78, jaw: 0, ear: -0.55, tail: -2.1, legs: [[0.95, 0.45], [0.75, 0.55], [-1.25, 2.1], [-1.15, 2.0]] },
   }
   const MOOD = {
@@ -198,6 +202,10 @@
       return this
     }
     growl() { this.growlT = 1.2; HG.sfx.growl(); return this }
+    // 하품(카밍 시그널): 입을 크게 벌리며 고개를 들고 눈을 감는다
+    yawn() { this.yawnT = 1.4; return this }
+    // 코 핥기(카밍 시그널): 혀를 날름날름 두세 번
+    lick() { this.lickT = 1.2; return this }
 
     // 물건 물기
     /* ---------- 안아 들기: 소켓에 붙이기 ----------
@@ -382,6 +390,18 @@
         tgt.hx -= 0.18 * k
         tgt.y += 0.012 * k
       }
+      let yawnK = 0
+      if (this.yawnT > 0) {
+        this.yawnT -= dt
+        yawnK = Math.sin(K.clamp(1 - this.yawnT / 1.4, 0, 1) * Math.PI)
+        tgt.jaw = Math.max(tgt.jaw, 0.7 * yawnK)
+        tgt.hx -= 0.35 * yawnK
+        tgt.ear = Math.min(tgt.ear, -0.4)
+      }
+      if (this.lickT > 0) {
+        this.lickT -= dt
+        tgt.jaw = Math.max(tgt.jaw, 0.14 * Math.max(0, Math.sin(this.lickT * 16)))
+      }
       if (this.growlT > 0) {
         this.growlT -= dt
         tgt.jaw = Math.max(tgt.jaw, 0.08 + Math.sin(t * 40) * 0.02)
@@ -426,7 +446,7 @@
       this.legs.forEach((l, i) => { l.hip.rotation.x = c.legs[i][0]; l.knee.rotation.x = c.legs[i][1] })
       // 눈 깜빡임 · 졸림
       const blink = (t % 4.3) < 0.12 ? 1 : 0
-      const sleepy = M.eyes != null ? 1 - M.eyes : 0
+      const sleepy = Math.max(M.eyes != null ? 1 - M.eyes : 0, yawnK)
       this.eyes.forEach(({ lid }) => { lid.scale.y = 0.2 + Math.max(blink, sleepy) * 0.9; lid.position.y = 0.02 - Math.max(blink, sleepy) * 0.012 })
     }
   }

@@ -118,3 +118,24 @@
   .in-press { animation: fadeIn 0.6s 1s backwards; }
   .in-line { filter: none; translate: 0 0; }
 }
+
+/* 프롤로그 시네마틱 자막: 문제(빨강) → 솔루션·변화(초록) 꼬리표 + 큰 자막 */
+.in-cine .in-dim { background: radial-gradient(ellipse at 50% 45%, rgba(18, 10, 28, 0) 40%, rgba(18, 10, 28, 0.45) 100%); }
+.in-cap {
+  position: absolute; left: 50%; bottom: calc(9vh + 22px); transform: translateX(-50%); z-index: 4;
+  width: min(760px, calc(100% - 32px)); display: flex; flex-direction: column; align-items: center; gap: 8px;
+  text-align: center; pointer-events: none; opacity: 0; translate: 0 10px; transition: opacity 0.5s ease, translate 0.6s ease;
+}
+.in-cap.show { opacity: 1; translate: 0 0; }
+.in-tag {
+  font-family: var(--font-display); font-size: clamp(13px, 2.2vw, 17px); padding: 4px 14px; border-radius: 999px;
+  background: rgba(255, 253, 246, 0.9); color: #5a3a22; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25);
+}
+.in-cap[data-tone='bad'] .in-tag { background: #ff8a7a; color: #fff; }
+.in-cap[data-tone='good'] .in-tag { background: #5cc98a; color: #fff; }
+.in-say {
+  margin: 0; color: #fff8ec; font-family: var(--font-display); font-size: clamp(20px, 3.8vw, 36px); line-height: 1.4;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.75), 0 0 2px rgba(0, 0, 0, 0.6);
+}
+@media (max-width: 720px) { .in-cap { bottom: calc(6vh + 14px); } }
+@media (prefers-reduced-motion: reduce) { .in-cap { transition: none; translate: 0 0; } }

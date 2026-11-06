@@ -243,7 +243,82 @@
     return f(S, pass ? p.final.pass : p.final.partial)
   }
 
+  /* ---------- 설문: 보호자가 직접 적은 고민 ---------- */
+  // 글 속 낱말(D.PROBLEMS[*].keys)을 세어 가장 비슷한 유형을 고른다. 하나도 안 맞으면 null (보호자가 직접 고른다)
+  function classify(text) {
+    const t = String(text || '').replace(/\s+/g, ' ')
+    const tight = t.replace(/\s/g, '')
+    let best = null, top = 0
+    for (const [id, p] of Object.entries(D.PROBLEMS)) {
+      const score = (p.keys || []).reduce((n, k) => n + (t.includes(k) || tight.includes(k.replace(/\s/g, '')) ? k.replace(/\s/g, '').length : 0), 0)
+      if (score > top) { top = score; best = id }
+    }
+    return best
+  }
+  // 직접 적은 글은 화면에 그대로 보여 주므로 꺾쇠·중괄호(대사 자리 표시)를 지우고 40자로 자른다
+  const cleanCustom = (text) => String(text || '').replace(/[<>{}]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40)
+
+  /* ---------- 클리커 타이밍: 행동이 나온 뒤 몇 초 만에 눌렀나 ---------- */
+  // 0.4초 안이면 PERFECT, 행동이 이어지는 동안(창 안)이면 GOOD, 창이 닫힌 뒤면 LATE(다른 행동을 강화), 행동 전이면 EARLY
+  const CLICK_PERFECT = 0.4
+  function clickGrade(dt, windowSec) {
+    if (dt < 0) return 'early'
+    if (dt <= CLICK_PERFECT) return 'perfect'
+    if (dt <= windowSec) return 'good'
+    return 'late'
+  }
+
+  /* ---------- 숙제 보상 스케줄: 연속 강화 → 간헐 강화 → 생활 보상 ---------- */
+  function rewardPlan(day, days) {
+    const u = days > 1 ? (day - 1) / (days - 1) : 0
+    if (u < 0.34) return { id: 'every', ratio: 100, icon: '🍖', label: '매번 간식', sub: '새 행동을 배우는 중이라 성공할 때마다 바로 간식을 줘요 (연속 강화).' }
+    if (u < 0.67) return { id: 'some', ratio: 50, icon: '🎲', label: '가끔 간식 · 매번 칭찬', sub: '이제 두세 번에 한 번만 간식, 나머지는 칭찬으로. 언제 나올지 모르면 더 열심히 해요 (간헐 강화).' }
+    return { id: 'praise', ratio: 20, icon: '💬', label: '칭찬 · 놀이 · 산책으로', sub: '간식은 아주 가끔. 칭찬·쓰다듬기·산책 같은 생활 보상으로 바꿔 가요 (간식 줄이기).' }
+  }
+
+  /* ---------- 강아지 컨디션: 에너지·심심함은 실제 시간이 지나면 쌓이고, 활동으로 풀린다 ---------- */
+  const COND_USE = {
+    walk: [-35, -40], nose: [-15, -30], ball: [-14, -16], trick: [-5, -12], teach: [-8, -18],
+    ladder: [-4, -10], depart: [-6, -12], pet: [0, -4], treat: [2, -3], quiz: [0, -5], lift: [0, -6], mission: [-20, -25],
+  }
+  const condInit = (now) => ({ energy: 55, bored: 20, at: now })
+  function condition(c, now) {
+    const s = c ? { ...c } : condInit(now)
+    const h = Math.max(0, (now - (s.at == null ? now : s.at)) / 3.6e6)
+    s.energy = clamp(s.energy + h * 14, 0, 100) // 쉬면 에너지가 차오르고
+    s.bored = clamp(s.bored + h * 10, 0, 100) // 혼자 있으면 심심해진다
+    s.at = now
+    return s
+  }
+  function condUse(c, kind) {
+    const [e, b] = COND_USE[kind] || [0, 0]
+    return { ...c, energy: clamp(c.energy + e, 0, 100), bored: clamp(c.bored + b, 0, 100) }
+  }
+  // 다시 만났을 때 보여 줄 행동: 심심함·에너지가 넘치면 우다다/물건 물어뜯기
+  const condMood = (c) => (c.bored >= 60 ? 'chew' : c.energy >= 80 ? 'zoomies' : c.energy <= 25 ? 'sleepy' : 'happy')
+
+  /* ---------- 스트레스 사다리(의사소통 사다리): 0 편안 ~ 6 입질 ---------- */
+  const LADDER = [
+    { id: 'ok', icon: '😊', label: '편안해요' },
+    { id: 'lick', icon: '👅', label: '입술 핥기' },
+    { id: 'yawn', icon: '🥱', label: '하품' },
+    { id: 'away', icon: '↩️', label: '고개 돌리기' },
+    { id: 'freeze', icon: '🧊', label: '몸이 굳어요' },
+    { id: 'growl', icon: '😠', label: '으르렁' },
+    { id: 'snap', icon: '⚡', label: '입질' },
+  ]
+  // 다가오는 압박: 가까울수록, 정면으로 볼수록, 빠르게 다가올수록 커진다
+  function ladderPressure(dist, facing, approach, comfort = 2.6) {
+    const zone = comfort + 1 // 편안 거리 밖 1m부터 조금씩 신경 쓰기 시작한다
+    const near = Math.max(0, zone - dist) / zone
+    const front = facing > 0.7 ? 1 : facing > 0.3 ? 0.6 : 0.25 // 몸을 옆으로 돌리면 덜 위협적이다
+    return near * 2.2 * front + Math.max(0, approach) * (dist < zone ? 0.9 : 0)
+  }
+  const ladderLevel = (stress) => clamp(Math.floor(stress), 0, LADDER.length - 1)
+
   HG.rules = {
+    clickGrade, CLICK_PERFECT, rewardPlan, condition, condUse, condMood, condInit, LADDER, ladderPressure, ladderLevel,
+    classify, cleanCustom,
     PASS, GREAT, TASKS_PER_DAY, EXTRA_DAYS, clamp, f,
     severity, homeworkDays, severityLabel, initialGauges, newState, addGauges,
     cctvBeats, catchSignal, lessonScore, applyLesson,

@@ -159,6 +159,32 @@
       $('app').appendChild(this.flash)
     }
 
+    // 프롤로그 시네마틱 자막: 문제(빨강) / 솔루션·변화(초록) 꼬리표 + 큰 자막 한 줄
+    cinematic() {
+      this.root.className = 'title-screen intro-root in-prologue in-cine'
+      this.root.innerHTML = `
+        <div class="in-dim" aria-hidden="true"></div>
+        <div class="in-bar in-bar-top" aria-hidden="true"></div>
+        <div class="in-bar in-bar-bottom" aria-hidden="true"></div>
+        <div class="in-cap" aria-live="polite"><span class="in-tag"></span><p class="in-say"></p></div>
+        <button type="button" class="in-skip" data-in="skip">건너뛰기 <span>SKIP ▶</span></button>`
+      const box = this.root.querySelector('.in-cap')
+      const tag = box.querySelector('.in-tag'), say = box.querySelector('.in-say')
+      let n = 0
+      return (tone, title, text) => {
+        const my = ++n
+        box.classList.remove('show')
+        setTimeout(() => {
+          if (my !== n) return
+          box.dataset.tone = tone || ''
+          tag.textContent = title || ''
+          tag.hidden = !title
+          say.textContent = text || ''
+          box.classList.toggle('show', !!(title || text))
+        }, 260)
+      }
+    }
+
     prologue(onSkip) {
       this.root.className = 'title-screen intro-root in-prologue'
       this.root.innerHTML = `
@@ -217,7 +243,8 @@
     cfg: null,
 
     // game.js가 3D 배우를 만든 뒤 한 번 호출한다
-    init({ dog }) {
+    init({ dog, prologue }) {
+      this.prologue = prologue || null // 문제 행동 → 솔루션 → 변화 시네마틱 (js/prologue.js)
       this.cam = new IntroCamera(W, () => dog.root.position)
       this.ui = new IntroOverlay($('title'))
       // 기존 camHook(3인칭) 뒤에 끼운다: 그 시점의 cam이 "기본 플레이 시점"이 된다
@@ -252,6 +279,12 @@
     enterIntro() {
       this.setState(GameState.INTRO)
       this.ready = false
+      if (this.prologue) {
+        const cap = this.ui.cinematic()
+        this.cineOn = true
+        this.prologue.play(cap).then((done) => { if (done && this.state === GameState.INTRO) this.skipToTitle() })
+        return
+      }
       this.cam.start('INTRO', true)
       const lines = this.ui.prologue()
       PROLOGUE.forEach((s, i) => {
@@ -264,12 +297,21 @@
     skipToTitle() { if (this.state === GameState.INTRO) this.enterTitle() },
 
     enterTitle() {
-      const wasIntro = this.state === GameState.INTRO
+      let wasIntro = this.state === GameState.INTRO
+      let snapped = false
       this.clearTimers()
+      if (this.cineOn) {
+        // 시네마틱이 끝나거나 건너뛰면 장면을 타이틀용 거실로 되돌리고, 타이틀 카메라는 그 자리에서 바로 시작
+        this.cineOn = false
+        this.prologue.stop()
+        this.cam.start('TITLE', true)
+        wasIntro = false
+        snapped = true
+      }
       this.setState(GameState.TITLE)
       this.ready = false
       // 프롤로그에서 왔으면 궤도 파라미터를 그대로 이어받아 끊김 없이, 아니면 현재 카메라에서 출발
-      this.cam.start('TITLE', false)
+      if (!snapped) this.cam.start('TITLE', false)
       if (wasIntro) this.cam.fresh = false
       this.ui.title(this.cfg.resumable)
       this.later(READY_MS, () => { this.ready = true })
@@ -340,6 +382,7 @@
     dismiss() {
       if (this.state === GameState.PLAYING) { $('title').hidden = true; return }
       this.clearTimers()
+      if (this.cineOn) { this.cineOn = false; this.prologue.stop() }
       this.cam.stop()
       this.ui.flashOn(false)
       this.setState(GameState.PLAYING)

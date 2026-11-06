@@ -14,6 +14,7 @@
   const FAST = params.has('fast')
   const HQ = params.has('hq') // 캡처용: 빠른 진행 + 정상 화질
   const TIMER = FAST || params.has('timer') // 헤드리스 테스트·캡처용 타이머 루프
+  const FREEZE = +params.get('freeze') || 0 // 개발용 캡처: 월드 시간이 이 초에 이르면 멈춘다
   const PARK = new T.Vector3(400, 0, 0)
   const TRACK_R = 11
   const EYE = 1.55
@@ -611,6 +612,7 @@
     last = now
     const dt = realDt * W.timeScale
     W.time = (W.time || 0) + dt
+    if (FREEZE && W.time >= FREEZE) W.timeScale = 0
 
     for (const tw of [...W.tweens]) {
       tw.t += dt

@@ -3,6 +3,8 @@
    - palm    손바닥 거절 시그널: 강아지가 나를 볼 때(👀) Space/마우스를 누른 채로 버텨 앉힌다
    - leash   리드줄 텐션 조절: 걷다가 줄이 붉게 팽팽해지기 전에 Space/마우스를 눌러 멈춰 선다
    - clicker 클리커 보상: 목표 행동(앉기·눈맞춤·켄넬·내려놓기)이 나온 순간 C/클릭
+              행동이 나온 뒤 0.4초 안이면 PERFECT, 행동이 이어지는 동안이면 GOOD.
+              늦게 누르면 그 사이 강아지가 한 "다른 행동"(일어서기 등)이 강화된다는 걸 보여 준다
    #skill 패널의 data-want 속성은 지금 해야 할 입력이다 (자동 테스트가 읽는다). */
 (function () {
   const HG = (window.HG = window.HG || {})
@@ -310,13 +312,25 @@
       hands.setPose('clicker')
       const unbind = bindInput({ c: 'click', space: 'click' })
       const label = { sit: '조용히 앉기', look: '보호자 쳐다보기', kennel: '켄넬에 들어가 엎드리기', drop: '장난감 내려놓기' }[target]
+      // 창이 닫힌 뒤 강아지가 하는 "다른 행동": 늦은 딸깍은 이 행동을 강화한다
+      const WRONG = {
+        sit: { text: '다시 일어서기', act: () => dog.setPose('stand', 'excited') },
+        look: { text: '다른 개 쳐다보기', act: () => dog.lookAt(cast.other.head).setPose('alert', 'curious') },
+        kennel: { text: '켄넬에서 일어나기', act: () => dog.setPose('stand', 'calm') },
+        drop: { text: '장난감 다시 물려고 하기', act: () => dog.setPose('sniff', 'excited') },
+      }[target]
+      const WIN = 0.95
+      const R = HG.rules
+      let fb = '<span class="sk-hint">행동이 <b>나오는 순간</b> 바로! 0.4초 안이면 PERFECT</span>'
+      const times = []
+      let perfects = 0
       const ui = () => panel('🔘 클리커 보상', `${dots(need, hits, 0)}<div class="sk-sub">목표 행동: <b>${label}</b></div>
+        <div class="sk-fb">${fb}</div>
         <div class="sk-btns"><button type="button" class="big" data-in="click">🔘 딸깍! <kbd>C</kbd></button></div>`)
       ui()
       const home = W.player.pos.clone()
       const front = (dx, dz) => V(home.x + dx, home.z + dz)
-      let open = false
-      // 목표 행동 하나를 연출하고, 그 순간에만 window를 연다
+      let open = false, late = false, openT = 0
       async function routine(i) {
         if (target === 'sit') {
           dog.setPose('stand', 'excited')
@@ -350,9 +364,16 @@
           dog.setPose('sit', 'curious')
           await W.wait(0.15)
         }
+        openT = W.time
         open = true
-        await W.wait(0.95)
+        await W.wait(WIN)
         open = false
+        if (clicked) return
+        // 아무도 누르지 않으면 강아지는 다음 행동으로 넘어간다 → 이때 누르면 "다른 행동"이 강화된다
+        late = true
+        WRONG.act()
+        await W.wait(0.75)
+        late = false
       }
       async function reset() {
         if (target === 'kennel') await dog.moveTo([V(2.6, 2.9), V(1.8, 2.2)], { max: 1.2 })
@@ -367,21 +388,40 @@
         const p = take()
         if (p !== 'click') return
         hands.press()
+        const dt = W.time - openT
         if (open && !clicked) {
           clicked = true
           hits++
+          times.push(dt)
+          const g = R.clickGrade(dt, WIN)
+          if (g === 'perfect') perfects++
+          fb = g === 'perfect' ? `<b class="ok">⭐ PERFECT</b> ${dt.toFixed(2)}초 — 딱 그 행동을 표시했어요!` : `<b class="ok">👍 GOOD</b> ${dt.toFixed(2)}초 — 조금만 더 빨리!`
           sfx.chime()
           fx.emote(dog.emoteAnchor, 'love')
           ui()
-        } else if (!open) {
+        } else if (late && !clicked) {
+          clicked = 'late'
           misses++
+          fb = `<b class="bad">⏰ LATE</b> ${dt.toFixed(2)}초 — 늦은 딸깍은 <b>'${WRONG.text}'</b>를 칭찬한 셈이에요!`
           fx.emote(dog.emoteAnchor, 'curious', { particles: false })
+          sfx.bad()
+          ui()
+        } else if (!open && !clicked) {
+          misses++
+          fb = '<b class="bad">🙈 EARLY</b> 아직 행동이 안 나왔어요. 보고 나서 눌러요'
+          fx.emote(dog.emoteAnchor, 'curious', { particles: false })
+          ui()
         }
       })
       for (let i = 0; i < 8 && hits < need; i++) {
         clicked = false
         await routine(i)
-        if (clicked) {
+        if (clicked === 'late') {
+          // 딸깍은 약속: 늦었어도 간식은 주지만, 강아지는 엉뚱한 행동으로 보상받았다고 배운다
+          hands.setPose('treat')
+          HG.sfx.crunch()
+          await W.wait(0.6)
+        } else if (clicked) {
           hands.setPose('treat')
           HG.sfx.crunch()
           dog.setMood('happy')
@@ -395,7 +435,11 @@
       off()
       if (target === 'look') other.root.visible = false
       hands.setPose('rest')
-      const grade = hits < need ? 'miss' : misses === 0 ? 'perfect' : misses <= 2 ? 'good' : 'miss'
+      const grade = hits < need ? 'miss' : misses === 0 && perfects >= 2 ? 'perfect' : misses <= 2 ? 'good' : 'miss'
+      if (times.length) {
+        fb = `평균 반응 <b>${(times.reduce((a, b) => a + b, 0) / times.length).toFixed(2)}초</b> · PERFECT ${perfects}번${misses ? ` · 놓침·늦음 ${misses}번` : ''}`
+        ui()
+      }
       return done(grade, unbind)
     }
 
