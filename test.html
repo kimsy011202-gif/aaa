@@ -103,6 +103,26 @@
     ok(R.ladderLevel(-1) === 0 && R.ladderLevel(2.5) === 2 && R.ladderLevel(9) === 6, '거리 읽기: 스트레스 → 사다리 단계')
   }
 
+  /* ---------- 1-4. 일일 미션 · 다시 보기 · 견종 성향 · Q&A ---------- */
+  {
+    const keys = ['2026-11-06', '2026-11-07', '2027-01-01', '2026-02-28']
+    const picks = keys.map((k) => R.dailyPick(k))
+    ok(picks.every((p) => p.length === 3 && new Set(p).size === 3 && p.filter((k) => ['ladder', 'depart', 'teach'].includes(k)).length <= 1), `일일 미션: 서로 다른 3개, 큰 활동은 하나까지 (${picks.map((p) => p.join('/')).join(' | ')})`)
+    ok(R.dailyPick('2026-11-06').join() === picks[0].join() && picks[0].join() !== picks[1].join(), '일일 미션: 같은 날엔 같고, 날이 바뀌면 달라짐')
+    const dd = { key: 'k', picks: ['pet', 'quiz', 'photo'], base: { pet: 2, quiz: 1 } }
+    const pr = R.dailyProgress(dd, { pet: 5, quiz: 2, photo: 1 })
+    ok(pr[0].ok && pr[0].got === 3 && !pr[1].ok && pr[1].got === 1 && pr[2].ok, '일일 미션: 오늘 들어온 뒤의 횟수만 셈')
+    ok(R.nextStreak(null, '2026-11-06').n === 1 && R.nextStreak({ last: '2026-11-05', n: 4 }, '2026-11-06').n === 5 && R.nextStreak({ last: '2026-11-03', n: 4 }, '2026-11-06').n === 1 && R.nextStreak({ last: '2026-11-06', n: 2 }, '2026-11-06').n === 2, '연속 기록: 어제 했으면 +1, 끊기면 1, 같은 날은 그대로')
+    const now = 1e12
+    ok(R.relapse({ g: { progress: 90 }, lastPractice: now }, { bored: 10 }, now).length === 0, '다시 보기: 교정도 높고 꾸준하면 유지')
+    ok(R.relapse({ g: { progress: 90 }, lastPractice: now - 4 * 864e5 }, { bored: 10 }, now).join() === 'idle' && R.relapse({ g: { progress: 70 } }, { bored: 70 }, now).join() === 'progress,bored', '다시 보기: 연습을 쉬거나 심심하거나 교정도 낮으면 다시 나옴')
+    const c = R.condInit(0)
+    ok(R.condition(c, 3.6e6, 1.3).energy > R.condition(c, 3.6e6, 0.9).energy, '견종 성향: 활동량 많은 견종은 에너지가 빨리 참')
+    ok(Object.values(D.BREEDS).every((b) => b.energy && b.sens && b.alone && b.trait), '견종 8종 모두 성향(활동량·경계심·혼자 있기)과 설명이 있음')
+    ok(D.FAQ.length >= 12 && D.FAQ.every((x) => x.q && x.a), `훈련사 Q&A ${D.FAQ.length}개`)
+    ok(PIDS.every((id) => D.RECHECK[id] && D.CAMS.some((cm) => cm.id === D.RECHECK[id].cam) && D.PROBLEMS[id].cctv.some((b) => b.secondary && typeof DR.ACTS[b.act] === 'function')), '다시 보기: 문제 7종 모두 좋은 장면·대표 장면이 있음')
+  }
+
   /* ---------- 2. 설문 → 심각도 · 숙제 기간 ---------- */
   const all = combos(D.QUESTIONS)
   for (const id of PIDS) {
@@ -389,6 +409,23 @@
             go()
           })
           const idle = () => doc.querySelector('#skill').hidden && !doc.querySelector('#dialog.waiting') && !doc.querySelector('#choices.show')
+          ok(doc.querySelectorAll('#actions .dock-daily .dd').length === 3 && fw.HGFP.S.daily && fw.HGFP.S.daily.picks.length === 3, `자유 교감: 오늘의 미션 3개 (${fw.HGFP.S.daily && fw.HGFP.S.daily.picks.join(', ')})`)
+          // 훈련사 Q&A: 질문 하나 하고 "괜찮아요"
+          doc.querySelector('#actions [data-act=faq]').click()
+          ok(await new Promise((r) => {
+            const t0 = Date.now()
+            const go = () => {
+              if ((fun().faq || 0) >= 1 && idle()) return r(true)
+              if (Date.now() - t0 > 60000) return r(false)
+              if (doc.querySelector('#dialog.waiting')) doc.querySelector('#dlgBox').click()
+              const bs = [...doc.querySelectorAll('#choices.show button')]
+              if (bs.length) bs[(fun().faq || 0) >= 1 ? bs.length - 1 : 0].click()
+              setTimeout(go, 40)
+            }
+            go()
+          }), '자유 교감: 훈련사 Q&A 질문하고 닫기')
+          doc.querySelector('#actions [data-act=recheck]').click()
+          ok(await pumpX(() => (fun().recheck || 0) > 0 && idle() && doc.querySelector('#cctv').hidden), `자유 교감: 관찰 카메라 다시 보기 (${fw.HGFP.S.recheck && fw.HGFP.S.recheck.ok ? '유지' : '복습'})`)
           ok(!!doc.querySelector('#actions.dock .dock-tab[data-tab-go=train]') && !!doc.querySelector('#actions .dock-cond .cd-bar'), '자유 교감: 탭 독 + 컨디션(에너지·심심함) 표시')
           for (const [a, check, label] of [
             ['photo', () => (fun().photo || 0) > 0, '사진 찍기 → 앨범 저장'],

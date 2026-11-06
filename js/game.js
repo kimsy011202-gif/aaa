@@ -50,7 +50,13 @@
   // 안아 올리기: 시범 → 직접 실습 (자유 교감의 「안아 올리기 실습」)
   const PM = new HG.InteractivePracticeManager(W, cast, { U, sfx, F })
   // 자유 교감 확장 활동 (js/extras.js): 컨디션·사진·캡처링·거리 읽기·외출 연습·펫티켓 산책
-  function funCount(k) { S.fun = S.fun || {}; S.fun[k] = (S.fun[k] || 0) + 1; save() }
+  function funCount(k) {
+    S.fun = S.fun || {}
+    S.fun[k] = (S.fun[k] || 0) + 1
+    S.lastPractice = Date.now() // 다시 보는 관찰 카메라: 며칠 쉬었는지
+    save()
+    EX.daily.tick() // 일일 미션 진행
+  }
   const EX = HG.Extras(W, cast, {
     U, R, D, F, esc, hold: (p) => U.hold(p), save: () => save(), player, getS: () => S, fun: (k) => funCount(k),
     getMode: () => sandbox.mode,
@@ -253,7 +259,7 @@
         body = `<h2>우리 강아지를 소개해 주세요</h2>
           <label class="sv-field"><span>이름</span><input id="svName" maxlength="8" value="${esc(draft.name)}" autocomplete="off"></label>
           <div class="sv-label">견종 <small>(고르면 앞의 강아지가 바뀌어요)</small></div>
-          <div class="chips">${Object.entries(D.BREEDS).map(([id, b]) => `<button type="button" class="chip ${draft.breed === id ? 'on' : ''}" data-breed="${id}"><span class="chip-dot" style="background:#${b.fur.toString(16).padStart(6, '0')}"></span>${b.label}</button>`).join('')}</div>
+          <div class="chips">${Object.entries(D.BREEDS).map(([id, b]) => `<button type="button" class="chip ${draft.breed === id ? 'on' : ''}" data-breed="${id}" title="${esc(b.trait || '')}"><span class="chip-dot" style="background:#${b.fur.toString(16).padStart(6, '0')}"></span>${b.label}</button>`).join('')}</div>
           <div class="sv-label">나이</div>
           <div class="chips">${D.AGES.map((a) => `<button type="button" class="chip ${draft.age === a.id ? 'on' : ''}" data-age="${a.id}">${a.label}</button>`).join('')}</div>`
       } else if (page === 1) {
@@ -1084,12 +1090,15 @@
         <div><h4>🔍 원인이었던 것</h4><ul>${P.causes.map((c) => `<li>${esc(F(c))}</li>`).join('')}</ul></div>
         <div><h4>🛠 솔루션 · 평생 숙제</h4><ul><li><b>${esc(P.door.technique)}</b></li>${P.homework.tasks.map((t) => `<li>${esc(F(t))}</li>`).join('')}</ul></div>
       </div>
-      <p class="rp-fun">🐾 함께한 교감: 개인기 ${f.trick || 0}번 · 노즈워크 ${f.nose || 0}번 · 마음 읽기 ${f.quiz || 0}번 · 가르치기 ${f.teach || 0}번 · 거리 읽기 ${f.ladder || 0}번 · 외출 연습 ${f.depart || 0}번 · 펫티켓 미션 ${f.mission || 0}번 · 사진 ${f.photo || 0}장 · 다시 만난 날 ${S.visits || 0}번</p>
+      <p class="rp-fun">🐾 함께한 교감: 개인기 ${f.trick || 0}번 · 노즈워크 ${f.nose || 0}번 · 마음 읽기 ${f.quiz || 0}번 · 가르치기 ${f.teach || 0}번 · 훈련사 Q&A ${f.faq || 0}번 · 거리 읽기 ${f.ladder || 0}번 · 외출 연습 ${f.depart || 0}번 · 펫티켓 미션 ${f.mission || 0}번 · 사진 ${f.photo || 0}장 · 다시 만난 날 ${S.visits || 0}번</p>
       <ul class="rp-badges">
         ${EX.learned().map((t) => `<li>💡 배운 개인기 <b>${esc(t.word)}</b></li>`).join('')}
         ${S.sep ? `<li>🚪 외출 연습 <b>${S.sep.level + 1}단계</b> · 성공 ${S.sep.clears}번</li>` : ''}
         ${S.mission ? `<li>🚶 펫티켓 최고 <b>${S.mission.best}/4</b></li>` : ''}
         ${S.ladder ? `<li>🧭 거리 읽기 간식 <b>${S.ladder.best}/3</b></li>` : ''}
+        ${S.streak ? `<li>🔥 일일 미션 <b>${S.streak.n}일 연속</b></li>` : ''}
+        ${S.recheck ? `<li>📹 다시 보기 <b>${S.recheck.ok ? '잘 유지 중' : '복습 필요'}</b></li>` : ''}
+        ${D.BREEDS[S.dog.breed].trait ? `<li>🐕 ${esc(D.BREEDS[S.dog.breed].label)}: ${esc(D.BREEDS[S.dog.breed].trait)}</li>` : ''}
       </ul>
       ${EX.compareHTML()}
       <p class="rp-note">교정은 끝이 아니라 습관이에요. 문제가 다시 보이면 평생 숙제를 하루 5분씩 이어 가 주세요.</p>`
@@ -1156,13 +1165,14 @@
     function draw() {
       const h = mode === 'house'
       U.setActions(`<div class="dock-cond">${EX.cond.html()}</div>
+        <div class="dock-daily">${EX.daily.html()}</div>
         <div class="dock-tabs" role="tablist">${TABS.map(([k, l]) => `<button type="button" class="dock-tab ${k === tab ? 'on' : ''}" data-tab-go="${k}" role="tab">${l}</button>`).join('')}</div>
         <div class="dock-row">
         ${B('pet', 'play', '🤚', '쓰다듬기', '클릭·P·E')}${B('ball', 'play', '🎾', '공 던지기', 'B')}${B('treat', 'play', '🦴', '간식 주기', 'T')}${B('photo', 'play', '📸', '사진 찍기', '앨범에 저장')}
         ${B('trick', 'train', '🐕', '개인기', '앉아·손·🎤')}${B('teach', 'train', '💡', '가르치기', '캡처링')}
         ${h ? B('nose', 'train', '👃', '노즈워크', '간식 찾기') + B('ladder', 'train', '🧭', '거리 읽기', '스트레스 사다리') + B('depart', 'train', '🚪', '외출 연습', '분리불안 예방') : B('mission', 'train', '🚶', '펫티켓 미션', '소하로 산책')}
-        ${B('quiz', 'learn', '🧠', '마음 읽기', '몸짓 퀴즈')}${h ? B('lift', 'learn', '🤲', '안아 올리기', '시범·실습') : ''}
-        ${B('report', 'log', '📈', '변화 리포트')}${B('album', 'log', '📷', '성장 앨범')}${B('cert', 'log', '📜', '수료증')}
+        ${B('quiz', 'learn', '🧠', '마음 읽기', '몸짓 퀴즈')}${B('faq', 'learn', '💬', '훈련사 Q&A', '자주 묻는 고민')}${h ? B('lift', 'learn', '🤲', '안아 올리기', '시범·실습') : ''}
+        ${h ? B('recheck', 'log', '📹', '다시 보기', '관찰 카메라') : ''}${B('report', 'log', '📈', '변화 리포트')}${B('album', 'log', '📷', '성장 앨범')}${B('cert', 'log', '📜', '수료증')}
         ${B('walk', 'all', mode === 'park' ? '🏠' : '🦮', mode === 'park' ? '집으로' : '산책 가기')}
         <button type="button" class="act act-end" data-act="credits" data-tab="all"><span>🎬</span>엔딩 크레딧</button></div>`)
       const el = $('actions')
@@ -1280,6 +1290,16 @@
         await nosework()
       } else if (a === 'quiz') {
         await quiz()
+      } else if (a === 'faq') {
+        busy = true
+        await EX.faq()
+        busy = false
+      } else if (a === 'recheck') {
+        if (mode !== 'house') return
+        busy = true
+        await EX.recheck(DR)
+        draw()
+        busy = false
       } else if (a === 'photo') {
         EX.snap()
       } else if (a === 'teach') {
@@ -1488,7 +1508,11 @@
         p.onclick = (ev2) => { if (ev2.target.closest('[data-cert=close]')) { p.onclick = null; U.hidePanel() } }
       } else if (USE[a]) {
         const ran = !busy || a === 'walk'
-        act(a).then(() => { if (ran && (a !== 'walk' || mode === 'park')) EX.cond.use(USE[a]) })
+        act(a).then(() => {
+          if (!ran || (a === 'walk' && mode !== 'park')) return
+          EX.cond.use(USE[a])
+          if (['pet', 'ball', 'treat', 'walk'].includes(a)) funCount(a) // 나머지는 활동 안에서 센다
+        })
       } else if (a === 'cert') {
         sfx.click()
         const ev = S.result || R.evaluate(S)
@@ -1543,6 +1567,9 @@
     await U.say([{ who: 'sys', text: `다시 만난 {name}! 꼬리를 흔들며 반겨요. (함께한 교감 시간 ${S.visits + 1}번째)` }])
     U.hideDialog()
     await EX.greet()
+    // 하루 이상 지나 다시 왔으면 관찰 카메라 다시 보기를 권한다
+    const since = Date.now() - ((S.recheck && S.recheck.at) || S.lastPractice || Date.now())
+    if (since >= 864e5) U.toast('📹 오랜만이에요! [📒 기록 → 다시 보기]로 그동안 잘 지냈는지 관찰 카메라를 확인해 보세요', 3200)
     dog.lookAt(W.fpCam)
     fx.emote(dog.emoteAnchor, 'love')
     sandbox.on()

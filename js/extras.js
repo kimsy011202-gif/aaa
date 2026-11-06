@@ -57,17 +57,19 @@
       dog.setPose('stand', 'happy').lookAt(W.fpCam)
       await hold(dog.moveTo(p, { max: 1.6, face: pl.pos }))
     }
+    // 견종 성향 (data.js BREEDS: energy · sens · alone)
+    const breed = () => HG.data.BREEDS[S().dog.breed] || {}
     const bar = (v, cls = '') => `<i class="cd-bar ${cls}"><b style="width:${Math.round(v)}%"></b></i>`
 
     /* =========================================================
        컨디션: 에너지 · 심심함
        ========================================================= */
     const cond = {
-      now() { const s = S(); s.cond = R.condition(s.cond, Date.now()); return s.cond },
+      now() { const s = S(); s.cond = R.condition(s.cond, Date.now(), breed().energy || 1); return s.cond },
       use(kind) {
         const s = S()
         if (!s || !kind) return
-        s.cond = R.condUse(R.condition(s.cond, Date.now()), kind)
+        s.cond = R.condUse(R.condition(s.cond, Date.now(), breed().energy || 1), kind)
         save()
         cond.paint()
       },
@@ -302,7 +304,7 @@
       W.placePlayer(V(-0.5, -1.6), new T.Vector3(bowl.x, 0.4, bowl.z))
       hands.setPose('treat')
       const inp = bind({ t: 'toss', space: 'toss', q: 'stop' })
-      let stress = 0, lv = 0, appr = 0, comfort = 2.6, tosses = 0, reads = 0, peak = 0, maxLv = 0, t = 0, msg = '천천히 다가가 보세요', fin = null
+      let stress = 0, lv = 0, appr = 0, comfort = 2.6 * (breed().sens || 1), tosses = 0, reads = 0, peak = 0, maxLv = 0, t = 0, msg = '천천히 다가가 보세요', fin = null
       let prevD = null, last = ''
       const LIMIT = 50
       const rungs = () => `<ol class="ld-rungs">${R.LADDER.slice().reverse().map((r, i) => { const k = R.LADDER.length - 1 - i; return `<li class="${k === lv ? 'now' : ''} ${k <= lv && k ? 'up' : ''}" data-k="${k}"><span>${r.icon}</span>${r.label}</li>` }).join('')}</ol>`
@@ -404,12 +406,12 @@
        외출 연습 (분리불안 예방): 조용한 출발 → 펫캠 → 무관심 귀가
        ========================================================= */
     const STEPS = [{ min: 1, sec: 6 }, { min: 5, sec: 8 }, { min: 15, sec: 10 }, { min: 30, sec: 12 }, { min: 60, sec: 14 }]
-    function petcam(on) {
+    function petcam(on, cam = 'living', name = 'WALLPAD 펫캠 · 거실') {
       $('cctv').hidden = !on
       $('cctv').classList.toggle('petcam', on)
       $('scene3d').classList.toggle('cctv', on)
       $('app').dataset.mode = on ? 'cctv' : 'world'
-      if (on) { W.useCamera('living'); $('ccCam').textContent = 'WALLPAD 펫캠 · 거실'; $('ccCap').textContent = ''; $('ccTone').hidden = true } else W.useCamera('fp')
+      if (on) { W.useCamera(cam); $('ccCam').textContent = name; $('ccCap').textContent = ''; $('ccTone').hidden = true } else W.useCamera('fp')
     }
     async function depart() {
       const s = S()
@@ -455,7 +457,7 @@
       fin = await U.gate((done) => {
         const off = W.add((dt) => {
           t += dt
-          stress += dt * (2.6 + stress * 0.035) * (8 / st.sec) * (1 - Math.min(0.5, sep.clears * 0.06))
+          stress += dt * (2.6 + stress * 0.035) * (8 / st.sec) * (1 - Math.min(0.5, sep.clears * 0.06)) * (breed().alone || 1)
           const ns = stress >= 70 ? 3 : stress >= 52 ? 2 : stress >= 35 ? 1 : 0
           if (ns > stage) { stage = ns; act(ns) }
           whineT -= dt
@@ -643,6 +645,118 @@
       return score
     }
 
-    return { cond, greet, snap, albumHTML, compareHTML, teach, learned, perform, canListen, listen, ladder, depart, mission, album }
+    /* =========================================================
+       일일 미션 · 연속 기록
+       ========================================================= */
+    const daily = {
+      // 오늘 처음 들어왔으면 새 미션 3개를 뽑고, 지금까지의 활동 횟수를 기준점으로 잡는다
+      ensure() {
+        const s = S()
+        const key = R.dayKey(Date.now())
+        if (!s.daily || s.daily.key !== key) { s.daily = { key, picks: R.dailyPick(key), base: { ...(s.fun || {}) }, done: false }; save() }
+        return s.daily
+      },
+      html() {
+        const s = S()
+        const d = daily.ensure()
+        const pr = R.dailyProgress(d, s.fun)
+        const st = s.streak && s.streak.last === d.key ? s.streak.n : 0
+        return `<span class="dd-k">📋 오늘의 미션</span>${pr.map((m) => `<span class="dd ${m.ok ? 'on' : ''}" data-k="${m.k}">${m.ok ? '✔ ' : ''}${esc(m.label)} <b>${m.got}/${m.n}</b></span>`).join('')}${st ? `<span class="dd-st">🔥 ${st}일 연속</span>` : ''}`
+      },
+      // 활동이 끝날 때마다: 세 개를 모두 채우면 도장 + 연속 기록
+      tick() {
+        const s = S()
+        if (!s) return
+        const d = daily.ensure()
+        const pr = R.dailyProgress(d, s.fun)
+        if (!d.done && pr.every((m) => m.ok)) {
+          d.done = true
+          s.streak = R.nextStreak(s.streak, d.key)
+          save()
+          sfx.fanfare()
+          U.toast(`🎉 <b>오늘의 미션 완료!</b> 🔥 ${s.streak.n}일 연속`, 2600)
+        }
+        const el = document.querySelector('#actions .dock-daily')
+        if (el) el.innerHTML = daily.html()
+      },
+    }
+
+    /* =========================================================
+       훈련사 Q&A
+       ========================================================= */
+    async function faq() {
+      const L = HG.data.FAQ
+      let off = ((S().fun && S().fun.faq) || 0) * 4
+      for (;;) {
+        const qs = Array.from({ length: 4 }, (_, i) => L[(off + i) % L.length])
+        U.showLine({ who: 'trainer', mood: 'warm', text: '💬 궁금한 게 있으세요? 편하게 물어보세요.' }, { hold: true })
+        const o = await U.choose([...qs.map((x, i) => ({ id: 'q' + i, text: x.q, x })), { id: 'more', text: '🔄 다른 질문 보기' }, { id: 'no', text: '괜찮아요, 고마워요' }])
+        U.hideDialog()
+        if (o.id === 'no') break
+        if (o.id === 'more') { off += 4; continue }
+        await U.say([{ who: 'me', text: o.x.q }, { who: 'trainer', mood: 'warm', text: o.x.a }])
+        U.hideDialog()
+        fun('faq')
+        off += 4
+      }
+    }
+
+    /* =========================================================
+       다시 보는 관찰 카메라: 교정 뒤에도 잘 지내고 있을까?
+       ========================================================= */
+    async function recheck(DR) {
+      const s = S()
+      const P = HG.data.PROBLEMS[s.dog.problem]
+      const why = R.relapse(s, cond.now(), Date.now())
+      const bad = why.length > 0
+      const beat = P.cctv.find((b) => b.secondary) || P.cctv.find((b) => b.tone === 'bad')
+      const good = HG.data.RECHECK[s.dog.problem] || HG.data.RECHECK.visitor
+      const cam = bad ? beat.cam : good.cam
+      const camName = (HG.data.CAMS.find((c) => c.id === cam) || { name: cam }).name
+      await U.wipe(null, () => { petcam(true, cam, `${camName} · 다시 보기`) })
+      const tone = $('ccTone')
+      tone.hidden = false
+      if (bad) {
+        tone.className = 'cc-tone t-warn'
+        tone.textContent = '주의'
+        $('ccCap').textContent = '[다시 보기] ' + F(beat.cap)
+        DR.ACTS[beat.act]()
+        await wait(5.5)
+      } else {
+        tone.className = 'cc-tone t-good'
+        tone.textContent = '좋아요'
+        DR.stage(cam === 'park' ? 'park' : 'house')
+        if (cam === 'entry') dog.place(0.1, -4.0, Math.PI).setPose('down', 'calm')
+        else dog.place(good.cue === 'bowl' ? -1.25 : -0.6, good.cue === 'bowl' ? 2.85 : 0.6, 0).setPose(good.cue === 'bowl' ? 'eat' : 'down', 'calm')
+        await wait(1.0)
+        if (good.cue === 'bell') { sfx.bell(); }
+        else if (good.cue === 'latch') sfx.latch()
+        else if (good.cue === 'hall') sfx.step()
+        dog.setPose(good.cue === 'bowl' ? 'eat' : 'alert', 'curious')
+        emo('look', { particles: false })
+        await wait(1.2)
+        $('ccCap').textContent = '[다시 보기] ' + F(good.cap)
+        dog.setPose(good.cue === 'bowl' ? 'eat' : cam === 'entry' ? 'sit' : 'down', 'happy')
+        emo('love', { particles: false })
+        await wait(3.0)
+      }
+      W.reset()
+      await U.wipe(null, () => { petcam(false); DR.stage('house'); goLiving() })
+      s.recheck = { at: Date.now(), ok: !bad }
+      fun('recheck')
+      const task = F(P.homework.tasks[0])
+      const reason = { progress: '교정이 아직 완전히 자리 잡지 않았어요', bored: '요즘 심심함이 많이 쌓였어요', idle: '연습을 며칠 쉬었어요' }
+      if (bad) {
+        U.renderGauges(R.addGauges(s, { progress: -2 }))
+        await U.say([{ who: 'trainer', mood: 'concern', text: `예전 모습이 살짝 보였어요. ${why.map((w) => reason[w]).join(' · ')}. 괜찮아요, 다시 나오는 건 흔한 일이에요. 오늘부터 "${task}"를 하루 5분만 다시 해 봐요.` }])
+      } else {
+        U.renderGauges(R.addGauges(s, { bond: 1 }))
+        await U.say([{ who: 'trainer', mood: 'warm', text: `잘 유지되고 있어요! 평생 숙제를 꾸준히 해 준 덕분이에요. "${task}"는 가끔씩 계속 이어 가 주세요.` }])
+      }
+      U.hideDialog()
+      return !bad
+    }
+
+    return { daily, faq, recheck, breed, cond, greet, snap, albumHTML, compareHTML, teach, learned, perform, canListen, listen, ladder, depart, mission, album }
   }
 })()

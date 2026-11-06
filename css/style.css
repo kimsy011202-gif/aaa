@@ -708,3 +708,12 @@ kbd { font-family: var(--font-body); font-size: 0.72em; padding: 1px 6px; border
 .rp-badges:empty { display: none; }
 /* 자유 교감 독이 떠 있으면 왼쪽 아래 조작 가이드는 숨긴다 (겹침 방지) */
 #app:has(.actions.dock.show) .controls { display: none; }
+
+/* 일일 미션 줄 (자유 교감 독) */
+.dock-daily { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; font-size: 12px; }
+.dock-daily .dd-k { font-family: var(--font-display); font-size: 13px; color: #5a3a22; }
+.dock-daily .dd { padding: 2px 9px; border-radius: 999px; background: #f1e6d3; }
+.dock-daily .dd b { font-weight: normal; color: var(--ink-soft); }
+.dock-daily .dd.on { background: #dff3e6; box-shadow: 0 0 0 2px var(--mint-deep); }
+.dock-daily .dd-st { padding: 2px 9px; border-radius: 999px; background: #ffe2c4; font-family: var(--font-display); }
+@media (max-width: 720px) { .dock-daily .dd-k { display: none; } }

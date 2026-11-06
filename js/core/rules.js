@@ -282,11 +282,12 @@
     ladder: [-4, -10], depart: [-6, -12], pet: [0, -4], treat: [2, -3], quiz: [0, -5], lift: [0, -6], mission: [-20, -25],
   }
   const condInit = (now) => ({ energy: 55, bored: 20, at: now })
-  function condition(c, now) {
+  // k: 견종 활동량(BREEDS.energy). 활동량이 많을수록 에너지·심심함이 빨리 쌓인다
+  function condition(c, now, k = 1) {
     const s = c ? { ...c } : condInit(now)
     const h = Math.max(0, (now - (s.at == null ? now : s.at)) / 3.6e6)
-    s.energy = clamp(s.energy + h * 14, 0, 100) // 쉬면 에너지가 차오르고
-    s.bored = clamp(s.bored + h * 10, 0, 100) // 혼자 있으면 심심해진다
+    s.energy = clamp(s.energy + h * 14 * k, 0, 100) // 쉬면 에너지가 차오르고
+    s.bored = clamp(s.bored + h * 10 * k, 0, 100) // 혼자 있으면 심심해진다
     s.at = now
     return s
   }
@@ -316,7 +317,54 @@
   }
   const ladderLevel = (stress) => clamp(Math.floor(stress), 0, LADDER.length - 1)
 
+  /* ---------- 일일 미션 · 연속 기록 ---------- */
+  const DAILY = [
+    { k: 'pet', n: 3, label: '🤚 쓰다듬기 3번' }, { k: 'ball', n: 2, label: '🎾 공놀이 2번' }, { k: 'treat', n: 2, label: '🦴 간식 주기 2번' },
+    { k: 'walk', n: 1, label: '🦮 산책 나가기' }, { k: 'trick', n: 2, label: '🐕 개인기 2번' }, { k: 'nose', n: 1, label: '👃 노즈워크 1번' },
+    { k: 'quiz', n: 2, label: '🧠 마음 읽기 2문제' }, { k: 'teach', n: 1, label: '💡 개인기 가르치기' }, { k: 'ladder', n: 1, label: '🧭 거리 읽기' },
+    { k: 'depart', n: 1, label: '🚪 외출 연습' }, { k: 'photo', n: 1, label: '📸 사진 1장' }, { k: 'faq', n: 1, label: '💬 훈련사에게 질문' },
+  ]
+  const BIG = ['ladder', 'depart', 'teach']
+  const pad = (n) => String(n).padStart(2, '0')
+  const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
+  // 날짜로 정해지는 오늘의 미션 3개 (같은 날엔 늘 같다, 큰 활동은 하나까지)
+  function dailyPick(key, n = 3) {
+    let h = 0
+    for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+    const out = []
+    for (let i = 0; out.length < n && i < 64; i++) {
+      h = (h * 1103515245 + 12345) >>> 0
+      const m = DAILY[h % DAILY.length]
+      if (out.includes(m.k)) continue
+      if (BIG.includes(m.k) && out.some((k) => BIG.includes(k))) continue
+      out.push(m.k)
+    }
+    return out
+  }
+  const dailyInfo = (k) => DAILY.find((m) => m.k === k)
+  function dailyProgress(daily, fun = {}) {
+    return daily.picks.map((k) => { const m = dailyInfo(k); const got = Math.max(0, (fun[k] || 0) - (daily.base[k] || 0)); return { ...m, got: Math.min(m.n, got), ok: got >= m.n } })
+  }
+  // 어제 다 했으면 +1, 오늘 이미 셌으면 그대로, 하루 이상 비면 1부터
+  function nextStreak(st, key) {
+    if (st && st.last === key) return st
+    const y = dayKey(new Date(key + 'T12:00:00').getTime() - 864e5)
+    return { last: key, n: st && st.last === y ? st.n + 1 : 1 }
+  }
+
+  /* ---------- 다시 보는 관찰 카메라: 교정이 유지되고 있나 ---------- */
+  // 교정도가 낮거나, 심심함이 쌓였거나, 연습을 3일 넘게 쉬었으면 문제 행동이 조금 다시 나온다
+  function relapse(st, cond, now) {
+    const idle = st.lastPractice ? (now - st.lastPractice) / 864e5 : 0
+    const why = []
+    if (st.g.progress < 80) why.push('progress')
+    if (cond && cond.bored >= 60) why.push('bored')
+    if (idle >= 3) why.push('idle')
+    return why
+  }
+
   HG.rules = {
+    DAILY, dayKey, dailyPick, dailyInfo, dailyProgress, nextStreak, relapse,
     clickGrade, CLICK_PERFECT, rewardPlan, condition, condUse, condMood, condInit, LADDER, ladderPressure, ladderLevel,
     classify, cleanCustom,
     PASS, GREAT, TASKS_PER_DAY, EXTRA_DAYS, clamp, f,

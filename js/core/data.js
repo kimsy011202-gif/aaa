@@ -21,14 +21,45 @@
 
   // 3D 강아지 견종: 털색 3단계, 귀 모양, 꼬리 모양, 크기, 주둥이 길이
   const BREEDS = {
-    golden: { label: '골든리트리버', fur: 0xe8a552, light: 0xf8d699, dark: 0xc07a30, ears: 'flop', tail: 'plume', size: 1.15, snout: 1.1 },
-    maltese: { label: '말티즈', fur: 0xf7f2ea, light: 0xffffff, dark: 0xdcd2c2, ears: 'flop', tail: 'plume', size: 0.72, snout: 0.8 },
-    poodle: { label: '푸들', fur: 0xb5733f, light: 0xd8a06c, dark: 0x82502a, ears: 'flop', tail: 'pom', size: 0.8, snout: 1 },
-    jindo: { label: '진돗개', fur: 0xf2e4c8, light: 0xfff8ea, dark: 0xd3bc96, ears: 'prick', tail: 'curl', size: 1.05, snout: 1.05 },
-    shiba: { label: '시바견', fur: 0xdc8a3e, light: 0xfbecd8, dark: 0xa85d20, ears: 'prick', tail: 'curl', size: 0.9, snout: 0.95 },
-    corgi: { label: '웰시코기', fur: 0xe38d3d, light: 0xfff4e6, dark: 0xb4651f, ears: 'prick', tail: 'stub', size: 0.85, snout: 0.95, short: true },
-    mix: { label: '믹스견', fur: 0xc99c6c, light: 0xf1dcc0, dark: 0x946a40, ears: 'flop', tail: 'plume', size: 0.95, snout: 1 },
-    schnauzer: { label: '슈나우저', fur: 0x8d929c, light: 0xe4e6ea, dark: 0x5f646e, ears: 'flop', tail: 'stub', size: 0.82, snout: 1.15 },
+    golden: { label: '골든리트리버', fur: 0xe8a552, light: 0xf8d699, dark: 0xc07a30, ears: 'flop', tail: 'plume', size: 1.15, snout: 1.1, energy: 1.2, sens: 0.9, alone: 1.1, trait: '활동량이 많고 사람을 좋아해요. 놀이·산책을 넉넉히!' },
+    maltese: { label: '말티즈', fur: 0xf7f2ea, light: 0xffffff, dark: 0xdcd2c2, ears: 'flop', tail: 'plume', size: 0.72, snout: 0.8, energy: 0.9, sens: 1.1, alone: 1.2, trait: '보호자 곁을 좋아하는 편이라 혼자 있기 연습을 천천히 해요.' },
+    poodle: { label: '푸들', fur: 0xb5733f, light: 0xd8a06c, dark: 0x82502a, ears: 'flop', tail: 'pom', size: 0.8, snout: 1, energy: 1.1, sens: 1.0, alone: 1.1, trait: '영리하고 배우기를 좋아해요. 머리 쓰는 놀이가 잘 맞아요.' },
+    jindo: { label: '진돗개', fur: 0xf2e4c8, light: 0xfff8ea, dark: 0xd3bc96, ears: 'prick', tail: 'curl', size: 1.05, snout: 1.05, energy: 1.2, sens: 1.2, alone: 0.9, trait: '독립적이고 경계심이 있는 편이에요. 낯선 자극엔 거리를 넉넉히.' },
+    shiba: { label: '시바견', fur: 0xdc8a3e, light: 0xfbecd8, dark: 0xa85d20, ears: 'prick', tail: 'curl', size: 0.9, snout: 0.95, energy: 1.1, sens: 1.2, alone: 0.9, trait: '독립적이고 몸 만지는 걸 싫어할 수 있어요. 신호를 잘 읽어 주세요.' },
+    corgi: { label: '웰시코기', fur: 0xe38d3d, light: 0xfff4e6, dark: 0xb4651f, ears: 'prick', tail: 'stub', size: 0.85, snout: 0.95, short: true, energy: 1.3, sens: 1.0, alone: 1.0, trait: '에너지가 넘치는 목양견이에요. 발뒤꿈치 쫓기를 놀이로 풀어 줘요.' },
+    mix: { label: '믹스견', fur: 0xc99c6c, light: 0xf1dcc0, dark: 0x946a40, ears: 'flop', tail: 'plume', size: 0.95, snout: 1, energy: 1.0, sens: 1.0, alone: 1.0, trait: '성향은 아이마다 달라요. 우리 아이를 관찰하는 게 먼저예요.' },
+    schnauzer: { label: '슈나우저', fur: 0x8d929c, light: 0xe4e6ea, dark: 0x5f646e, ears: 'flop', tail: 'stub', size: 0.82, snout: 1.15, energy: 1.1, sens: 1.1, alone: 1.0, trait: '호기심이 많고 소리에 잘 반응해요.' },
+  }
+
+  /* ---------- 자유 교감: 훈련사 Q&A (일반적인 조언, 개체 차이가 있어요) ---------- */
+  const FAQ = [
+    { q: '산책은 하루에 얼마나 해야 하나요?', a: '나이·견종·건강에 따라 달라서 정답은 없어요. 다만 짧더라도 매일, 냄새를 충분히 맡게 해 주는 "질 좋은 산책"이 길게 끌려다니는 산책보다 나아요. 무리하지 않는 선에서 {name}의 반응을 보며 정해 주세요.' },
+    { q: '간식은 얼마나 줘도 되나요?', a: '훈련용 간식은 손톱만 하게 잘라 주세요. 하루 간식이 식사량을 넘지 않게, 많이 쓴 날은 밥에서 조금 덜어 주는 것도 방법이에요. 건강이 걱정되면 수의사와 상의해 주세요.' },
+    { q: '혼내면 안 되나요?', a: '소리치거나 때리는 벌은 이유를 모른 채 무서움만 남기기 쉬워요. 원하지 않는 행동은 할 기회를 줄이고, 대신 할 행동을 알려 준 뒤 그걸 했을 때 칭찬하는 게 훨씬 빨라요.' },
+    { q: '이름을 불러도 안 와요', a: '이름이 "혼나는 신호"가 되지 않게, 이름을 부를 땐 늘 좋은 일이 생기게 해 주세요. 집 안 가까운 거리에서 부르고 오면 크게 칭찬하는 연습부터 차근차근 늘려 가요.' },
+    { q: '하루에 훈련은 몇 분이 좋아요?', a: '짧게 자주가 좋아요. 한 번에 3~5분, 성공으로 끝내고 쉬는 게 집중력도 좋고 즐거운 기억으로 남아요.' },
+    { q: '강아지가 하품을 자주 해요', a: '졸려서일 수도 있지만, 낯설거나 긴장되는 상황에서 하는 하품은 스스로 진정하려는 신호일 때가 많아요. 그 순간 무엇이 있었는지 살펴봐 주세요.' },
+    { q: '꼬리를 흔들면 기분이 좋은 거죠?', a: '꼭 그렇진 않아요. 엉덩이까지 같이 흔드는 부드러운 꼬리는 반가움이지만, 높이 뻣뻣하게 빠르게 흔드는 꼬리는 흥분·경계일 수 있어요. 몸 전체를 함께 봐 주세요.' },
+    { q: '켄넬(하우스)에 넣는 건 가두는 거 아닌가요?', a: '억지로 가두면 그렇게 느껴요. 문을 열어 두고 간식·담요로 "가장 편한 내 방"이 되게 하면, 쉬고 싶을 때 스스로 들어가는 안전한 공간이 돼요.' },
+    { q: '다른 강아지랑 꼭 인사시켜야 하나요?', a: '꼭 그럴 필요는 없어요. 모든 개가 낯선 개를 반기진 않아요. 서로 편안해 보이고 보호자끼리 동의했을 때만, 옆으로 짧게 인사하고 헤어지는 게 좋아요.' },
+    { q: '사람 손을 자꾸 물어요 (어린 강아지)', a: '이갈이 시기의 무는 놀이는 자연스러워요. 손을 물면 놀이를 잠깐 멈추고, 물어도 되는 장난감으로 바꿔 주세요. 손으로 거칠게 노는 놀이는 줄이는 게 좋아요.' },
+    { q: '외출할 때 인사를 해야 하나요?', a: '나가기 직전의 길고 애틋한 인사는 오히려 불안을 키울 수 있어요. 평소처럼 조용히 나가고, 돌아와서도 강아지가 진정된 뒤 차분히 인사해 주세요.' },
+    { q: '밥 먹을 때 옆에 가면 으르렁거려요', a: '그릇을 억지로 빼앗거나 손을 넣는 연습은 오히려 지키려는 마음을 키워요. 멀리서 지나가며 맛있는 걸 그릇에 더해 주는 식으로 "사람이 오면 좋은 일"을 쌓아 주세요. 입질이 있다면 전문가와 상담해 주세요.' },
+    { q: '노즈워크가 왜 좋아요?', a: '냄새로 찾는 놀이는 머리를 많이 써서, 짧게 해도 꽤 지쳐요. 비 오는 날이나 실내에서 에너지와 스트레스를 풀기 좋은 놀이예요.' },
+    { q: '아파트에서 짖음이 걱정돼요', a: '짖은 다음에 대처하기보다, 짖기 전 신호(귀 쫑긋, 벌떡 일어남)에서 이름을 불러 다른 행동을 시키고 칭찬하는 게 효과적이에요. 소리에 조금씩 익숙해지게 하는 연습도 함께 해요.' },
+    { q: '훈련은 언제 끝나요?', a: '교정은 끝이 아니라 습관이에요. 문제가 줄었어도 평생 숙제를 하루 5분씩 이어 가면, 다시 나빠지는 걸 막을 수 있어요.' },
+    { q: '언제 전문가를 찾아야 하나요?', a: '입질로 다친 적이 있거나, 갑자기 행동이 변했거나, 혼자 두면 다칠 만큼 불안해한다면 꼭 수의사·전문 훈련사와 상담해 주세요. 통증이나 질병이 원인일 수도 있어요.' },
+  ]
+
+  /* ---------- 자유 교감: 다시 보는 관찰 카메라 (교정이 잘 유지된 장면) ---------- */
+  const RECHECK = {
+    visitor: { cam: 'entry', cue: 'bell', cap: '딩동—. 초인종이 울려도 {name:은/는} 귀만 쫑긋하고 그대로 앉아 기다려요.' },
+    leash: { cam: 'entry', cue: 'leash', cap: '리드줄을 꺼내자 {name:이/가} 현관에 차분히 앉아 줄을 기다려요.' },
+    alone: { cam: 'living', cue: 'latch', cap: '보호자가 나간 뒤, {name:은/는} 노즈워크 장난감을 갖고 놀다 러그에서 잠들어요.' },
+    guard: { cam: 'living', cue: 'bowl', cap: '보호자가 밥그릇 옆을 지나가도 {name:은/는} 편안하게 계속 먹어요.' },
+    jump: { cam: 'entry', cue: 'latch', cap: '보호자가 들어오자 {name:이/가} 꼬리를 흔들며 다가와 스스로 앉아요.' },
+    noise: { cam: 'living', cue: 'hall', cap: '복도에서 발소리가 나도 {name:은/는} 고개만 들었다가 다시 엎드려요.' },
+    mouthing: { cam: 'living', cue: 'play', cap: '놀다가 신이 나도 {name:은/는} 손 대신 장난감을 물어요.' },
   }
 
   /* ---------- 1단계: 설문 ---------- */
@@ -611,5 +642,5 @@
     zero: '오늘은 숙제를 못 했어요. {name:이/가} 심심한지 현관 앞을 자꾸 서성여요.',
   }
 
-  HG.data = { TRAINER, PHASES, BREEDS, AGES, QUESTIONS, CAMS, RESPONSE, BOND_BEAT, PROBLEMS, LINES, MESSAGES }
+  HG.data = { FAQ, RECHECK, TRAINER, PHASES, BREEDS, AGES, QUESTIONS, CAMS, RESPONSE, BOND_BEAT, PROBLEMS, LINES, MESSAGES }
 })()
