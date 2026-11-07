@@ -391,7 +391,7 @@
     }
 
     return {
-      PLACES, ACTIONS, enter, leave, pals, vet, DOGPARK, VET,
+      PLACES, ACTIONS, enter, leave, pals, vet, DOGPARK, VET, setRoam: (v) => { roam = v },
       run: { playread, recall, vetcare, neighbor },
       label: (id) => (PLACES.find((p) => p.id === id) || {}).label,
     }

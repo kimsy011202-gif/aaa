@@ -8,7 +8,7 @@
   setInterval(() => { document.documentElement.dataset.st = doc.getElementById('app').dataset.state + '|' + doc.getElementById('app').dataset.mode + '|' + (w.HGFP.S && w.HGFP.S.phase) + '|' + w.HGFP.sandbox.isOn() + '|' + w.HG.world.time.toFixed(1) + '|' + (doc.getElementById('dlgText')||{}).textContent }, 200)
   const st = doc.createElement('style'); st.textContent = '.wipe{display:none!important} *{transition:none!important}'; doc.head.appendChild(st)
   const ans = Object.fromEntries(D.QUESTIONS.map((q) => [q.id, q.options[1].id]))
-  const S = R.newState({ name: '보리', breed: 'golden', age: 'adult', problem: Q.get('problem') || 'guard', extra: [] }, ans)
+  const S = R.newState({ name: '보리', breed: Q.get('breed') || 'golden', age: 'adult', problem: Q.get('problem') || 'guard', extra: [] }, ans)
   S.phase = 'done'
   S.g = { progress: 88, bond: 82, stress: 22 }
   S.result = R.evaluate(S)
@@ -26,8 +26,13 @@
       const tab = Q.get('tab')
       if (tab) doc.querySelector(`[data-tab-go=${tab}]`).click()
       if (Q.get('park')) { doc.querySelector('[data-act=walk]').click() }
+      if (Q.get('place')) { // 동네 지도로 장소 이동 (예: place=기차역)
+        doc.querySelector('[data-act=map]').click()
+        const pick = () => { const b = [...doc.querySelectorAll('#choices.show button')].find((x) => x.textContent.includes(Q.get('place'))); if (b) b.click(); else setTimeout(pick, 50) }
+        pick()
+      }
       const a = Q.get('act')
-      if (a) setTimeout(() => doc.querySelector(`[data-act=${a}]`).click(), Q.get('park') ? 2500 : 50)
+      if (a) setTimeout(() => doc.querySelector(`[data-act=${a}]`).click(), Q.get('park') || Q.get('place') ? 2500 : 50)
     }
     if (dlg && (!acted || Q.get('skipdlg'))) doc.querySelector('#dlgBox').click()
     const ch = doc.querySelector('#choices.show button')

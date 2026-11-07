@@ -152,6 +152,13 @@
         { text: '말을 안 들으니 훈련을 잠시 접는다', tip: '이 시기에 손을 놓으면 문제 행동이 습관이 되기 쉬워요. 짧게라도 꾸준히!' },
         { text: '더 엄하게 혼낸다', tip: '엄하게 혼낼수록 불안과 반항이 커질 수 있어요. 잘했을 때 칭찬을 늘려 주세요.' },
       ])
+      // 🏆 도그 스포츠: 나이에 맞는 종목 (어질리티 대회는 보통 18개월부터)
+      const sp = await ask('🏃 친구가 생후 10개월인 {name}와 어질리티 대회에 나가 보자고 해요', [
+        { ok: true, text: '아직 뼈가 자라는 중이니 높은 점프는 미루고, 낮은 막대·터널 놀이와 노즈워크로 자신감부터 키운다', tip: '어질리티 대회는 보통 생후 18개월쯤부터 나가요(클럽마다 달라요). 그 전에는 몸에 무리가 없는 놀이로 기초를 다져요.' },
+        { text: '어릴 때 시작해야 잘하니 높은 허들 점프를 매일 연습한다', tip: '성장 중인 관절에 반복된 높은 점프는 부담이 될 수 있어요.' },
+        { text: '운동은 필요 없으니 대회 같은 건 생각하지 않는다', tip: '나이에 맞는 운동과 머리 쓰기는 사춘기 에너지를 건강하게 풀어 줘요.' },
+      ])
+      L.sport = sp.ok ? 'ok' : 'bad'
       L.teen = { ok: o.ok && c.ok, problem: pid, severity: bad.length }
       dog.setPose('sit', 'happy').lookAt(W.fpCam)
       snap('사춘기')
@@ -242,7 +249,16 @@
         { text: '나이 들면 다 그러니 모른 척한다', tip: '통증이나 질병 때문일 수도 있어요. 꼭 진료를 받아 주세요.' },
       ])
       await hold(W.tween(0.8, (t, e) => W.setDay(e)))
-      L.senior = { joint: j.ok, walk: w.ok, night: n.ok }
+      // ⚖️ 체형: 덜 움직이는데 간식은 그대로면 살이 찐다 → 몸통이 실제로 통통해진다
+      dog.place(-0.4, 0.6, 0.4).setGirth(1.25).setPose('stand', 'calm')
+      const bw = await ask('⚖️ 요즘 덜 움직이는데 간식은 예전 그대로예요. {name}의 몸통이 동그래지고, 갈비뼈가 잘 안 만져져요', [
+        { ok: true, text: '수의사와 체형 점수(BCS)·목표 체중을 확인하고, 간식은 하루 열량의 10% 안에서 · 짧고 자주 걷기', tip: '노견의 살은 관절·심장에 부담이 돼요. 손으로 갈비뼈를 만져 보는 습관이 도움이 돼요. 보호자는 실제보다 날씬하게 보기 쉬워요.' },
+        { text: '나이 들면 원래 통통해지니 그냥 둔다', tip: '살이 찌면 관절 통증이 심해지고 더 덜 움직이게 되는 악순환이 생겨요.' },
+        { text: '빨리 빼게 밥을 확 줄인다', tip: '급하게 줄이면 근육이 빠지고 기운이 없어져요. 수의사와 속도를 정해요.' },
+      ])
+      if (bw.ok) await hold(W.tween(1.2, (t) => dog.setGirth(1.25 - 0.22 * t)))
+      L.weight = bw.ok ? 'ok' : 'bad'
+      L.senior = { joint: j.ok, walk: w.ok, night: n.ok, weight: bw.ok }
       gauge({ bond: [j, w, n].filter((x) => x.ok).length * 2 })
       dog.place(-0.6, 0.6, 0.5).setPose('down', 'sleepy')
       emo('sleep', { dur: 2.5 })
@@ -253,7 +269,8 @@
     /* ---------- ⑤ 엔딩 ---------- */
     function score() {
       const social = STIMULI.filter((s) => L.social && L.social[s.id] === 'good').length
-      const parts = [social / STIMULI.length, L.teen && L.teen.ok ? 1 : 0.3, L.routine ? L.routine.balance / 3 : 0, L.senior ? Object.values(L.senior).filter(Boolean).length / 3 : 0, L.baby === 'ok' ? 1 : 0.4]
+      const sen = L.senior ? Object.values(L.senior) : []
+      const parts = [social / STIMULI.length, L.teen && L.teen.ok ? 1 : 0.3, L.routine ? L.routine.balance / 3 : 0, sen.length ? sen.filter(Boolean).length / sen.length : 0, L.baby === 'ok' ? 1 : 0.4, L.sport ? (L.sport === 'ok' ? 1 : 0.4) : 1]
       return Math.round((parts.reduce((a, b) => a + b, 0) / parts.length) * 100)
     }
     async function ending() {
@@ -268,7 +285,7 @@
         <div class="gc-stamp">${title}</div>
         <div class="lf-photos">${(L.photos || []).map((ph) => `<figure>${ph.img ? `<img src="${ph.img}" alt="${esc(ph.label)}">` : '<div class="al-none">📷</div>'}<figcaption>${esc(ph.label)}</figcaption></figure>`).join('')}</div>
         <div class="rp-cols"><div><h4>🍼 사회화</h4><ul>${social}</ul></div>
-        <div><h4>🐾 함께한 시간</h4><ul><li>사춘기: ${L.teen && L.teen.ok ? '일관성으로 잘 넘겼어요' : '조금 힘들었어요'}</li><li>성견 루틴 균형: ${L.routine ? L.routine.balance : 0}/3</li><li>새 가족 맞이: ${L.baby === 'ok' ? '천천히, 다정하게' : '서툴렀어요'}</li><li>노견 돌봄: ${L.senior ? Object.values(L.senior).filter(Boolean).length : 0}/3</li></ul></div></div>
+        <div><h4>🐾 함께한 시간</h4><ul><li>사춘기: ${L.teen && L.teen.ok ? '일관성으로 잘 넘겼어요' : '조금 힘들었어요'}</li><li>성견 루틴 균형: ${L.routine ? L.routine.balance : 0}/3</li><li>새 가족 맞이: ${L.baby === 'ok' ? '천천히, 다정하게' : '서툴렀어요'}</li><li>노견 돌봄: ${L.senior ? Object.values(L.senior).filter(Boolean).length : 0}/${L.senior ? Object.keys(L.senior).length : 4}</li><li>나이에 맞는 운동: ${L.sport === 'ok' ? '몸에 맞게 차근차근' : L.sport ? '조금 무리했어요' : '-'}</li></ul></div></div>
         <p class="rp-note">강아지의 일생은 사람보다 훨씬 짧아요. 시기마다 필요한 것이 달라요 — 어릴 땐 좋은 경험, 사춘기엔 일관성, 성견엔 균형, 노견엔 배려. 오늘 함께하는 하루를 소중히 해 주세요.</p>
         <div class="cr-btns"><button type="button" class="btn" data-life="again">🌱 새 강아지로 다시</button><button type="button" class="btn btn-honey" data-life="title">처음 화면으로</button></div>`)
       sfx.fanfare()

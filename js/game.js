@@ -65,6 +65,8 @@
   // 소하동 동네 장소 · 계절 · 가족 · 꾸미기/포토 · 일생 모드 · 강아지 시점
   const mctx = { U, R, D, F, esc, hold: (p) => U.hold(p), save: () => save(), fun: (k) => funCount(k), player, getS: () => S }
   const TOWN = HG.Town(W, cast, mctx)
+  // 도그 스포츠 · 동반 여행(기차역) · 응급 · 재난 대비 · 협력 케어 · 체형 관리 (js/adventure.js) — 계절보다 먼저(열차 창밖 나무도 계절 색)
+  const ADV = HG.Adventure(W, cast, { ...mctx, town: TOWN, goLiving: () => { goSpot('living', { dogPose: 'sit', mood: 'happy', coach: false }); hands.setPose('rest'); dog.lookAt(W.fpCam) } })
   const SEASON = HG.Season(W, cast, mctx)
   const FAM = HG.Family(W, cast, mctx)
   const PHOTO = HG.Photo(W, cast, { ...mctx, album: EX.album, season: SEASON, placeLabel: () => TOWN.label(sandbox.mode), problemLabel: () => problemLabel() })
@@ -125,6 +127,7 @@
     stopAmbient()
     sandbox.off()
     TOWN.leave()
+    ADV.leave()
     FAM.show(false)
     DOGV.set(false)
     dog.root.position.y = 0
@@ -1114,6 +1117,7 @@
         ${S.family ? `<li>👪 가족 규칙 <b>${S.family.rules.length}/5</b> · 일관성 ${FAM.consistency()}%</li>` : ''}
         ${S.vet ? `<li>🏥 진료대 연습 <b>${S.vet.best}/5단계</b></li>` : ''}
         ${S.seasonLog ? `<li>${SEASON.now().icon} 계절 이벤트 <b>${Object.keys(S.seasonLog).length}종</b></li>` : ''}
+        ${ADV.badgesHTML()}
         ${S.recheck ? `<li>📹 다시 보기 <b>${S.recheck.ok ? '잘 유지 중' : '복습 필요'}</b></li>` : ''}
         ${D.BREEDS[S.dog.breed].trait ? `<li>🐕 ${esc(D.BREEDS[S.dog.breed].label)}: ${esc(D.BREEDS[S.dog.breed].trait)}</li>` : ''}
       </ul>
@@ -1145,6 +1149,9 @@
       mode = 'house'
       busy = false
       FAM.show(true)
+      ADV.bodyInit() // ⚖️ 체형: 자유 교감부터 몸통 굵기가 하루 간식·산책에 따라 바뀐다
+      ADV.applyBody()
+      ADV.leave()
       const kd = (e) => {
         if (isField(e.target) || e.repeat) return
         const k = e.key.toLowerCase()
@@ -1184,13 +1191,14 @@
       const h = mode === 'house'
       U.setActions(`<div class="dock-cond">${EX.cond.html()}</div>
         <div class="dock-daily">${EX.daily.html()}</div>
-        <div class="dock-tabs" role="tablist"><span class="dock-place">${{ house: '🏠', park: '🚶', hall: '🛗', dogpark: '🌳', vet: '🏥' }[mode]} ${esc(TOWN.label(mode) || '')} · ${SEASON.now().icon} ${SEASON.now().label}</span>${TABS.map(([k, l]) => `<button type="button" class="dock-tab ${k === tab ? 'on' : ''}" data-tab-go="${k}" role="tab">${l}</button>`).join('')}</div>
+        <div class="dock-tabs" role="tablist"><span class="dock-place">${{ house: '🏠', park: '🚶', hall: '🛗', dogpark: '🌳', vet: '🏥', station: '🚉' }[mode]} ${esc(TOWN.label(mode) || ADV.label(mode) || '')} · ${SEASON.now().icon} ${SEASON.now().label}</span>${TABS.map(([k, l]) => `<button type="button" class="dock-tab ${k === tab ? 'on' : ''}" data-tab-go="${k}" role="tab">${l}</button>`).join('')}</div>
         <div class="dock-row">
         ${B('pet', 'play', '🤚', '쓰다듬기', '클릭·P·E')}${B('ball', 'play', '🎾', '공 던지기', 'B')}${B('treat', 'play', '🦴', '간식 주기', 'T')}${B('photo', 'play', '📸', '포토 모드', '프레임·스티커')}${B('dress', 'play', '🎀', '꾸미기', '목줄·액세서리')}${B('season', 'play', SEASON.now().icon, '계절 이벤트', SEASON.holiday() ? SEASON.now().label + ' · 명절' : SEASON.now().label)}
         ${B('trick', 'train', '🐕', '개인기', '앉아·손·🎤')}${B('teach', 'train', '💡', '가르치기', '캡처링')}
         ${h ? B('nose', 'train', '👃', '노즈워크', '간식 찾기') + B('ladder', 'train', '🧭', '거리 읽기', '스트레스 사다리') + B('depart', 'train', '🚪', '외출 연습', '분리불안 예방') + B('family', 'train', '👪', '가족 회의', '규칙 정하기') + B('famev', 'train', '👵', '가족 돌발', '할머니·동생') : ''}
         ${mode === 'park' ? B('mission', 'train', '🚶', '펫티켓 미션', '소하로 산책') : ''}
         ${(TOWN.ACTIONS[mode] || []).map((x) => B(x.id, 'train', x.icon, x.label, x.small)).join('')}
+        ${(ADV.ACTIONS[mode] || []).map((x) => B(x.id, x.tab, x.icon, x.label, x.small)).join('')}
         ${B('quiz', 'learn', '🧠', '마음 읽기', '몸짓 퀴즈')}${B('faq', 'learn', '💬', '훈련사 Q&A', '자주 묻는 고민')}${h ? B('lift', 'learn', '🤲', '안아 올리기', '시범·실습') : ''}
         ${h ? B('recheck', 'log', '📹', '다시 보기', '관찰 카메라') : ''}${B('report', 'log', '📈', '변화 리포트')}${B('album', 'log', '📷', '성장 앨범')}${B('card', 'log', '🖼', '공유 카드', '이미지 저장')}${B('cert', 'log', '📜', '수료증')}
         ${B('map', 'all', '🗺', '동네 지도', '소하동')}${B('walk', 'all', mode === 'house' ? '🦮' : '🏠', mode === 'house' ? '산책 가기' : '집으로')}
@@ -1206,7 +1214,7 @@
 
     function update(dt) {
       // 산책: 강아지가 내 옆(약간 앞)에서 따라 걷는다
-      if ((mode === 'park' || mode === 'hall' || mode === 'dogpark') && !busy) {
+      if ((mode === 'park' || mode === 'hall' || mode === 'dogpark' || mode === 'station') && !busy) {
         const pl = W.player
         const side = new T.Vector3(Math.cos(pl.yaw), 0, -Math.sin(pl.yaw))
         const fwd = new T.Vector3(-Math.sin(pl.yaw), 0, -Math.cos(pl.yaw))
@@ -1264,6 +1272,7 @@
         dog.setPose('sit', 'happy').lookAt(W.fpCam)
         await hold(W.wait(0.5))
         sfx.crunch()
+        ADV.treat() // ⚖️ 하루 간식 열량
         fx.emote(dog.emoteAnchor, 'love')
         U.renderGauges(R.addGauges(S, { bond: 1, stress: -1 }))
         await hold(W.wait(0.8))
@@ -1349,9 +1358,15 @@
       } else if (a === 'map') {
         busy = true
         U.showLine({ who: 'sys', text: '🗺 소하동 어디로 가 볼까요?' }, { hold: true })
-        const o = await U.choose([...TOWN.PLACES.filter((pl) => pl.id !== mode).map((pl) => ({ id: pl.id, text: `${pl.icon} ${pl.label} · ${pl.sub}` })), { id: 'stay', text: '여기 있을래요' }])
+        const o = await U.choose([...TOWN.PLACES.concat(ADV.PLACES).filter((pl) => pl.id !== mode).map((pl) => ({ id: pl.id, text: `${pl.icon} ${pl.label} · ${pl.sub}` })), { id: 'stay', text: '여기 있을래요' }])
         U.hideDialog()
         if (o.id !== 'stay') await go(o.id)
+        busy = false
+      } else if (ADV.run[a]) {
+        if (!(ADV.ACTIONS[mode] || []).some((x) => x.id === a)) return
+        busy = true
+        await ADV.run[a]({ go, mode, season: SEASON.now().id })
+        draw()
         busy = false
       } else if (TOWN.run[a]) {
         if (!(TOWN.ACTIONS[mode] || []).some((x) => x.id === a)) return
@@ -1385,6 +1400,7 @@
     async function go(id) {
       await U.wipe(null, () => {
         TOWN.leave()
+        ADV.leave()
         leash.detach()
         other.root.visible = false
         FAM.show(false)
@@ -1406,7 +1422,7 @@
           goSpot('living', { dogPose: 'sit', mood: 'happy', coach: false })
           hands.setPose('rest')
           FAM.show(true)
-        } else TOWN.enter(id)
+        } else if (!ADV.enter(id)) TOWN.enter(id)
       })
       if (id !== 'house') funCount('go-' + id)
       draw()
@@ -1540,7 +1556,7 @@
     }
 
     // 활동이 끝나면 컨디션(에너지·심심함)에 반영한다. 산책은 길에 나갈 때만
-    const USE = { pet: 'pet', treat: 'treat', ball: 'ball', trick: 'trick', nose: 'nose', quiz: 'quiz', lift: 'lift', walk: 'walk' }
+    const USE = { pet: 'pet', treat: 'treat', ball: 'ball', trick: 'trick', nose: 'nose', quiz: 'quiz', lift: 'lift', walk: 'walk', rally: 'trick', nosetrial: 'nose', agility: 'ball' }
     $('actions').addEventListener('click', (e) => {
       const tg = e.target.closest('[data-tab-go]')
       if (tg && off) {
@@ -1805,7 +1821,7 @@
 
   if (U.FAST) document.documentElement.classList.add('fast')
   // 자동 테스트 드라이버가 읽는 창구
-  window.HGFP = { get S() { return S }, get hint() { return U.chooseHint }, start, showTitle, startLife, sandbox, cast, player, observer: OBS, practice: PM, town: TOWN, season: SEASON, family: FAM, photo: PHOTO, life: LIFE, dogview: DOGV }
+  window.HGFP = { get S() { return S }, get hint() { return U.chooseHint }, start, showTitle, startLife, sandbox, cast, player, observer: OBS, practice: PM, town: TOWN, season: SEASON, family: FAM, photo: PHOTO, life: LIFE, dogview: DOGV, adventure: ADV }
   // 첫 접속: 시네마틱 프롤로그 → 타이틀. ?skipintro 면 타이틀부터. 처음 화면 버튼으로 돌아올 때는 타이틀부터
   showTitle({ intro: !new URLSearchParams(location.search).has('skipintro') })
   // 개발용 화면 캡처 스크립트 (?devshot): 자유 교감 활동 화면을 바로 열어 멈춘다

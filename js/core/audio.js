@@ -199,5 +199,9 @@
     crunch: () => { for (let i = 0; i < 3; i++) noise(0.05, { vol: 0.08, freq: 2400, q: 2, at: i * 0.08 }) },
     bounce: () => tone(220, 0.12, { vol: 0.08, slide: -80 }),
     pop: () => tone(880, 0.08, { vol: 0.06, slide: 400 }),
+    // 화재 경보(대피 연습): 높은 삐-삐-
+    alarm: () => [0, 0.3].forEach((at) => { tone(1450, 0.2, { type: 'square', vol: 0.035, at }); tone(1150, 0.08, { type: 'square', vol: 0.02, at: at + 0.2 }) }),
+    // 열차 안내 방송 차임
+    announce: () => [659, 784, 988].forEach((f, i) => tone(f, 0.4, { vol: 0.06, at: i * 0.22 })),
   }
 })()

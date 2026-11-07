@@ -363,8 +363,90 @@
     return why
   }
 
+  /* ---------- 🏆 도그 스포츠: 나이에 맞는 종목 · 등급 ---------- */
+  // 어질리티 대회는 보통 생후 18개월부터(클럽마다 다름), 연습은 6개월쯤부터 낮은 장애물로.
+  // 노즈워크·랠리는 몸에 부담이 적어 아기 강아지(기초 놀이)·노견도 즐길 수 있다
+  const SPORTS = {
+    rally: { icon: '🪧', label: '랠리 오비디언스', puppy: 'play', senior: true },
+    nose: { icon: '👃', label: '노즈워크 대회', puppy: 'play', senior: true },
+    agility: { icon: '🏃', label: '어질리티 입문', puppy: 'no', senior: 'low' },
+  }
+  // age: 'puppy'(1살 미만) | 'adult' | 'senior' → { ok: 대회 출전 가능, mode: 'full'|'play'|'low'|'no' }
+  function sportFit(id, age) {
+    const s = SPORTS[id]
+    if (!s) return { ok: false, mode: 'no' }
+    if (age === 'puppy') return { ok: false, mode: s.puppy }
+    if (age === 'senior') return s.senior === true ? { ok: true, mode: 'full' } : { ok: false, mode: 'low' }
+    return { ok: true, mode: 'full' }
+  }
+  // 점수 비율로 리본: 90% 이상 금, 60% 이상 은, 그 밖엔 참가
+  function sportRank(score, max) {
+    const r = max ? score / max : 0
+    return r >= 0.9 ? { id: 'gold', icon: '🥇', label: '금 리본' } : r >= 0.6 ? { id: 'silver', icon: '🥈', label: '은 리본' } : { id: 'join', icon: '🎗', label: '참가 리본' }
+  }
+
+  /* ---------- 🚄 반려견 동반 대중교통 (2026년 공개 안내 기준, 바뀔 수 있음) ---------- */
+  const TRANSIT = {
+    ktx: { icon: '🚄', label: '고속열차(KTX)', maxKg: 10, box: [45, 30, 25], note: '이동장(45×30×25cm 이내)에 넣고, 강아지와 이동장 무게를 합쳐 10kg 이하. 옆 좌석이 필요하면 정상 운임으로 따로 사야 해요' },
+    plane: { icon: '✈️', label: '비행기 기내', maxKg: 7, box: null, note: '항공사마다 다르지만 보통 이동장 포함 7kg 이하만 기내에 함께 탈 수 있어요' },
+    subway: { icon: '🚇', label: '지하철', maxKg: null, box: null, note: '강아지가 밖으로 보이지 않게 이동장에 넣었을 때만 탈 수 있어요 (보조견은 예외)' },
+  }
+  // 견종 몸무게(kg, 성견 평균에 가까운 게임용 값) × 나이
+  const BREED_KG = { golden: 30, maltese: 3, poodle: 4, jindo: 18, shiba: 9, corgi: 12, mix: 8, schnauzer: 7 }
+  function dogKg(breed, age, girth = 1) {
+    const base = BREED_KG[breed] || 8
+    return Math.round(base * (age === 'puppy' ? 0.45 : 1) * (1 + (girth - 1) * 1.2) * 10) / 10
+  }
+  // 이동장에 넣어 탈 수 있나: { ok, total, why }
+  function transitCheck(mode, kg, carrierKg = 1.5, dims = [44, 30, 25]) {
+    const t = TRANSIT[mode]
+    if (!t) return { ok: false, total: kg, why: 'unknown' }
+    const total = Math.round((kg + carrierKg) * 10) / 10
+    if (t.maxKg && total > t.maxKg) return { ok: false, total, why: 'weight' }
+    if (t.box && dims.some((d, i) => d > t.box[i])) return { ok: false, total, why: 'size' }
+    return { ok: true, total, why: '' }
+  }
+
+  /* ---------- ⚖️ 체형 점수(BCS 1~9)와 하루 간식 ---------- */
+  // girth(몸통 굵기 배율) 1.0 = 이상적(5점). 0.1마다 1점
+  const bcsOf = (girth) => Math.max(1, Math.min(9, Math.round(5 + (girth - 1) * 10)))
+  const bcsLabel = (b) => (b <= 3 ? '마른 편' : b <= 5 ? '이상적' : b <= 7 ? '과체중' : '비만')
+  // 하루 필요 열량(대략): 70 × kg^0.75 × 1.6, 간식은 그중 10% 이내
+  const dailyKcal = (kg) => Math.round(70 * Math.pow(Math.max(0.5, kg), 0.75) * 1.6)
+  const treatBudget = (kg) => Math.round(dailyKcal(kg) * 0.1)
+  // 하루 결과로 몸통 굵기가 아주 조금씩 바뀐다: 간식이 예산을 넘으면 +, 산책·놀이를 하면 −, 이상 체형 쪽으로 천천히 돌아온다
+  function dietDay(girth, treatKcal, budget, active) {
+    let g = girth
+    const over = (treatKcal - budget) / Math.max(1, budget)
+    g += over > 0 ? Math.min(0.05, over * 0.03) : 0
+    if (active) g -= 0.015
+    if (over <= 0 && g > 1) g -= 0.01
+    if (g < 1 && over >= -0.5) g += 0.01
+    return Math.round(Math.max(0.8, Math.min(1.4, g)) * 1000) / 1000
+  }
+
+  /* ---------- 🎒 재난 대비 비상 가방 ---------- */
+  const GO_BAG = [
+    { id: 'food', icon: '🥫', label: '사료 · 물(생수) 며칠 치', need: true },
+    { id: 'leash', icon: '🦮', label: '여분 리드줄 · 하네스', need: true },
+    { id: 'carrier', icon: '🧳', label: '이동장', need: true },
+    { id: 'meds', icon: '💊', label: '먹는 약 · 접종 기록 사본', need: true },
+    { id: 'photo', icon: '🖼', label: '보호자와 함께 찍은 사진', need: true },
+    { id: 'bags', icon: '🧻', label: '배변 봉투 · 패드', need: true },
+    { id: 'bed', icon: '🛏', label: '커다란 강아지 침대 통째로', need: false },
+    { id: 'toys', icon: '🧸', label: '장난감 상자 전부', need: false },
+    { id: 'snack', icon: '🍪', label: '간식만 한 봉지 가득', need: false },
+  ]
+  function bagScore(picked) {
+    const need = GO_BAG.filter((x) => x.need).map((x) => x.id)
+    const hit = need.filter((id) => picked.includes(id)).length
+    const extra = picked.filter((id) => !need.includes(id)).length
+    return { hit, need: need.length, extra, missing: need.filter((id) => !picked.includes(id)), ok: hit === need.length && extra === 0 }
+  }
+
   HG.rules = {
-    DAILY, dayKey, dailyPick, dailyInfo, dailyProgress, nextStreak, relapse,
+    SPORTS, sportFit, sportRank, TRANSIT, BREED_KG, dogKg, transitCheck, bcsOf, bcsLabel, dailyKcal, treatBudget, dietDay, GO_BAG, bagScore,
+    DAILY,dayKey, dailyPick, dailyInfo, dailyProgress, nextStreak, relapse,
     clickGrade, CLICK_PERFECT, rewardPlan, condition, condUse, condMood, condInit, LADDER, ladderPressure, ladderLevel,
     classify, cleanCustom,
     PASS, GREAT, TASKS_PER_DAY, EXTRA_DAYS, clamp, f,

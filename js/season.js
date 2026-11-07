@@ -116,7 +116,7 @@
     pts.frustumCulled = false
     pts.visible = false
     W.scene.add(pts)
-    const OUT = ['park', 'dogpark']
+    const OUT = ['park', 'dogpark', 'station']
     W.add((dt, t) => {
       const s = now()
       const f = s.fx && FX[s.fx]

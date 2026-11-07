@@ -83,9 +83,12 @@
       this.hipH = legLen * 2 + 0.035 // 서 있을 때 어깨 피벗 높이
 
       // 몸통 (앞뒤로 긴 캡슐) + 배 + 가슴털
-      mesh(capsule(0.15, 0.3, 6, 16), fur, { rot: [Math.PI / 2, 0, 0], pos: [0, 0.06, 0], parent: body })
-      mesh(sphere(0.135, 16, 12), light, { pos: [0, 0.02, 0.17], scale: [1, 1.05, 0.9], parent: body })
-      mesh(capsule(0.1, 0.22, 4, 10), light, { rot: [Math.PI / 2, 0, 0], pos: [0, -0.04, -0.02], parent: body })
+      this.torso = [
+        mesh(capsule(0.15, 0.3, 6, 16), fur, { rot: [Math.PI / 2, 0, 0], pos: [0, 0.06, 0], parent: body }),
+        mesh(sphere(0.135, 16, 12), light, { pos: [0, 0.02, 0.17], scale: [1, 1.05, 0.9], parent: body }),
+        mesh(capsule(0.1, 0.22, 4, 10), light, { rot: [Math.PI / 2, 0, 0], pos: [0, -0.04, -0.02], parent: body }),
+      ]
+      this.torso.forEach((m) => { m.userData.s0 = m.scale.clone() })
       // 목줄 + 스카프 + 리드줄 고리
       const collar = group({ name: 'collar', pos: [0, 0.16, 0.25], rot: [0.55, 0, 0], parent: body })
       this.collar = collar
@@ -163,10 +166,23 @@
       this.emoteAnchor = group({ pos: [0, 0.42, 0.05], parent: head })
       this.headHit = head
       if (age === 'puppy') head.scale.setScalar(1.12) // 아기 강아지는 머리가 상대적으로 크다
+      if (this.girth && this.girth !== 1) this.setGirth(this.girth)
       if (this.styleFn) this.styleFn(this) // 꾸미기(목줄 색·액세서리)를 다시 입힌다 (js/photo.js)
       this.cur = null
     }
 
+    // 체형(⚖️ 급여 관리): 몸통 굵기 배율. 1 = 이상적, 1.3이면 통통하게, 0.85면 홀쭉하게
+    setGirth(g = 1) {
+      this.girth = g
+      if (!this.torso) return this
+      this.torso.forEach((m, i) => {
+        const s0 = m.userData.s0
+        // 캡슐은 X로 눕혀 있어서 로컬 x = 옆 너비, 로컬 z = 위아래 두께. 구(가슴)는 x·y
+        if (i === 1) m.scale.set(s0.x * g, s0.y * (1 + (g - 1) * 0.5), s0.z)
+        else m.scale.set(s0.x * g, s0.y, s0.z * (1 + (g - 1) * 0.7))
+      })
+      return this
+    }
     setBreed(breedId, age) {
       const carry = this.carry
       this.build(breedId, age)

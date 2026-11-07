@@ -35,7 +35,7 @@
   U.hold = (p) => U.gate((done) => p.then(done))
 
   /* ---------- 대사창 ---------- */
-  const WHO = { trainer: () => D.TRAINER.name, me: () => '나 (보호자)', dog: () => (U.S ? U.S.dog.name : '강아지'), sys: () => '', grandma: () => '👵 할머니', kid: () => '🧒 동생', vet: () => '🩺 수의사', neighbor: () => '이웃' }
+  const WHO = { trainer: () => D.TRAINER.name, me: () => '나 (보호자)', dog: () => (U.S ? U.S.dog.name : '강아지'), sys: () => '', grandma: () => '👵 할머니', kid: () => '🧒 동생', vet: () => '🩺 수의사', neighbor: () => '이웃', judge: () => '🏅 심판', staff: () => '🚉 역무원' }
   let typing = null
 
   U.showLine = (l, { hold = false } = {}) => {

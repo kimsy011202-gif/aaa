@@ -137,6 +137,23 @@
     ok(FR.length === 5 && FE.every((e) => FR.some((r) => r.id === e.rule) && e.options.filter((o) => o.ok).length === 1), `가족: 규칙 ${FR.length}개 · 돌발 상황 ${FE.length}개 (정답 하나씩, 규칙과 연결)`)
   }
 
+  /* ---------- 1-6. 도그 스포츠 · 동반 여행 · 체형 · 비상 가방 ---------- */
+  {
+    ok(R.sportFit('agility', 'puppy').mode === 'no' && R.sportFit('agility', 'senior').mode === 'low' && R.sportFit('agility', 'adult').ok, '도그 스포츠: 어질리티는 아기 강아지 X(18개월~) · 노견은 낮은 코스')
+    ok(R.sportFit('nose', 'senior').ok && R.sportFit('rally', 'senior').ok && R.sportFit('nose', 'puppy').mode === 'play', '도그 스포츠: 노즈워크·랠리는 노견도 출전, 아기 강아지는 놀이 연습')
+    ok(R.sportRank(63, 70).id === 'gold' && R.sportRank(45, 70).id === 'silver' && R.sportRank(10, 70).id === 'join', '도그 스포츠: 점수 비율로 금·은·참가 리본')
+    const m = R.dogKg('maltese', 'adult'), g = R.dogKg('golden', 'adult'), sh = R.dogKg('shiba', 'adult')
+    ok(R.transitCheck('ktx', m).ok && !R.transitCheck('ktx', g).ok && R.transitCheck('ktx', sh).why === 'weight', `동반 여행: KTX 10kg(이동장 포함) — 말티즈 ${m}kg 가능, 시바 ${sh}+1.5kg·골든 ${g}kg 불가`)
+    ok(R.transitCheck('ktx', 3, 1.5, [50, 30, 25]).why === 'size' && !R.transitCheck('plane', R.dogKg('schnauzer', 'adult')).ok && R.transitCheck('plane', R.dogKg('poodle', 'adult')).ok, '동반 여행: 이동장 크기 초과 · 비행기 기내 7kg')
+    ok(R.dogKg('golden', 'puppy') < g && R.dogKg('mix', 'adult', 1.2) > R.dogKg('mix', 'adult'), '동반 여행: 아기 강아지는 가볍고, 통통하면 무겁다')
+    ok(R.bcsOf(1) === 5 && R.bcsOf(1.2) === 7 && R.bcsOf(0.8) === 3 && R.bcsOf(2) === 9 && R.bcsLabel(5) === '이상적' && R.bcsLabel(7) === '과체중' && R.bcsLabel(9) === '비만', '체형: 몸통 굵기 → BCS 1~9 · 이름')
+    const bud = R.treatBudget(8)
+    ok(Math.abs(bud - R.dailyKcal(8) * 0.1) <= 1 && bud > 0, `체형: 간식 예산 = 하루 열량의 10% (8kg → ${bud}kcal)`)
+    ok(R.dietDay(1.2, bud * 2.4, bud, false) > 1.2 && R.dietDay(1.2, bud * 0.8, bud, true) < 1.2 && R.dietDay(1.4, bud * 9, bud, false) <= 1.4 && R.dietDay(0.8, 0, bud, true) >= 0.8, '체형: 간식 초과면 찌고, 예산 안 + 산책이면 빠진다 (0.8~1.4)')
+    const all = R.GO_BAG.filter((x) => x.need).map((x) => x.id)
+    ok(R.bagScore(all).ok && !R.bagScore(all.concat(['bed'])).ok && R.bagScore(all.slice(1)).missing.length === 1, `비상 가방: 필요한 것 ${all.length}개 · 무거운 짐은 감점`)
+  }
+
   /* ---------- 2. 설문 → 심각도 · 숙제 기간 ---------- */
   const all = combos(D.QUESTIONS)
   for (const id of PIDS) {
@@ -410,6 +427,7 @@
             else if (want === 'back') { pp.x -= (dx / d) * 0.08; pp.z -= (dz / d) * 0.08 }
             else if (want === 'shoot') { const b = sk.querySelector('[data-in=shoot]'); if (b) b.click() }
             else if (want === 'close') { const b = sk.querySelector('[data-in=close]'); if (b) b.click() }
+            else if (want && want.startsWith('tap:')) { const b = sk.querySelector(`[data-in="${want.slice(4)}"]`); if (b) b.click() }
           }
           const pumpX = (cond, ms = 90000) => new Promise((r) => {
             const t0 = Date.now()
@@ -545,6 +563,71 @@
           ok(S3().vet && S3().vet.best >= 1, `동물병원: 진료대 ${S3().vet && S3().vet.best}단계까지`)
           doc.querySelector('#actions [data-act=walk]').click()
           ok(await pumpX(() => fw.HGFP.sandbox.mode === 'house' && idle(), 20000), '집으로 돌아오기')
+
+          /* ---- 더 넓은 소하동: 정답(힌트)을 고르며 도그 스포츠 · 여행 · 응급 · 재난 대비 · 협력 케어 · 체형 ---- */
+          const pumpH = (cond, ms = 120000) => new Promise((r) => {
+            const t0 = Date.now()
+            const go = () => {
+              if (cond()) return r(true)
+              if (Date.now() - t0 > ms) return r(false)
+              if (doc.querySelector('#dialog.waiting')) doc.querySelector('#dlgBox').click()
+              const bs = [...doc.querySelectorAll('#choices.show button')]
+              if (bs.length) bs[Math.max(0, fw.HGFP.hint)].click()
+              drive()
+              setTimeout(go, 40)
+            }
+            go()
+          })
+          const runAct = async (act, check, label, ms) => {
+            const b = doc.querySelector(`#actions [data-act=${act}]`)
+            ok(!!b, `독 버튼: ${label}`)
+            if (!b) return
+            b.click()
+            ok(await pumpH(() => check() && idle(), ms), label)
+          }
+          const g0 = S3().body && S3().body.girth
+          ok(g0 === 1.2 && Math.abs(fw.HGFP.cast.dog.girth - 1.2) < 1e-6, `체형: 자유 교감 시작 체형 BCS ${g0 && fw.HG.rules.bcsOf(g0)} (조금 통통)`)
+          await runAct('carrier', () => (fun().carrier || 0) > 0, '🧳 이동장 훈련')
+          ok(S3().carrier && S3().carrier.best === 6 && S3().carrier.calm, `이동장 훈련: ${S3().carrier && S3().carrier.best}/6단계 편안하게`)
+          await runAct('coop', () => (fun().coop || 0) > 0, '🤝 협력 케어(턱 받침)')
+          ok(S3().coop && S3().coop.best === 4 && S3().coop.forced === 0 && S3().coop.respected >= 2, `협력 케어: ${S3().coop && S3().coop.best}/4가지 · 고개 들 때 멈춤 ${S3().coop && S3().coop.respected}번 · 억지 ${S3().coop && S3().coop.forced}번`)
+          await runAct('diet', () => (fun().diet || 0) > 0, '🍚 급여 관리')
+          ok(S3().body.plan === 'good' && S3().body.girth < 1.2 && fw.HGFP.cast.dog.girth === S3().body.girth, `급여 관리: 일주일 뒤 몸통 ${g0} → ${S3().body.girth} (강아지 모델에 반영)`)
+          await runAct('gobag', () => (fun().gobag || 0) > 0, '🎒 비상 가방')
+          ok(S3().gobag && S3().gobag.ok && fw.HG.world.scene.getObjectByName('gobag').visible, '비상 가방: 필요한 것만 6개 · 현관 옆에 놓임')
+          await runAct('evac', () => (fun().evac || 0) > 0 && !doc.querySelector('#app').classList.contains('alarm'), '🚨 화재 대피 연습')
+          ok(S3().evac && S3().evac.good === 4 && S3().evac.best <= 60, `대피 연습: 4단계 정답 · ${S3().evac && S3().evac.best}초 (이동장·가방 준비 덕분)`)
+          await runAct('firstaid', () => (fun().firstaid || 0) > 0 && fw.HGFP.sandbox.mode === 'vet', '🩹 응급 상황 → 동물병원')
+          ok(S3().aid && S3().aid.best === S3().aid.total && S3().aid.total === 5, `응급 상황: ${S3().aid && S3().aid.best}/${S3().aid && S3().aid.total} 알아차림`)
+          await runAct('bcs', () => (fun().bcs || 0) > 0, '⚖️ 체형 점수(BCS)')
+          ok(S3().body.right === 1 && S3().body.log.length >= 1, `체형 점수: 맞게 평가 (BCS ${S3().body.log && S3().body.log.length && S3().body.log.slice(-1)[0].bcs})`)
+          for (const [label, mode, list] of [
+            ['반려견 놀이터', 'dogpark', [['rally', 'rally', 70, '🪧 랠리 대회'], ['nosetrial', 'nose', 30, '🏅 노즈워크 대회'], ['agility', 'agility', 50, '🏃 어질리티']]],
+            ['동네 기차역', 'station', [['trip', null, 0, '🚄 반려견 동반 여행']]],
+          ]) {
+            await goPlace(label)
+            ok(await pumpX(() => fw.HGFP.sandbox.mode === mode && doc.querySelector(`#actions [data-act=${list[0][0]}]`) && idle(), 20000), `동네 지도 → ${label}`)
+            for (const [act, key, max, name] of list) {
+              await runAct(act, () => (fun()[act] || 0) > 0 && fw.HGFP.sandbox.mode === mode, name, 150000)
+              if (key) ok(S3().sports && S3().sports[key] && S3().sports[key].best === max, `${name}: ${S3().sports && S3().sports[key] && S3().sports[key].best}/${max}점 · ${S3().sports && S3().sports[key] && S3().sports[key].ribbon}`)
+            }
+          }
+          ok(S3().trips && S3().trips.n >= 1 && S3().trips.best === 100, `동반 여행: ${S3().trips && S3().trips.last} · ${S3().trips && S3().trips.best}점 (${fw.HGFP.S.dog.breed})`)
+          // 작은 강아지(말티즈)는 이동장에 넣어 열차 객실로 → 객실 장면까지 확인하고 견종을 되돌린다
+          const br0 = S3().dog.breed
+          S3().dog.breed = 'maltese'
+          fw.HGFP.cast.dog.setBreed('maltese', S3().dog.age)
+          await runAct('trip', () => (fun().trip || 0) > 1 && fw.HGFP.sandbox.mode === 'station', '🚄 말티즈와 열차 여행', 150000)
+          ok(S3().trips.last === 'train' && S3().trips.n >= 2 && fw.HG.world.location === 'station', `동반 여행: 말티즈 → ${S3().trips.last} (객실 · 승객 · 숙소)`)
+          S3().dog.breed = br0
+          fw.HGFP.cast.dog.setBreed(br0, S3().dog.age)
+          doc.querySelector('#actions [data-act=walk]').click()
+          ok(await pumpX(() => fw.HGFP.sandbox.mode === 'house' && idle(), 20000), '기차역에서 집으로')
+          doc.querySelector('#actions [data-act=report]').click()
+          const bt = await pumpX(() => doc.querySelector('.panel .rp-badges'), 8000) && doc.querySelector('.panel .rp-badges').textContent
+          ok(bt && bt.includes('도그 스포츠') && bt.includes('협력 케어') && bt.includes('여행') && bt.includes('체형'), '변화 리포트에 도그 스포츠 · 여행 · 응급 · 재난 · 협력 케어 · 체형 기록')
+          const cb = doc.querySelector('[data-cert=close]'); if (cb) cb.click()
+          await pumpX(() => idle(), 4000)
         }
         ok(!errors.length, `자유 교감 다시 하기: 콘솔 오류 없음 ${errors.slice(0, 3).join(' | ')}`)
 
