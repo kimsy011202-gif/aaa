@@ -147,6 +147,8 @@
   }
 
   HG.sfx = {
+    // 강아지 시점: 소리를 크게 (강아지는 사람보다 소리를 훨씬 예민하게 듣는다)
+    boost(on) { if (master) master.gain.value = on ? 1.35 : 0.8 },
     get muted() { return muted },
     bgm,
     toggle() {

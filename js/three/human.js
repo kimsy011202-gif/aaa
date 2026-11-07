@@ -23,6 +23,11 @@
     guardian: { shirt: 0xf1e3cc, shirtDark: 0xdcc9ab, pants: 0x5f84b8, pantsDark: 0x4c6d9c, shoes: 0xfbfaf7, sole: 0xe07a6a, hair: 0x6b3f25, hairStyle: 'bun', hoodie: true },
     // 손님(택배 기사·친구): 하늘색 재킷 + 캡모자
     guest: { shirt: 0x6fa3d8, shirtDark: 0x5689c0, pants: 0x4a4f5a, pantsDark: 0x3a3f48, shoes: 0x3b3b3b, sole: 0x222222, hair: 0x2d2a33, hairStyle: 'cap' },
+    // 가족: 할머니(카디건 + 회색 올림머리) · 동생(노란 티셔츠, 작게 그린다)
+    grandma: { shirt: 0xb86b7a, shirtDark: 0x9a5462, pants: 0x6d6152, pantsDark: 0x564c40, shoes: 0x8a6a52, sole: 0x5a4636, hair: 0xc9c6c2, hairStyle: 'bun', hoodie: false },
+    kid: { shirt: 0xf6c94a, shirtDark: 0xdcae33, pants: 0x4f7fc4, pantsDark: 0x3d67a6, shoes: 0xe85a4a, sole: 0xffffff, hair: 0x2a1d16, hairStyle: 'short' },
+    // 동물병원 수의사: 흰 가운 느낌
+    vet: { shirt: 0xf7f8fa, shirtDark: 0xdfe3e8, pants: 0x6a8fb0, pantsDark: 0x557795, shoes: 0xffffff, sole: 0xc9cfd6, hair: 0x2b2420, hairStyle: 'short', collar: true },
   }
 
   // 자세표. arm = [벌림, 앞뒤 흔들기, 팔꿈치, 손목, 손가락 굽힘], leg = [허벅지, 무릎, 발목, 벌림]

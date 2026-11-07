@@ -62,6 +62,14 @@
     getMode: () => sandbox.mode,
     goLiving: () => { goSpot('living', { dogPose: 'sit', mood: 'happy', coach: false }); hands.setPose('rest'); dog.lookAt(W.fpCam) },
   })
+  // 소하동 동네 장소 · 계절 · 가족 · 꾸미기/포토 · 일생 모드 · 강아지 시점
+  const mctx = { U, R, D, F, esc, hold: (p) => U.hold(p), save: () => save(), fun: (k) => funCount(k), player, getS: () => S }
+  const TOWN = HG.Town(W, cast, mctx)
+  const SEASON = HG.Season(W, cast, mctx)
+  const FAM = HG.Family(W, cast, mctx)
+  const PHOTO = HG.Photo(W, cast, { ...mctx, album: EX.album, season: SEASON, placeLabel: () => TOWN.label(sandbox.mode), problemLabel: () => problemLabel() })
+  const LIFE = HG.Life(W, cast, { ...mctx, setS, goSpot, resetWorld, DR })
+  const DOGV = HG.DogView(W, cast, { player, F, U, onUse: () => { if (S && S.phase === 'done') funCount('dogview') } })
   // 문제 행동 클로즈업·리플레이 카메라 (관찰 카메라 단계에서 쓴다)
   const OBS = new HG.CameraObserver(W, {
     dog, sfx,
@@ -116,6 +124,10 @@
     PM.abort() // 안아 올리기 실습 중이었다면 정리
     stopAmbient()
     sandbox.off()
+    TOWN.leave()
+    FAM.show(false)
+    DOGV.set(false)
+    dog.root.position.y = 0
     player.unlockAll()
     player.setGuide(null)
   }
@@ -940,8 +952,10 @@
     })
     if (S.hw.day === 1) U.toast(`<b>💬 ${D.TRAINER.name}</b> ${esc(F(S.round > 1 ? '이번 7일이 마지막 고비예요. 같이 끝까지 가 봐요!' : D.MESSAGES.first))}`, 3600)
 
+    FAM.show(true) // 숙제 기간엔 할머니·동생도 거실에 있다
     while (!R.homeworkDone(S)) {
       if (R.eventDue(S)) await runEvent()
+      if (FAM.due(S)) { U.hidePanel(); await FAM.homework(S); save() }
       const act = await homeworkAction()
       if (act.type === 'skip') {
         if (await skipFlow()) break
@@ -1097,6 +1111,9 @@
         ${S.mission ? `<li>🚶 펫티켓 최고 <b>${S.mission.best}/4</b></li>` : ''}
         ${S.ladder ? `<li>🧭 거리 읽기 간식 <b>${S.ladder.best}/3</b></li>` : ''}
         ${S.streak ? `<li>🔥 일일 미션 <b>${S.streak.n}일 연속</b></li>` : ''}
+        ${S.family ? `<li>👪 가족 규칙 <b>${S.family.rules.length}/5</b> · 일관성 ${FAM.consistency()}%</li>` : ''}
+        ${S.vet ? `<li>🏥 진료대 연습 <b>${S.vet.best}/5단계</b></li>` : ''}
+        ${S.seasonLog ? `<li>${SEASON.now().icon} 계절 이벤트 <b>${Object.keys(S.seasonLog).length}종</b></li>` : ''}
         ${S.recheck ? `<li>📹 다시 보기 <b>${S.recheck.ok ? '잘 유지 중' : '복습 필요'}</b></li>` : ''}
         ${D.BREEDS[S.dog.breed].trait ? `<li>🐕 ${esc(D.BREEDS[S.dog.breed].label)}: ${esc(D.BREEDS[S.dog.breed].trait)}</li>` : ''}
       </ul>
@@ -1127,6 +1144,7 @@
     function on() {
       mode = 'house'
       busy = false
+      FAM.show(true)
       const kd = (e) => {
         if (isField(e.target) || e.repeat) return
         const k = e.key.toLowerCase()
@@ -1166,14 +1184,16 @@
       const h = mode === 'house'
       U.setActions(`<div class="dock-cond">${EX.cond.html()}</div>
         <div class="dock-daily">${EX.daily.html()}</div>
-        <div class="dock-tabs" role="tablist">${TABS.map(([k, l]) => `<button type="button" class="dock-tab ${k === tab ? 'on' : ''}" data-tab-go="${k}" role="tab">${l}</button>`).join('')}</div>
+        <div class="dock-tabs" role="tablist"><span class="dock-place">${{ house: '🏠', park: '🚶', hall: '🛗', dogpark: '🌳', vet: '🏥' }[mode]} ${esc(TOWN.label(mode) || '')} · ${SEASON.now().icon} ${SEASON.now().label}</span>${TABS.map(([k, l]) => `<button type="button" class="dock-tab ${k === tab ? 'on' : ''}" data-tab-go="${k}" role="tab">${l}</button>`).join('')}</div>
         <div class="dock-row">
-        ${B('pet', 'play', '🤚', '쓰다듬기', '클릭·P·E')}${B('ball', 'play', '🎾', '공 던지기', 'B')}${B('treat', 'play', '🦴', '간식 주기', 'T')}${B('photo', 'play', '📸', '사진 찍기', '앨범에 저장')}
+        ${B('pet', 'play', '🤚', '쓰다듬기', '클릭·P·E')}${B('ball', 'play', '🎾', '공 던지기', 'B')}${B('treat', 'play', '🦴', '간식 주기', 'T')}${B('photo', 'play', '📸', '포토 모드', '프레임·스티커')}${B('dress', 'play', '🎀', '꾸미기', '목줄·액세서리')}${B('season', 'play', SEASON.now().icon, '계절 이벤트', SEASON.holiday() ? SEASON.now().label + ' · 명절' : SEASON.now().label)}
         ${B('trick', 'train', '🐕', '개인기', '앉아·손·🎤')}${B('teach', 'train', '💡', '가르치기', '캡처링')}
-        ${h ? B('nose', 'train', '👃', '노즈워크', '간식 찾기') + B('ladder', 'train', '🧭', '거리 읽기', '스트레스 사다리') + B('depart', 'train', '🚪', '외출 연습', '분리불안 예방') : B('mission', 'train', '🚶', '펫티켓 미션', '소하로 산책')}
+        ${h ? B('nose', 'train', '👃', '노즈워크', '간식 찾기') + B('ladder', 'train', '🧭', '거리 읽기', '스트레스 사다리') + B('depart', 'train', '🚪', '외출 연습', '분리불안 예방') + B('family', 'train', '👪', '가족 회의', '규칙 정하기') + B('famev', 'train', '👵', '가족 돌발', '할머니·동생') : ''}
+        ${mode === 'park' ? B('mission', 'train', '🚶', '펫티켓 미션', '소하로 산책') : ''}
+        ${(TOWN.ACTIONS[mode] || []).map((x) => B(x.id, 'train', x.icon, x.label, x.small)).join('')}
         ${B('quiz', 'learn', '🧠', '마음 읽기', '몸짓 퀴즈')}${B('faq', 'learn', '💬', '훈련사 Q&A', '자주 묻는 고민')}${h ? B('lift', 'learn', '🤲', '안아 올리기', '시범·실습') : ''}
-        ${h ? B('recheck', 'log', '📹', '다시 보기', '관찰 카메라') : ''}${B('report', 'log', '📈', '변화 리포트')}${B('album', 'log', '📷', '성장 앨범')}${B('cert', 'log', '📜', '수료증')}
-        ${B('walk', 'all', mode === 'park' ? '🏠' : '🦮', mode === 'park' ? '집으로' : '산책 가기')}
+        ${h ? B('recheck', 'log', '📹', '다시 보기', '관찰 카메라') : ''}${B('report', 'log', '📈', '변화 리포트')}${B('album', 'log', '📷', '성장 앨범')}${B('card', 'log', '🖼', '공유 카드', '이미지 저장')}${B('cert', 'log', '📜', '수료증')}
+        ${B('map', 'all', '🗺', '동네 지도', '소하동')}${B('walk', 'all', mode === 'house' ? '🦮' : '🏠', mode === 'house' ? '산책 가기' : '집으로')}
         <button type="button" class="act act-end" data-act="credits" data-tab="all"><span>🎬</span>엔딩 크레딧</button></div>`)
       const el = $('actions')
       el.classList.add('dock')
@@ -1186,7 +1206,7 @@
 
     function update(dt) {
       // 산책: 강아지가 내 옆(약간 앞)에서 따라 걷는다
-      if (mode === 'park' && !busy) {
+      if ((mode === 'park' || mode === 'hall' || mode === 'dogpark') && !busy) {
         const pl = W.player
         const side = new T.Vector3(Math.cos(pl.yaw), 0, -Math.sin(pl.yaw))
         const fwd = new T.Vector3(-Math.sin(pl.yaw), 0, -Math.cos(pl.yaw))
@@ -1300,8 +1320,6 @@
         await EX.recheck(DR)
         draw()
         busy = false
-      } else if (a === 'photo') {
-        EX.snap()
       } else if (a === 'teach') {
         busy = true
         await EX.teach()
@@ -1328,38 +1346,71 @@
         if (grade === 'perfect' || grade === 'good') U.renderGauges(R.addGauges(S, { bond: grade === 'perfect' ? 2 : 1 }))
         draw()
         busy = false
+      } else if (a === 'map') {
+        busy = true
+        U.showLine({ who: 'sys', text: '🗺 소하동 어디로 가 볼까요?' }, { hold: true })
+        const o = await U.choose([...TOWN.PLACES.filter((pl) => pl.id !== mode).map((pl) => ({ id: pl.id, text: `${pl.icon} ${pl.label} · ${pl.sub}` })), { id: 'stay', text: '여기 있을래요' }])
+        U.hideDialog()
+        if (o.id !== 'stay') await go(o.id)
+        busy = false
+      } else if (TOWN.run[a]) {
+        if (!(TOWN.ACTIONS[mode] || []).some((x) => x.id === a)) return
+        busy = true
+        await TOWN.run[a]()
+        busy = false
+      } else if (a === 'dress' || a === 'photo') {
+        busy = true
+        await (a === 'dress' ? PHOTO.dress() : PHOTO.photoMode())
+        busy = false
+      } else if (a === 'season') {
+        busy = true
+        await SEASON.pick()
+        busy = false
+      } else if (a === 'family' || a === 'famev') {
+        if (mode !== 'house') return
+        busy = true
+        if (a === 'family') await FAM.board()
+        else { await FAM.event(); FAM.show(true) }
+        draw()
+        busy = false
       } else if (a === 'walk') {
         busy = true
-        if (mode === 'house') {
-          await U.wipe(null, () => {
-            mode = 'park'
-            const parkA = Math.PI / 2
-            W.setLocation('park')
-            W.placePlayer(W.trackPoint(parkA, -0.25), W.trackPoint(parkA - 0.3).setY(0.6))
-            const dp = W.trackPoint(parkA - 0.09, 0.3)
-            dog.place(dp.x, dp.z, -Math.PI)
-            hands.setPose('leash')
-            leash.attach(() => hands.anchorWorld(), () => dog.collarWorld(), 2.1)
-            other.root.visible = true
-            const op = W.trackPoint(parkA - 1.2, -0.9)
-            other.place(op.x, op.z, 0).setPose('stand', 'happy')
-            other.moveTo([W.trackPoint(parkA - 0.4, -0.9), W.trackPoint(parkA + 0.8, -0.9)], { max: 0.7 })
-          })
-        } else {
-          await U.wipe(null, () => {
-            mode = 'house'
-            leash.detach()
-            other.root.visible = false
-            goSpot('living', { dogPose: 'sit', mood: 'happy', coach: false })
-            hands.setPose('rest')
-          })
-        }
-        draw()
+        await go(mode === 'house' ? 'park' : 'house')
         busy = false
       }
     }
 
     const fun = funCount
+    // 장소 이동: 우리 집 · 소하로 · 엘리베이터 홀 · 반려견 놀이터 · 동물병원
+    async function go(id) {
+      await U.wipe(null, () => {
+        TOWN.leave()
+        leash.detach()
+        other.root.visible = false
+        FAM.show(false)
+        W.doorHinge.rotation.y = 0
+        mode = id
+        if (id === 'park') {
+          const parkA = Math.PI / 2
+          W.setLocation('park')
+          W.placePlayer(W.trackPoint(parkA, -0.25), W.trackPoint(parkA - 0.3).setY(0.6))
+          const dp = W.trackPoint(parkA - 0.09, 0.3)
+          dog.place(dp.x, dp.z, -Math.PI)
+          hands.setPose('leash')
+          leash.attach(() => hands.anchorWorld(), () => dog.collarWorld(), 2.1)
+          other.root.visible = true
+          const op = W.trackPoint(parkA - 1.2, -0.9)
+          other.place(op.x, op.z, 0).setPose('stand', 'happy')
+          other.moveTo([W.trackPoint(parkA - 0.4, -0.9), W.trackPoint(parkA + 0.8, -0.9)], { max: 0.7 })
+        } else if (id === 'house') {
+          goSpot('living', { dogPose: 'sit', mood: 'happy', coach: false })
+          hands.setPose('rest')
+          FAM.show(true)
+        } else TOWN.enter(id)
+      })
+      if (id !== 'house') funCount('go-' + id)
+      draw()
+    }
     // 강아지를 내 앞 0.8m로 부른다
     async function comeFront(face = true) {
       const pl = W.player
@@ -1502,6 +1553,14 @@
       const b = e.target.closest('[data-act]')
       if (!b || !off) return
       const a = b.dataset.act
+      if (a === 'card') {
+        sfx.click()
+        PHOTO.shareCard().then((url) => {
+          const p = U.showPanel('grade-card great card-view', `<div class="gc-head">🖼 공유 카드</div>${url ? `<img class="sc-img" src="${url}" alt="공유 카드"><a class="btn btn-honey" download="happy-dog-card.png" href="${url}">⬇ 이미지로 저장</a>` : '<p class="rp-note">카드를 만들지 못했어요.</p>'}<button type="button" class="btn" data-cert="close">닫기</button>`)
+          p.onclick = (ev2) => { if (ev2.target.closest('[data-cert=close]')) { p.onclick = null; U.hidePanel() } }
+        })
+        return
+      }
       if (a === 'album') {
         sfx.click()
         const p = U.showPanel('grade-card great album-view', EX.albumHTML() + '<button type="button" class="btn btn-honey" data-cert="close">닫기</button>')
@@ -1526,7 +1585,7 @@
       else act(a)
     })
 
-    return { on, act, isOn: () => !!off, off: () => { if (off) { off(); off = null; U.setActions(''); U.hint('') } }, get mode() { return mode } }
+    return { on, act, isOn: () => !!off, off: () => { if (off) { off(); off = null; U.setActions(''); U.hint('') } }, get mode() { return mode }, get busy() { return busy } }
   })()
 
   async function phaseEnding() {
@@ -1570,6 +1629,7 @@
     // 하루 이상 지나 다시 왔으면 관찰 카메라 다시 보기를 권한다
     const since = Date.now() - ((S.recheck && S.recheck.at) || S.lastPractice || Date.now())
     if (since >= 864e5) U.toast('📹 오랜만이에요! [📒 기록 → 다시 보기]로 그동안 잘 지냈는지 관찰 카메라를 확인해 보세요', 3200)
+    else U.toast(`${SEASON.now().icon} 지금 소하동은 ${SEASON.now().label}이에요${SEASON.holiday() ? ` · ${SEASON.holiday()} 무렵` : ''}. [🎾 놀기 → 계절 이벤트]`, 2600)
     dog.lookAt(W.fpCam)
     fx.emote(dog.emoteAnchor, 'love')
     sandbox.on()
@@ -1647,6 +1707,20 @@
     }
   }
 
+  // 🌱 일생 모드 (js/life.js): 기본 모드와 따로 저장된다
+  async function startLife() {
+    resetAll()
+    HG.intro.dismiss()
+    player.enabled = true
+    $('controls').hidden = false
+    const r0 = U.RUN
+    const r = await LIFE.run()
+    if (r0 !== U.RUN) return
+    setS(null)
+    if (r === 'again') return startLife()
+    showTitle()
+  }
+
   // 타이틀 뒤 배경: 거실에 앉은 우리 강아지
   function titleScene() {
     resetWorld()
@@ -1676,7 +1750,8 @@
         intro,
         resumable: resumable ? { name: saved.dog.name, phase: phaseLabel(saved.phase) } : null,
         onStart: (choice) => {
-          if (choice === 'resume') start(load())
+          if (choice === 'life') startLife()
+          else if (choice === 'resume') start(load())
           else { try { localStorage.removeItem(SAVE) } catch (err) {} start(null) }
         },
       })
@@ -1691,6 +1766,7 @@
       <div class="tt-btns">
         ${resumable ? `<button type="button" class="btn btn-honey big" data-t="resume">▶ 이어하기 <small>${esc(saved.dog.name)} · ${phaseLabel(saved.phase)}</small></button>` : ''}
         <button type="button" class="btn ${resumable ? '' : 'btn-honey'} big" data-t="new">🐾 새로 시작하기</button>
+        <button type="button" class="btn big" data-t="life">🌱 일생 모드 <small>아기 강아지 → 노견</small></button>
       </div>
       <p class="tt-note">클릭 · Space로 대사 넘기기 · 숫자키로 선택 · 등장하는 훈련사는 가상의 인물이에요.</p>
     </div>`
@@ -1699,7 +1775,8 @@
       const b = e.target.closest('[data-t]')
       if (!b) return
       sfx.click()
-      if (b.dataset.t === 'resume') start(load())
+      if (b.dataset.t === 'life') startLife()
+      else if (b.dataset.t === 'resume') start(load())
       else { try { localStorage.removeItem(SAVE) } catch (err) {} start(null) }
     }
   }
@@ -1721,13 +1798,14 @@
     }
   })
   $('homeBtn').addEventListener('click', () => { sfx.click(); showTitle() })
+  $('dogBtn').addEventListener('click', () => { sfx.click(); DOGV.toggle() })
   const muteBtn = $('muteBtn')
   muteBtn.textContent = sfx.muted ? '🔇' : '🔊'
   muteBtn.addEventListener('click', () => { muteBtn.textContent = sfx.toggle() ? '🔇' : '🔊' })
 
   if (U.FAST) document.documentElement.classList.add('fast')
   // 자동 테스트 드라이버가 읽는 창구
-  window.HGFP = { get S() { return S }, get hint() { return U.chooseHint }, start, showTitle, sandbox, cast, player, observer: OBS, practice: PM }
+  window.HGFP = { get S() { return S }, get hint() { return U.chooseHint }, start, showTitle, startLife, sandbox, cast, player, observer: OBS, practice: PM, town: TOWN, season: SEASON, family: FAM, photo: PHOTO, life: LIFE, dogview: DOGV }
   // 첫 접속: 시네마틱 프롤로그 → 타이틀. ?skipintro 면 타이틀부터. 처음 화면 버튼으로 돌아올 때는 타이틀부터
   showTitle({ intro: !new URLSearchParams(location.search).has('skipintro') })
   // 개발용 화면 캡처 스크립트 (?devshot): 자유 교감 활동 화면을 바로 열어 멈춘다

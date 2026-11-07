@@ -26,6 +26,7 @@
     updaters: new Set(),
     tweens: new Set(),
     pickables: [],
+    foliage: [], // 계절에 따라 색이 바뀌는 나뭇잎 (js/season.js)
     location: 'house',
   }
 
@@ -456,6 +457,12 @@
   const doorOpen = () => W.doorHinge.rotation.y < -0.9
   // 반지름 r인 원이 (x,z)에 설 수 있는가
   function free(x, z, r = 0.24) {
+    // 동네 장소(반려견 놀이터·동물병원 등, js/three/town.js): 사각형 구역 + 장애물
+    const zone = W.zones && W.zones[W.location]
+    if (zone) {
+      if (!(x > zone.x0 + r && x < zone.x1 - r && z > zone.z0 + r && z < zone.z1 - r)) return false
+      return !(zone.obst || []).some(([x0, x1, z0, z1]) => x > x0 - r && x < x1 + r && z > z0 - r && z < z1 + r)
+    }
     if (W.location === 'park') {
       // 소하로 보도 위만 걸을 수 있다 (가로수·가로등 띠와 차도로는 내려가지 않는다)
       const w = W.streetInfo.walk
@@ -482,7 +489,16 @@
   function setLocation(loc) {
     W.location = loc
     const s = W.scene
-    if (loc === 'park') {
+    const pl = W.placeSky && W.placeSky[loc] // 동네 장소마다 하늘·안개·해 위치 (js/three/town.js)
+    if (pl) {
+      s.background.set(pl.bg)
+      s.fog.color.set(pl.fog)
+      s.fog.near = pl.near; s.fog.far = pl.far
+      W.sun.position.set(pl.sun[0], pl.sun[1], pl.sun[2])
+      W.sun.target.position.set(pl.at[0], pl.at[1], pl.at[2])
+      W.lamps.forEach((l) => (l.visible = false))
+      W.winLight.visible = false
+    } else if (loc === 'park') {
       s.background.set(0xbfe6fb)
       s.fog.color.set(0xd6effb)
       s.fog.near = 30; s.fog.far = 95

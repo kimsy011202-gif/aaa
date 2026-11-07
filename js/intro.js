@@ -214,6 +214,7 @@
           <div class="in-menu" hidden>
             ${resumable ? `<button type="button" class="btn btn-honey big" data-in="resume">▶ 이어하기 <small>${esc(resumable.name)} · ${esc(resumable.phase)}</small></button>` : ''}
             <button type="button" class="btn ${resumable ? '' : 'btn-honey'} big" data-in="new">🐾 새로 시작하기</button>
+            <button type="button" class="btn big" data-in="life">🌱 일생 모드 <small>아기 강아지 → 노견</small></button>
           </div>
         </div>`
     }
@@ -332,7 +333,7 @@
         this.ui.setMute(sfx.muted)
         return
       }
-      if (act === 'resume' || act === 'new') { sfx.click(); this.launch(act); return }
+      if (act === 'resume' || act === 'new' || act === 'life') { sfx.click(); this.launch(act); return }
       this.press()
     },
     onKey(e) {
@@ -353,10 +354,9 @@
       sfx.chime()
       sfx.bark(2, 1.1)
       sfx.bgm.start(1)
-      if (this.cfg.resumable) {
-        this.menuOpen = true
-        this.ui.showMenu()
-      } else this.launch('new')
+      // 메뉴: 이어하기 · 새로 시작하기 · 🌱 일생 모드
+      this.menuOpen = true
+      this.ui.showMenu()
     },
 
     /* ---------- Phase 3: 화이트아웃 → 인게임 ---------- */

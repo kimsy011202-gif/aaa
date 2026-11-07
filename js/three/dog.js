@@ -68,7 +68,8 @@
       this.breed = breedId
       const old = this.body
       if (old) this.root.remove(old)
-      const s = B.size
+      const s = B.size * (age === 'puppy' ? 0.74 : 1) // 아기 강아지는 작게
+      this.age = age
       this.size = s
       const legLen = B.short ? 0.09 : 0.14
       this.legLen = legLen
@@ -87,8 +88,9 @@
       mesh(capsule(0.1, 0.22, 4, 10), light, { rot: [Math.PI / 2, 0, 0], pos: [0, -0.04, -0.02], parent: body })
       // 목줄 + 스카프 + 리드줄 고리
       const collar = group({ name: 'collar', pos: [0, 0.16, 0.25], rot: [0.55, 0, 0], parent: body })
-      mesh(torus(0.095, 0.018, 8, 26), toon(0x3b78c8), { rot: [Math.PI / 2, 0, 0], parent: collar })
-      mesh(cone(0.09, 0.12, 3), toon(0x4b8fdc), { pos: [0, -0.07, 0.06], rot: [Math.PI, 0, 0], scale: [1.3, 1, 0.5], parent: collar })
+      this.collar = collar
+      this.band = mesh(torus(0.095, 0.018, 8, 26), toon(0x3b78c8), { rot: [Math.PI / 2, 0, 0], parent: collar })
+      this.scarf = mesh(cone(0.09, 0.12, 3), toon(0x4b8fdc), { pos: [0, -0.07, 0.06], rot: [Math.PI, 0, 0], scale: [1.3, 1, 0.5], parent: collar })
       this.ring = mesh(torus(0.022, 0.006, 6, 12), toon(0xd9b36a), { pos: [0, 0.02, -0.1], parent: collar })
 
       // 머리
@@ -160,6 +162,8 @@
       // 감정 표현이 뜰 머리 위 기준점
       this.emoteAnchor = group({ pos: [0, 0.42, 0.05], parent: head })
       this.headHit = head
+      if (age === 'puppy') head.scale.setScalar(1.12) // 아기 강아지는 머리가 상대적으로 크다
+      if (this.styleFn) this.styleFn(this) // 꾸미기(목줄 색·액세서리)를 다시 입힌다 (js/photo.js)
       this.cur = null
     }
 

@@ -121,17 +121,19 @@
     const t = group({ pos: [x, 0, z], parent })
     mesh(cyl(0.1 * s, 0.16 * s, 2.6 * s, 10), trunk, { pos: [0, 1.3 * s, 0], parent: t })
     const c = [0xd9c84a, 0xcbd34c, 0x9cc85a][Math.floor(r() * 3)]
-    mesh(sphere(1, 14, 10), toon(c), { pos: [0, 3.6 * s, 0], scale: [0.95 * s, 1.7 * s, 0.95 * s], parent: t })
-    mesh(sphere(1, 12, 8), toon(c), { pos: [0.3 * s, 2.8 * s, 0.15 * s], scale: [0.65 * s, 0.8 * s, 0.65 * s], parent: t })
+    const m1 = mesh(sphere(1, 14, 10), toon(c), { pos: [0, 3.6 * s, 0], scale: [0.95 * s, 1.7 * s, 0.95 * s], parent: t })
+    const m2 = mesh(sphere(1, 12, 8), toon(c), { pos: [0.3 * s, 2.8 * s, 0.15 * s], scale: [0.65 * s, 0.8 * s, 0.65 * s], parent: t })
+    if (HG.world && HG.world.foliage) HG.world.foliage.push({ kind: 'ginkgo', base: c, meshes: [m1, m2] })
     return t
   }
   function zelkova(parent, x, z, s, r) {
     const t = group({ pos: [x, 0, z], parent })
     mesh(cyl(0.16 * s, 0.24 * s, 1.9 * s, 10), trunk, { pos: [0, 0.95 * s, 0], parent: t })
     const c = [0x6fb35a, 0x7cc46b, 0x62a850][Math.floor(r() * 3)]
-    mesh(sphere(1, 14, 10), toon(c), { pos: [0, 2.9 * s, 0], scale: [1.5 * s, 0.95 * s, 1.5 * s], parent: t })
-    mesh(sphere(1, 12, 8), toon(c), { pos: [0.9 * s, 2.5 * s, 0.3 * s], scale: [0.95 * s, 0.7 * s, 0.95 * s], parent: t })
-    mesh(sphere(1, 12, 8), toon(c), { pos: [-0.85 * s, 2.6 * s, -0.35 * s], scale: [0.9 * s, 0.7 * s, 0.9 * s], parent: t })
+    const z1 = mesh(sphere(1, 14, 10), toon(c), { pos: [0, 2.9 * s, 0], scale: [1.5 * s, 0.95 * s, 1.5 * s], parent: t })
+    const z2 = mesh(sphere(1, 12, 8), toon(c), { pos: [0.9 * s, 2.5 * s, 0.3 * s], scale: [0.95 * s, 0.7 * s, 0.95 * s], parent: t })
+    const z3 = mesh(sphere(1, 12, 8), toon(c), { pos: [-0.85 * s, 2.6 * s, -0.35 * s], scale: [0.9 * s, 0.7 * s, 0.9 * s], parent: t })
+    if (HG.world && HG.world.foliage) HG.world.foliage.push({ kind: 'zelkova', base: c, meshes: [z1, z2, z3] })
     return t
   }
   function car(parent, color) {

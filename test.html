@@ -24,6 +24,8 @@
 <script src="js/core/data.js"></script>
 <script src="js/core/rules.js"></script>
 <script src="js/director.js"></script>
+<script src="js/season.js"></script>
+<script src="js/family.js"></script>
 <script>
   const D = HG.data
   const R = HG.rules
@@ -121,6 +123,18 @@
     ok(Object.values(D.BREEDS).every((b) => b.energy && b.sens && b.alone && b.trait), '견종 8종 모두 성향(활동량·경계심·혼자 있기)과 설명이 있음')
     ok(D.FAQ.length >= 12 && D.FAQ.every((x) => x.q && x.a), `훈련사 Q&A ${D.FAQ.length}개`)
     ok(PIDS.every((id) => D.RECHECK[id] && D.CAMS.some((cm) => cm.id === D.RECHECK[id].cam) && D.PROBLEMS[id].cctv.some((b) => b.secondary && typeof DR.ACTS[b.act] === 'function')), '다시 보기: 문제 7종 모두 좋은 장면·대표 장면이 있음')
+  }
+
+  /* ---------- 1-5. 계절 · 가족 ---------- */
+  {
+    const so = HG.Season.seasonOf
+    const cases = [[0, 10, 'winter'], [3, 1, 'spring'], [5, 25, 'monsoon'], [6, 5, 'monsoon'], [7, 15, 'summer'], [9, 1, 'autumn'], [11, 24, 'winter']]
+    const bad = cases.filter(([m, d, want]) => so(new Date(2026, m, d)) !== want)
+    ok(!bad.length, `계절: 날짜 → 봄·여름·장마·가을·겨울 ${bad.map((b) => b.join('/')).join(', ')}`)
+    ok(HG.Season.holidayOf(new Date(2026, 8, 20)) === '추석' && HG.Season.holidayOf(new Date(2026, 0, 20)) === '설' && HG.Season.holidayOf(new Date(2026, 4, 5)) === null, '계절: 명절 시즌(설·추석 무렵)')
+    ok(Object.values(HG.Season.EVENTS).every((e) => e.options.filter((o) => o.ok).length === 1 && e.options.every((o) => o.tip)), `계절 이벤트 ${Object.keys(HG.Season.EVENTS).length}종: 정답 하나 + 해설`)
+    const FR = HG.Family.RULES, FE = HG.Family.EVENTS
+    ok(FR.length === 5 && FE.every((e) => FR.some((r) => r.id === e.rule) && e.options.filter((o) => o.ok).length === 1), `가족: 규칙 ${FR.length}개 · 돌발 상황 ${FE.length}개 (정답 하나씩, 규칙과 연결)`)
   }
 
   /* ---------- 2. 설문 → 심각도 · 숙제 기간 ---------- */
@@ -394,6 +408,8 @@
             else if (want === 'toss') keyF('t')
             else if (want === 'go') { pp.x += (dx / d) * 0.04; pp.z += (dz / d) * 0.04 }
             else if (want === 'back') { pp.x -= (dx / d) * 0.08; pp.z -= (dz / d) * 0.08 }
+            else if (want === 'shoot') { const b = sk.querySelector('[data-in=shoot]'); if (b) b.click() }
+            else if (want === 'close') { const b = sk.querySelector('[data-in=close]'); if (b) b.click() }
           }
           const pumpX = (cond, ms = 90000) => new Promise((r) => {
             const t0 = Date.now()
@@ -408,7 +424,7 @@
             }
             go()
           })
-          const idle = () => doc.querySelector('#skill').hidden && !doc.querySelector('#dialog.waiting') && !doc.querySelector('#choices.show')
+          const idle = () => doc.querySelector('#skill').hidden && !doc.querySelector('#dialog.waiting') && !doc.querySelector('#choices.show') && !fw.HGFP.sandbox.busy
           ok(doc.querySelectorAll('#actions .dock-daily .dd').length === 3 && fw.HGFP.S.daily && fw.HGFP.S.daily.picks.length === 3, `자유 교감: 오늘의 미션 3개 (${fw.HGFP.S.daily && fw.HGFP.S.daily.picks.join(', ')})`)
           // 훈련사 Q&A: 질문 하나 하고 "괜찮아요"
           doc.querySelector('#actions [data-act=faq]').click()
@@ -453,15 +469,115 @@
           ok(await pumpX(() => (fun().mission || 0) > 0 && idle()), '자유 교감: 펫티켓 산책 미션 완료')
           ok(fw.HGFP.S.mission && fw.HGFP.S.mission.last === 4, `펫티켓: 4개 상황 모두 정답 (${fw.HGFP.S.mission && fw.HGFP.S.mission.last})`)
           doc.querySelector('#actions [data-act=walk]').click()
-          await pumpX(() => fw.HGFP.sandbox.mode === 'house' && idle(), 20000)
+          ok(await pumpX(() => fw.HGFP.sandbox.mode === 'house' && idle(), 30000), '산책에서 집으로')
           doc.querySelector('#actions [data-act=report]').click()
           ok(!!doc.querySelector('.panel.report-view .rp-row') && !!doc.querySelector('.panel.report-view .rp-badges li'), '자유 교감: 변화 리포트 (배운 개인기·외출 단계 배지)')
           doc.querySelector('[data-cert=close]').click()
           doc.querySelector('#actions [data-act=album]').click()
           ok(!!doc.querySelector('.panel.album-view .al-grid'), '자유 교감: 성장 앨범')
           doc.querySelector('[data-cert=close]').click()
+
+          /* ---- 꾸미기 · 포토 모드 · 공유 카드 ---- */
+          const S3 = () => fw.HGFP.S
+          doc.querySelector('#actions [data-act=dress]').click()
+          ok(await pumpX(() => doc.querySelector('.panel.dress-view'), 8000), '꾸미기 패널')
+          doc.querySelector('[data-acc=hat]').click()
+          doc.querySelector('[data-collar=red]').click()
+          doc.querySelector('[data-tag]').click()
+          const dg = fw.HGFP.cast.dog
+          ok(!!dg.acc && !!dg.tagG && S3().style.acc === 'hat' && S3().style.collar === 'red', '꾸미기: 고깔모자·빨간 목줄·이름표가 강아지에 입혀짐')
+          doc.querySelector('[data-ph=done]').click()
+          ok(await pumpX(() => (fun().dress || 0) > 0 && idle()), '꾸미기 완료')
+          const ph0 = fun().photo || 0
+          doc.querySelector('#actions [data-act=photo]').click()
+          ok(await pumpX(() => (fun().photo || 0) > ph0 && idle()), '포토 모드: 프레임·스티커 사진 찍고 닫기')
+          doc.querySelector('#actions [data-act=card]').click()
+          ok(await pumpX(() => doc.querySelector('.panel.card-view .sc-img'), 8000), '공유 카드 이미지 만들기')
+          doc.querySelector('[data-cert=close]').click()
+
+          /* ---- 계절 이벤트 · 가족 ---- */
+          doc.querySelector('#actions [data-act=season]').click()
+          ok(await pumpX(() => (fun().season || 0) > 0 && idle()), `계절 이벤트 (${fw.HGFP.season.now().label})`)
+          doc.querySelector('#actions [data-act=family]').click()
+          ok(await pumpX(() => doc.querySelector('.panel.family-view'), 8000), '가족 규칙 보드')
+          doc.querySelector('[data-rule=word]').click()
+          doc.querySelector('[data-rule=hug]').click()
+          doc.querySelector('[data-fm=done]').click()
+          ok(await pumpX(() => (fun().family || 0) > 0 && idle()) && S3().family.rules.length >= 2, `가족 회의: 규칙 ${S3().family && S3().family.rules.length}개`)
+          doc.querySelector('#actions [data-act=famev]').click()
+          ok(await pumpX(() => (fun().famev || 0) > 0 && idle()), '가족 돌발 상황')
+          ok(fw.HGFP.family.gm.root.visible, '거실에 할머니가 있음')
+
+          /* ---- 강아지 시점 ---- */
+          doc.querySelector('#dogBtn').click()
+          await pumpX(() => false, 600)
+          ok(doc.querySelector('#app').classList.contains('dogview-on') && !doc.querySelector('.dogview').hidden && doc.querySelector('.dv-think').textContent.length > 2, '강아지 시점: 눈높이 카메라 + 속마음 말풍선')
+          doc.querySelector('#dogBtn').click()
+          ok(!doc.querySelector('#app').classList.contains('dogview-on'), '강아지 시점 끄기')
+
+          /* ---- 동네 지도: 엘리베이터 홀 · 반려견 놀이터 · 동물병원 ---- */
+          const goPlace = async (label) => {
+            doc.querySelector('#actions [data-act=map]').click()
+            await new Promise((r) => {
+              const t0 = Date.now()
+              const go = () => {
+                const b = [...doc.querySelectorAll('#choices.show button')].find((x) => x.textContent.includes(label))
+                if (b) { b.click(); return r() }
+                if (Date.now() - t0 > 8000) return r()
+                setTimeout(go, 40)
+              }
+              go()
+            })
+          }
+          for (const [label, mode, act, check] of [
+            ['엘리베이터 홀', 'hall', 'neighbor', () => (fun().neighbor || 0) > 0],
+            ['반려견 놀이터', 'dogpark', 'playread', () => (fun().playread || 0) > 0],
+            ['반려견 놀이터', 'dogpark', 'recall', () => (fun().recall || 0) > 0],
+            ['동물병원', 'vet', 'vetcare', () => (fun().vetcare || 0) > 0],
+          ]) {
+            if (fw.HGFP.sandbox.mode !== mode) {
+              await goPlace(label)
+              ok(await pumpX(() => fw.HGFP.sandbox.mode === mode && doc.querySelector(`#actions [data-act=${act}]`) && idle(), 20000), `동네 지도 → ${label}`)
+            }
+            doc.querySelector(`#actions [data-act=${act}]`).click()
+            ok(await pumpX(() => check() && idle()), `${label}: ${act} 완료`)
+          }
+          ok(S3().vet && S3().vet.best >= 1, `동물병원: 진료대 ${S3().vet && S3().vet.best}단계까지`)
+          doc.querySelector('#actions [data-act=walk]').click()
+          ok(await pumpX(() => fw.HGFP.sandbox.mode === 'house' && idle(), 20000), '집으로 돌아오기')
         }
         ok(!errors.length, `자유 교감 다시 하기: 콘솔 오류 없음 ${errors.slice(0, 3).join(' | ')}`)
+
+        /* ---- 🌱 일생 모드: 아기 강아지 → 사춘기 → 성견 → 노견 → 엔딩 ---- */
+        {
+          const fw2 = frame.contentWindow, d2 = frame.contentDocument
+          fw2.localStorage.removeItem('hg.3d.life.v1')
+          const main = fw2.localStorage.getItem('hg.3d.v1')
+          fw2.HGFP.startLife()
+          const t0 = Date.now()
+          const ended = await new Promise((r) => {
+            const go = () => {
+              if (d2.querySelector('.panel.life-end')) return r(true)
+              if (Date.now() - t0 > 240000) return r(false)
+              const st = d2.querySelector('.panel.life-setup')
+              if (st) { d2.querySelector('#lfName').value = '콩콩'; const bb = d2.querySelector('[data-lbreed=corgi]'); if (bb && !bb.classList.contains('on')) { bb.click(); return setTimeout(go, 60) } d2.querySelector('#lfName').value = '콩콩'; d2.querySelector('[data-life=go]').click() }
+              if (d2.querySelector('#dialog.waiting')) d2.querySelector('#dlgBox').click()
+              const bs = [...d2.querySelectorAll('#choices.show button')]
+              if (bs.length) bs[Math.max(0, fw2.HGFP.hint)].click()
+              setTimeout(go, 50)
+            }
+            go()
+          })
+          ok(ended, '일생 모드: 아기 강아지 → 사춘기 → 성견 → 노견 → 엔딩까지')
+          const LS = fw2.HGFP.life.state
+          ok(LS && LS.done.join() === 'puppy,teen,adult,senior' && LS.dog.name === '콩콩' && LS.dog.breed === 'corgi', `일생 모드: 네 시기 기록 (${LS && LS.done.join('→')})`)
+          ok(LS && LS.score >= 85 && LS.routine.balance === 3 && Object.values(LS.social).every((v) => v === 'good'), `일생 모드: 정답만 고르면 최고 점수 (${LS && LS.score})`)
+          ok(LS && LS.photos.length === 4 && d2.querySelectorAll('.panel.life-end .lf-photos figure').length === 4, '일생 모드: 시기별 사진 4장으로 돌아보기')
+          ok(fw2.localStorage.getItem('hg.3d.v1') === main, '일생 모드는 기본 모드 저장을 건드리지 않음')
+          const tb = d2.querySelector('[data-life=title]')
+          if (tb) tb.click()
+          ok(!errors.length, `일생 모드: 콘솔 오류 없음 ${errors.slice(0, 3).join(' | ')}`)
+        }
       }
       if (res !== 'done') break
     }
