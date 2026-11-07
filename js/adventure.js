@@ -832,6 +832,98 @@
       return z
     }
 
+    /* =========================================================
+       🏥 동물병원 건강검진 (진찰받기)
+       ========================================================= */
+    const Vt = (x, z) => V(VET.x + x, VET.z + z)
+    const EXAM = [
+      { id: 'scale', icon: '⚖️', label: '체중 재기', go: async () => { dog.root.position.y = 0; dog.setPose('stand', 'curious'); await hold(dog.moveTo(Vt(-1.9, 0.4), { max: 0.8 })); dog.setPose('sit', 'calm') } },
+      { id: 'steth', icon: '🩺', label: '심장·폐 소리 듣기', go: async (v) => { dog.place(VET.x + 0.9, VET.z - 1.2, Math.PI / 2); dog.root.position.y = 0.86; dog.setPose('stand', 'calm'); if (v) { v.walkTo(Vt(1.6, -1.2), { max: 0.7 }); v.lookAt(dog.head) } await wait(0.5); sfx.heart(); await wait(1.0) } },
+      { id: 'eye', icon: '👁', label: '눈·귀 들여다보기', go: async (v) => { if (v) v.setPose('palm'); dog.lookAt(v ? v.head : null); await wait(0.8) } },
+      { id: 'mouth', icon: '🦷', label: '입 벌려 이빨 보기', go: async () => { dog.setPose('stand', 'calm'); dog.jaw.rotation.x = 0.3; await wait(0.8); dog.jaw.rotation.x = 0 } },
+      { id: 'belly', icon: '🤲', label: '배·다리 관절 만져 보기', go: async (v) => { if (v) v.setPose('reach'); await wait(0.8) } },
+      { id: 'shot', icon: '💉', label: '예방접종 주사', go: async (v) => { if (v) v.setPose('palm'); await wait(0.4); emo('❗', { particles: false }); await wait(0.5) } },
+    ]
+    async function vetexam() {
+      const s = S()
+      const b = bodyInit()
+      const v = ctx.town && ctx.town.vet
+      const practiced = s.vet && s.vet.best >= 3 // 🩺 진료대 연습을 해 두었나
+      const k = (HG.data.BREEDS[s.dog.breed] || {}).sens || 1
+      let stress = (practiced ? 0.4 : 1.4) * k, gentle = 0, forced = 0, skipped = 0
+      W.placePlayer(Vt(-1.2, 2.55), new T.Vector3(VET.x + 0.6, 0.7, VET.z - 1.2))
+      dog.place(VET.x - 0.9, VET.z + 1.2, Math.PI).setPose('sit', practiced ? 'calm' : 'anxious')
+      if (v) v.show(true).place(VET.x + 2.0, VET.z - 1.3, -Math.PI / 2).setPose('idle').setMood('warm')
+      await line(`🏥 오늘은 1년에 한 번 하는 건강검진 날이에요. ${practiced ? '진료대 연습을 해 둔 덕분에 {name:이/가} 진료실 냄새에도 꼬리를 살랑거려요.' : '{name:이/가} 진료실 냄새에 몸을 낮추고 떨어요. 평소 🩺 진료대 연습을 해 두면 훨씬 편해져요.'}`, 'vet')
+      // 문진: 집에서의 모습은 보호자만 안다
+      let score = 0
+      const q1 = await ask('🩺 "요즘 집에서는 어땠어요?" 어떻게 대답할까요?', [
+        { ok: true, text: '밥·물 먹는 양, 배변, 산책 때 모습이 언제부터 어떻게 달라졌는지 말하고, 찍어 둔 사진·영상도 보여 준다', tip: '집에서의 모습은 보호자만 알아요. "언제부터, 얼마나 자주"를 말해 주면 진찰에 큰 도움이 돼요.' },
+        { text: '"괜찮아요, 별일 없어요" 하고 넘어간다', tip: '사소해 보이는 변화도 중요한 단서일 수 있어요. 메모해 두었다가 말해 주세요.' },
+        { text: '인터넷에서 찾아본 병 이름부터 말한다', tip: '병 이름보다 본 그대로(무엇을, 언제부터, 얼마나 자주)를 말하는 게 정확해요.' },
+      ], 'vet')
+      if (q1.ok) score++
+      const q2 = await ask('🦻 "혹시 귀를 긁거나 머리를 자주 털진 않아요?"', [
+        { ok: true, text: '"네, 며칠 전부터 오른쪽 귀를 자주 긁어요"라고 본 그대로 말한다', tip: '좋아요! 구체적으로 말해 주시면 어디를 자세히 볼지 알 수 있어요.' },
+        { text: '혼날까 봐 "아니요"라고 한다', tip: '숨길 필요 없어요. 보호자 탓이 아니라, 함께 원인을 찾는 거예요.' },
+        { text: '잘 모르니 대답하지 않는다', tip: '모르면 "잘 못 봤어요"라고 말해도 돼요. 다음부터 지켜보면 돼요.' },
+      ], 'vet')
+      const earTold = q2.ok
+      if (q2.ok) score++
+      // 진찰: 수의사가 볼 때 보호자는 간식으로 집중시키고 부드럽게 곁에 있어 준다
+      const done = []
+      for (const st of EXAM) {
+        const lv = R.ladderLevel(stress)
+        panel(`🏥 ${st.icon} ${st.label}`, `<div class="sk-fb">지금 {name}: ${R.LADDER[lv].icon} ${esc(R.LADDER[lv].label)} · 수의사가 ${esc(st.label)}를 해요. 어떻게 도울까요?</div><div class="sk-dots">${EXAM.map((x) => `<i class="${done.includes(x.id) ? 'hit' : ''}"></i>`).join('')}</div><div class="sk-btns">${btn('treat', '🦴 간식으로 집중시키고 부드럽게 곁에 있기 <kbd>1</kbd>', 'big')}${btn('hold', '💪 움직이지 못하게 꽉 누르기 <kbd>2</kbd>')}${btn('away', '🙈 무서워하니 이번 검사는 빼 달라고 하기 <kbd>3</kbd>')}</div>`.replace('{name}', esc(F('{name}'))), 'tap:treat')
+        const c = await tap()
+        closePanel()
+        if (c === 'away') { skipped++; sfx.bad(); await line(`🩺 ${st.label}를 건너뛰었어요. 무서워하면 잠깐 쉬었다가 다시 해도 괜찮아요. 꼭 필요한 검사는 미루기보다 천천히 해요.`, 'vet'); continue }
+        if (c === 'hold') { forced++; stress += 1.6 * k; sfx.bad(); emo('anxious'); dog.growl() } else { gentle++; stress = Math.max(0, stress - 0.35); hands.setPose('treat'); sfx.crunch(); emo('love', { particles: false }) }
+        await st.go(v)
+        hands.setPose('rest')
+        if (R.ladderLevel(stress) >= 3) { dog.setPose('crouch', 'anxious'); dog.lick() }
+        done.push(st.id)
+        await wait(0.3)
+      }
+      if (v) v.setPose('idle').lookAt(null)
+      dog.root.position.y = 0
+      dog.place(VET.x - 0.9, VET.z + 1.2, Math.PI).setPose('sit', stress < 2.5 ? 'happy' : 'anxious').lookAt(W.fpCam)
+      // 진찰 결과 (게임 속 상태로 만든다)
+      const kg = R.dogKg(s.dog.breed, age(), b.girth)
+      const bcsN = R.bcsOf(b.girth)
+      const teethOk = s.coop && s.coop.done && s.coop.done.includes('teeth')
+      const senior = age() === 'senior'
+      const has = (id) => done.includes(id)
+      const rows = [
+        ['⚖️ 체중', has('scale') ? `${kg}kg · BCS ${bcsN} (${R.bcsLabel(bcsN)})${bcsN >= 6 ? ' → 간식을 하루 열량의 10% 안으로' : ''}` : '다음에 재기'],
+        ['🩺 심장·폐', has('steth') ? '깨끗한 소리, 정상이에요' : '다음에 듣기'],
+        ['👁 눈', has('eye') ? '맑아요' : '다음에 보기'],
+        ['👂 귀', has('eye') ? `오른쪽 귀 안쪽이 조금 빨개요 → 귀 세정제 처방, 1주 뒤 다시 보기${earTold ? ' (말씀해 주셔서 바로 찾았어요)' : ''}` : '다음에 보기'],
+        ['🦷 이빨', has('mouth') ? (teethOk ? '깨끗해요! 양치 연습 덕분이에요' : '어금니에 치석이 조금 → 🤝 협력 케어로 양치 연습') : '다음에 보기'],
+        ['🦴 관절', has('belly') ? (senior ? '뒷다리가 살짝 뻣뻣해요 → 미끄럼 방지 매트, 6개월 뒤 다시 검진' : '튼튼해요') : '다음에 보기'],
+        ['💉 예방접종', has('shot') ? '완료 → 오늘은 목욕·심한 운동을 쉬고, 붓기·구토·기운 없음이 보이면 바로 연락' : '다음에 맞기'],
+      ]
+      score += gentle
+      const max = 2 + EXAM.length
+      const next = senior ? '6개월 뒤' : '1년 뒤'
+      const rec = { t: Date.now(), kg, bcs: bcsN, score, max, forced, skipped, calm: stress < 2.5 }
+      s.checkups = (s.checkups || []).concat([rec]).slice(-10)
+      save()
+      fun('vetexam')
+      sfx.fanfare()
+      const d = new Date()
+      const p = U.showPanel('grade-card great health-view', `<div class="gc-head">📘 ${esc(F('{name}'))}의 건강 수첩</div>
+        <p class="rp-sub">${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}. 건강검진 · 다음 검진 ${next}</p>
+        <ul class="hv-list">${rows.map(([a, t]) => `<li><b>${a}</b><span>${esc(t)}</span></li>`).join('')}</ul>
+        <p class="rp-fun">🐾 진찰 점수 ${score}/${max}${forced ? ` · 꽉 누른 횟수 ${forced}번` : ''}${skipped ? ` · 건너뛴 검사 ${skipped}개` : ''}</p>
+        <p class="rp-note">게임 속 진찰 결과예요. 실제 건강 상태는 꼭 동물병원에서 확인해 주세요. 나이 든 강아지는 더 자주(보통 6개월마다) 검진을 권해요.</p>
+        <button type="button" class="btn btn-honey" data-cert="close">닫기</button>`)
+      await U.gate((ok) => { p.onclick = (e) => { if (e.target.closest('[data-cert=close]')) { p.onclick = null; ok() } } })
+      U.hidePanel()
+      await line(forced ? '🩺 꽉 누르면 다음 진료가 더 무서워져요. 간식과 칭찬으로 곁에 있어 주는 게 강아지에게 가장 큰 힘이에요.' : `🩺 ${stress < 2.5 ? '편안하게 잘 받았어요! 이렇게 좋은 기억이 쌓이면 병원이 무섭지 않아요.' : '조금 긴장했지만 잘 해냈어요. 평소 진료대 연습을 해 두면 더 편해져요.'} 수첩은 기록에 남겨 둘게요.`, 'vet')
+      return score
+    }
+
     /* ---------- 장소 · 버튼 ---------- */
     const PLACES = [{ id: 'station', icon: '🚉', label: '동네 기차역', sub: '반려견 동반 여행 · 승차 규정' }]
     const ACTIONS = {
@@ -849,7 +941,7 @@
         { id: 'nosetrial', tab: 'train', icon: '🏅', label: '노즈워크 대회', small: '알림 신호 읽기' },
         { id: 'agility', tab: 'train', icon: '🏃', label: '어질리티', small: '허들·터널' },
       ],
-      vet: [{ id: 'bcs', tab: 'learn', icon: '⚖️', label: '체형 점수', small: 'BCS · 몸무게' }],
+      vet: [{ id: 'vetexam', tab: 'train', icon: '🩺', label: '건강검진', small: '문진·진찰·접종' }, { id: 'bcs', tab: 'learn', icon: '⚖️', label: '체형 점수', small: 'BCS · 몸무게' }],
       station: [{ id: 'trip', tab: 'train', icon: '🚄', label: '여행 떠나기', small: '규정 · 객실 · 숙소' }],
     }
     function enter(id) {
@@ -878,6 +970,7 @@
         s.trips ? `<li>🚄 여행 <b>${s.trips.n}번</b> · 최고 ${s.trips.best}점</li>` : '',
         s.aid ? `<li>🩹 응급 상황 <b>${s.aid.best}/${s.aid.total}</b></li>` : '',
         s.gobag ? `<li>🎒 비상 가방 <b>${s.gobag.ok ? '완벽' : s.gobag.hit + '/6'}</b>${s.evac ? ` · 🚨 대피 ${s.evac.best}초` : ''}</li>` : s.evac ? `<li>🚨 대피 연습 <b>${s.evac.best}초</b></li>` : '',
+        s.checkups && s.checkups.length ? `<li>📘 건강검진 <b>${s.checkups.length}번</b> · 최근 ${s.checkups[s.checkups.length - 1].score}/${s.checkups[s.checkups.length - 1].max}점</li>` : '',
         s.coop ? `<li>🤝 협력 케어 <b>${s.coop.best}/${CARE.length}</b></li>` : '',
         b && b.log && b.log.length ? `<li>⚖️ 체형 <b>BCS ${R.bcsOf(b.girth)}</b> · ${R.bcsLabel(R.bcsOf(b.girth))}</li>` : '',
       ].join('')
@@ -885,7 +978,7 @@
 
     return {
       PLACES, ACTIONS, enter, leave, treat, applyBody, bodyInit, badgesHTML, carrier, station: ST,
-      run: { rally, nosetrial, agility, carrier: carrierTrain, trip, firstaid, gobag, evac, coop, bcs, diet },
+      run: { rally, nosetrial, agility, carrier: carrierTrain, trip, firstaid, gobag, evac, coop, bcs, diet, vetexam },
       label: (id) => (PLACES.find((p) => p.id === id) || {}).label,
       _bars: bars,
     }

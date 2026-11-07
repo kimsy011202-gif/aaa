@@ -181,6 +181,7 @@
         if (i === 1) m.scale.set(s0.x * g, s0.y * (1 + (g - 1) * 0.5), s0.z)
         else m.scale.set(s0.x * g, s0.y, s0.z * (1 + (g - 1) * 0.7))
       })
+      if (this.outfit) this.outfit.scale.set(g, 1 + (g - 1) * 0.6, 1) // 입은 옷도 같이
       return this
     }
     setBreed(breedId, age) {

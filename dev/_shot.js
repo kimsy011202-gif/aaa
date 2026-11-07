@@ -12,6 +12,7 @@
   S.phase = 'done'
   S.g = { progress: 88, bond: 82, stress: 22 }
   S.result = R.evaluate(S)
+  if (Q.get('outfit')) S.style = { collar: 'red', acc: 'none', tag: true, outfit: Q.get('outfit') }
   if (Q.get('cond')) S.cond = { energy: 50, bored: 85, at: Date.now() - 3 * 3.6e6 }
   if (Q.get('hw')) { S.phase = 'homework' }
   w.localStorage.setItem('hg.3d.v1', JSON.stringify(S))

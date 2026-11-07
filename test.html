@@ -502,7 +502,9 @@
           doc.querySelector('[data-acc=hat]').click()
           doc.querySelector('[data-collar=red]').click()
           doc.querySelector('[data-tag]').click()
+          doc.querySelector('[data-outfit=hoodie]').click()
           const dg = fw.HGFP.cast.dog
+          ok(!!dg.outfit && dg.outfit.parent === dg.body && S3().style.outfit === 'hoodie' && doc.querySelectorAll('[data-outfit]').length === 6, '옷 입히기: 후드티가 몸통에 입혀짐 (옷 6종)')
           ok(!!dg.acc && !!dg.tagG && S3().style.acc === 'hat' && S3().style.collar === 'red', '꾸미기: 고깔모자·빨간 목줄·이름표가 강아지에 입혀짐')
           doc.querySelector('[data-ph=done]').click()
           ok(await pumpX(() => (fun().dress || 0) > 0 && idle()), '꾸미기 완료')
@@ -565,6 +567,7 @@
           ok(await pumpX(() => fw.HGFP.sandbox.mode === 'house' && idle(), 20000), '집으로 돌아오기')
 
           /* ---- 더 넓은 소하동: 정답(힌트)을 고르며 도그 스포츠 · 여행 · 응급 · 재난 대비 · 협력 케어 · 체형 ---- */
+          const hp = {}
           const pumpH = (cond, ms = 120000) => new Promise((r) => {
             const t0 = Date.now()
             const go = () => {
@@ -573,6 +576,8 @@
               if (doc.querySelector('#dialog.waiting')) doc.querySelector('#dlgBox').click()
               const bs = [...doc.querySelectorAll('#choices.show button')]
               if (bs.length) bs[Math.max(0, fw.HGFP.hint)].click()
+              const hc = doc.querySelector('.panel.health-view [data-cert=close]')
+              if (hc) { hp.seen = doc.querySelector('.panel.health-view').textContent; hc.click() }
               drive()
               setTimeout(go, 40)
             }
@@ -601,6 +606,10 @@
           ok(S3().aid && S3().aid.best === S3().aid.total && S3().aid.total === 5, `응급 상황: ${S3().aid && S3().aid.best}/${S3().aid && S3().aid.total} 알아차림`)
           await runAct('bcs', () => (fun().bcs || 0) > 0, '⚖️ 체형 점수(BCS)')
           ok(S3().body.right === 1 && S3().body.log.length >= 1, `체형 점수: 맞게 평가 (BCS ${S3().body.log && S3().body.log.length && S3().body.log.slice(-1)[0].bcs})`)
+          await runAct('vetexam', () => (fun().vetexam || 0) > 0, '🩺 동물병원 건강검진')
+          const ck = S3().checkups && S3().checkups.slice(-1)[0]
+          ok(ck && ck.score === ck.max && ck.forced === 0 && hp.seen && hp.seen.includes('건강 수첩') && hp.seen.includes('예방접종') && hp.seen.includes('깨끗해요! 양치'), `건강검진: ${ck && ck.score}/${ck && ck.max}점 · 건강 수첩(양치 연습 반영)`)
+          ok(Math.abs(fw.HGFP.cast.dog.outfit.scale.x - S3().body.girth) < 1e-6, '옷 입히기: 체형이 바뀌면 옷도 같이 줄어듦')
           for (const [label, mode, list] of [
             ['반려견 놀이터', 'dogpark', [['rally', 'rally', 70, '🪧 랠리 대회'], ['nosetrial', 'nose', 30, '🏅 노즈워크 대회'], ['agility', 'agility', 50, '🏃 어질리티']]],
             ['동네 기차역', 'station', [['trip', null, 0, '🚄 반려견 동반 여행']]],

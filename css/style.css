@@ -761,9 +761,15 @@ kbd { font-family: var(--font-body); font-size: 0.72em; padding: 1px 6px; border
 .sk-btns.bag { max-width: 560px; margin-left: auto; margin-right: auto; }
 .sk-btns.bag button { font-size: 14px; min-height: 40px; padding: 4px 12px; }
 .sk-btns button.on { background: #e6f6ec; border-color: var(--mint-deep); box-shadow: 0 4px 0 var(--mint-deep); }
+.hv-list { list-style: none; margin: 8px 0; padding: 0; text-align: left; }
+.hv-list li { display: flex; gap: 10px; padding: 6px 4px; border-bottom: 1px dashed #e2cfb0; font-size: 14px; }
+.hv-list li b { flex: 0 0 92px; }
 .ev-time { position: relative; height: 22px; margin: 4px auto 6px; max-width: 360px; border-radius: 999px; background: #f3e1e1; overflow: hidden; }
 .ev-time i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #e24a3a, #f5a25a); transition: width 0.3s; }
 .ev-time b { position: relative; display: block; text-align: center; font-size: 13px; line-height: 22px; color: #4a1a10; }
 #app.alarm::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 5; box-shadow: inset 0 0 0 6px rgba(226, 74, 58, 0.85), inset 0 0 80px rgba(226, 74, 58, 0.45); animation: alarmPulse 0.9s steps(2) infinite; }
 @keyframes alarmPulse { 50% { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) { #app.alarm::after { animation: none; } }
+
+/* 실습 패널이 떠 있을 땐 위쪽 안내 칩을 숨겨 패널 제목을 가리지 않게 */
+body:has(#skill:not([hidden])) #hint { display: none; }

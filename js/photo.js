@@ -10,6 +10,22 @@
 
   const COLLARS = [['blue', '파랑', 0x3b78c8, 0x4b8fdc], ['red', '빨강', 0xd8453a, 0xe86a55], ['green', '초록', 0x3fa66a, 0x5cc488], ['pink', '분홍', 0xe678a6, 0xf39cc0], ['yellow', '노랑', 0xe8b42a, 0xf5cf55], ['black', '검정', 0x2c2c30, 0x47474d]]
   const ACCS = [['none', '없음', ''], ['bandana', '반다나', '🧣'], ['ribbon', '리본', '🎀'], ['hat', '고깔모자', '🥳'], ['flower', '꽃 화관', '🌼']]
+  // 옷: 몸통을 감싸는 껍데기 + 옷마다 다른 장식. 계절·견종에 따라 도움이 되기도, 불편하기도 하다
+  const OUTFITS = [
+    ['none', '없음', '', 0, ''],
+    ['tee', '줄무늬 티셔츠', '👕', 0x6fa3d8, '얇은 티셔츠는 실내에서 털 날림을 줄이는 정도예요. 더운 날엔 벗겨 주세요.'],
+    ['hoodie', '후드티', '🧥', 0xe678a6, '모자(후드)가 눈을 가리지 않게 접어 주세요. 처음엔 간식과 함께 짧게 입혀요.'],
+    ['padding', '겨울 패딩', '🧣', 0x3c8fd8, '작은 견종·털이 짧은 강아지·노견은 추운 날 산책에 패딩이 도움이 돼요. 실내에선 벗겨요.'],
+    ['raincoat', '노란 우비', '☔', 0xf5cf35, '장마철 산책엔 우비가 털이 젖는 걸 줄여 줘요. 다녀오면 발과 배를 잘 말려요.'],
+    ['hanbok', '꼬까 한복', '🎎', 0xe24a5a, '명절 사진용으로 잠깐! 오래 입히면 답답해해요. 사진 찍고 바로 벗겨 줘요.'],
+  ]
+  const OUTFIT_TIP = {
+    spring: '봄엔 진드기 체크가 먼저! 얇은 옷이면 충분해요.',
+    summer: '여름엔 옷이 열을 가둬요. 사진만 찍고 벗겨 주세요.',
+    monsoon: '장마철 산책엔 우비가 좋아요. 다녀오면 잘 말려 주세요.',
+    autumn: '쌀쌀한 아침저녁 산책엔 얇은 후드티 정도면 좋아요.',
+    winter: '작은 견종·털이 짧은 강아지·노견은 추운 날 산책에 패딩이 도움이 돼요.',
+  }
   const FRAMES = [['none', '없음'], ['polaroid', '폴라로이드'], ['heart', '하트'], ['season', '계절']]
   const STICKERS = ['', '🐾', '💕', '⭐', '🌸', '🦴', '👑']
   const POSES = [['sit', '앉아'], ['down', '엎드려'], ['bow', '인사'], ['paw', '손'], ['stand', '서'], ['rear', '두 발']]
@@ -18,7 +34,7 @@
     const { dog, hands } = cast
     const { U, F, esc, hold, save, fun, album, season } = ctx
     const sfx = HG.sfx
-    const style = () => { const S = ctx.getS(); return (S && S.style) || { collar: 'blue', acc: 'none', tag: false } }
+    const style = () => { const S = ctx.getS(); return (S && S.style) || { collar: 'blue', acc: 'none', tag: false, outfit: 'none' } }
 
     // 강아지에게 입히기 (모델을 다시 만들 때마다 dog.styleFn으로 불린다)
     function apply(d = dog) {
@@ -58,6 +74,35 @@
         d.tagG = t
       }
       d.acc = g.parent ? g : null
+      dressOutfit(d, st.outfit || 'none', c)
+    }
+    function dressOutfit(d, id, c) {
+      if (d.outfit) { d.outfit.parent && d.outfit.parent.remove(d.outfit); d.outfit = null }
+      const o = OUTFITS.find((x) => x[0] === id)
+      if (!o || id === 'none' || !d.body) return
+      const col = o[3]
+      const g = group({ name: 'outfit', pos: [0, 0.075, 0.0] })
+      const thick = id === 'padding' ? 0.185 : 0.168
+      // 몸통 껍데기 (몸통 캡슐보다 조금 크고 짧게: 꼬리·엉덩이는 내놓는다)
+      mesh(K.capsule(thick, 0.16, 6, 16), toon(col), { rot: [Math.PI / 2, 0, 0], pos: [0, 0, 0.03], parent: g })
+      // 앞다리 소매
+      ;[0.085, -0.085].forEach((x) => mesh(cyl(0.056, 0.058, 0.07, 10), toon(col), { pos: [x, -0.11, 0.17], parent: g }))
+      if (id === 'tee') [-0.12, -0.02, 0.08, 0.18].forEach((z) => mesh(torus(thick + 0.002, 0.012, 6, 22), toon(0xffffff), { pos: [0, 0, z], parent: g }))
+      if (id === 'padding') [-0.1, 0.0, 0.1, 0.2].forEach((z) => mesh(torus(thick, 0.016, 6, 22), toon(0x2c6cb0), { pos: [0, 0, z], parent: g }))
+      if (id === 'hoodie' || id === 'raincoat') {
+        // 등 뒤로 넘긴 후드
+        mesh(sphere(0.09, 12, 8), toon(col), { pos: [0, 0.16, 0.2], scale: [1.15, 0.6, 0.9], parent: g })
+        if (id === 'raincoat') ;[-0.08, 0.06].forEach((z) => mesh(box(0.03, 0.03, 0.03), toon(0x3a3a3a), { pos: [0, thick - 0.01, z], parent: g })) // 단추
+      }
+      if (id === 'hanbok') {
+        mesh(torus(thick + 0.003, 0.03, 6, 22), toon(0x3c6fd8), { pos: [0, 0, 0.16], parent: g }) // 색동 깃
+        mesh(torus(thick + 0.003, 0.02, 6, 22), toon(0xf2c94c), { pos: [0, 0, 0.1], parent: g })
+        ;[-1, 1].forEach((sx) => mesh(K.cone(0.04, 0.08, 4), toon(0xff6fa8), { pos: [sx * 0.04, -0.08, 0.27], rot: [0, 0, sx * Math.PI / 2], parent: g })) // 고름
+      }
+      d.body.add(g)
+      d.outfit = g
+      const gi = d.girth || 1
+      g.scale.set(gi, 1 + (gi - 1) * 0.6, 1)
     }
     dog.styleFn = (d) => { if (ctx.getS()) apply(d) }
 
@@ -69,6 +114,8 @@
         const st = S.style
         return `<div class="gc-head">🎀 ${esc(F('{name}'))} 꾸미기</div>
           <div class="ph-row"><b>목줄</b>${COLLARS.map(([id, label, c]) => `<button type="button" class="ph-chip ${st.collar === id ? 'on' : ''}" data-collar="${id}"><i style="background:#${c.toString(16).padStart(6, '0')}"></i>${label}</button>`).join('')}</div>
+          <div class="ph-row"><b>옷</b>${OUTFITS.map(([id, label, ic]) => `<button type="button" class="ph-chip ${(st.outfit || 'none') === id ? 'on' : ''}" data-outfit="${id}">${ic} ${label}</button>`).join('')}</div>
+          ${season ? `<p class="rp-note">${season.now().icon} ${esc(OUTFIT_TIP[season.now().id] || '')}</p>` : ''}
           <div class="ph-row"><b>액세서리</b>${ACCS.map(([id, label, ic]) => `<button type="button" class="ph-chip ${st.acc === id ? 'on' : ''}" data-acc="${id}">${ic} ${label}</button>`).join('')}</div>
           <div class="ph-row"><b>이름표</b><button type="button" class="ph-chip ${st.tag ? 'on' : ''}" data-tag="1">🏷 금색 이름표 ${st.tag ? 'ON' : 'OFF'}</button></div>
           <p class="rp-note">옷이나 액세서리를 싫어하는 강아지도 있어요. 실제로는 간식과 함께 짧게 익숙해지게 해 주세요.</p>
@@ -78,12 +125,23 @@
       const p = U.showPanel('grade-card great dress-view', html())
       await U.gate((done) => {
         p.onclick = (e) => {
-          const b = e.target.closest('[data-collar],[data-acc],[data-tag],[data-ph]')
+          const b = e.target.closest('[data-collar],[data-acc],[data-tag],[data-ph],[data-outfit]')
           if (!b) return
           if (b.dataset.ph) { p.onclick = null; return done() }
           if (b.dataset.collar) S.style.collar = b.dataset.collar
           if (b.dataset.acc) S.style.acc = b.dataset.acc
           if (b.dataset.tag) S.style.tag = !S.style.tag
+          if (b.dataset.outfit) {
+            S.style.outfit = b.dataset.outfit
+            const o = OUTFITS.find((x) => x[0] === b.dataset.outfit)
+            const sens = (HG.data.BREEDS[S.dog.breed] || {}).sens || 1
+            if (o[0] !== 'none' && !(S.style.worn || []).includes(o[0])) {
+              // 처음 입는 옷: 예민한 강아지는 잠깐 몸이 굳는다 → 간식과 함께 천천히
+              S.style.worn = (S.style.worn || []).concat([o[0]])
+              if (sens >= 1.1) { dog.setPose('stand', 'anxious'); cast.fx.emote(dog.emoteAnchor, 'anxious', { particles: false }); U.toast(`${o[2]} 처음 입는 옷이라 ${F('{name:이/가}')} 몸이 굳었어요. 간식을 주며 짧게 입혔다 벗기기를 반복해 주세요.`, 3200); setTimeout(() => dog.setPose('sit', 'happy'), 1400) }
+              else U.toast(`${o[2]} ${o[4]}`, 3200)
+            } else if (o[0] !== 'none') U.toast(`${o[2]} ${o[4]}`, 2600)
+          }
           sfx.pop()
           apply()
           p.innerHTML = html()
