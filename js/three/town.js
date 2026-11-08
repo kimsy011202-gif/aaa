@@ -95,7 +95,21 @@
     mesh(box(1.3, 0.06, 0.7), toon(0xc9d2d8), { pos: [0, 0.82, 0], parent: table })
     mesh(cyl(0.08, 0.12, 0.8, 10), toon(0x9aa3ab), { pos: [0, 0.4, 0], parent: table })
     mesh(box(0.9, 0.04, 0.6), toon(0x4aa0d8), { pos: [-1.9, 0.02, 0.4], parent: root }) // 바닥 체중계
-    mesh(box(0.25, 0.18, 0.05), sign('0.0kg', 0.25, 0.18, '#11181f', '#7dffb0'), { pos: [-1.9, 0.12, 0.08], rot: [-0.6, 0, 0], parent: root })
+    // 체중계 화면: 강아지가 올라가면 숫자가 바뀐다 (W.vetScale(텍스트))
+    const sc = document.createElement('canvas')
+    sc.width = 256; sc.height = 184
+    const sTex = new T.CanvasTexture(sc)
+    W.vetScale = (text) => {
+      const g = sc.getContext('2d')
+      g.fillStyle = '#11181f'; g.fillRect(0, 0, sc.width, sc.height)
+      g.fillStyle = '#7dffb0'
+      g.font = "bold 72px 'Jua', 'Malgun Gothic', sans-serif"
+      g.textAlign = 'center'; g.textBaseline = 'middle'
+      g.fillText(text, sc.width / 2, sc.height / 2)
+      sTex.needsUpdate = true
+    }
+    W.vetScale('0.0kg')
+    mesh(box(0.25, 0.18, 0.05), K.basic(0xffffff, { map: sTex }), { pos: [-1.9, 0.12, 0.08], rot: [-0.6, 0, 0], parent: root })
     mesh(box(1.6, 1.9, 0.5), toon(0xf7f8fa), { pos: [-2.9, 0.95, -2.6], parent: root })
     mesh(box(1.4, 0.04, 0.45), toon(0xb8c4cc), { pos: [-2.9, 1.2, -2.38], parent: root })
     mesh(box(1.0, 0.7, 0.03), sign('예방접종 안내', 1.0, 0.7, '#fff6e3', '#5a3a22'), { pos: [3.95, 1.6, -0.6], rot: [0, -Math.PI / 2, 0], parent: root })

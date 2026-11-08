@@ -837,7 +837,14 @@
        ========================================================= */
     const Vt = (x, z) => V(VET.x + x, VET.z + z)
     const EXAM = [
-      { id: 'scale', icon: '⚖️', label: '체중 재기', go: async () => { dog.root.position.y = 0; dog.setPose('stand', 'curious'); await hold(dog.moveTo(Vt(-1.9, 0.4), { max: 0.8 })); dog.setPose('sit', 'calm') } },
+      { id: 'scale', icon: '⚖️', label: '체중 재기', go: async () => {
+        dog.root.position.y = 0; dog.setPose('stand', 'curious')
+        await hold(dog.moveTo(Vt(-1.9, 0.4), { max: 0.8 })); dog.setPose('sit', 'calm')
+        const s = S(), kg = R.dogKg(s.dog.breed, age(), (s.body && s.body.girth) || 1)
+        // 숫자가 올라가다 멈춘다
+        if (W.vetScale) await hold(W.tween(0.8, (t) => W.vetScale((kg * t).toFixed(1) + 'kg')))
+        sfx.ok()
+      } },
       { id: 'steth', icon: '🩺', label: '심장·폐 소리 듣기', go: async (v) => { dog.place(VET.x + 0.9, VET.z - 1.2, Math.PI / 2); dog.root.position.y = 0.86; dog.setPose('stand', 'calm'); if (v) { v.walkTo(Vt(1.6, -1.2), { max: 0.7 }); v.lookAt(dog.head) } await wait(0.5); sfx.heart(); await wait(1.0) } },
       { id: 'eye', icon: '👁', label: '눈·귀 들여다보기', go: async (v) => { if (v) v.setPose('palm'); dog.lookAt(v ? v.head : null); await wait(0.8) } },
       { id: 'mouth', icon: '🦷', label: '입 벌려 이빨 보기', go: async () => { dog.setPose('stand', 'calm'); dog.jaw.rotation.x = 0.3; await wait(0.8); dog.jaw.rotation.x = 0 } },
@@ -851,8 +858,11 @@
       const practiced = s.vet && s.vet.best >= 3 // 🩺 진료대 연습을 해 두었나
       const k = (HG.data.BREEDS[s.dog.breed] || {}).sens || 1
       let stress = (practiced ? 0.4 : 1.4) * k, gentle = 0, forced = 0, skipped = 0
-      W.placePlayer(Vt(-1.2, 2.55), new T.Vector3(VET.x + 0.6, 0.7, VET.z - 1.2))
-      dog.place(VET.x - 0.9, VET.z + 1.2, Math.PI).setPose('sit', practiced ? 'calm' : 'anxious')
+      W.placePlayer(Vt(-0.6, 2.6), new T.Vector3(VET.x + 0.2, 1.15, VET.z - 1.2))
+      if (W.vetScale) W.vetScale('0.0kg')
+      leash.detach() // 진료실 안에서는 리드줄을 풀고 곁에 있는다
+      hands.setPose('rest')
+      dog.place(VET.x - 1.5, VET.z + 1.0, Math.PI / 2).setPose('sit', practiced ? 'calm' : 'anxious') // 체중계 옆, 화면 왼쪽에서 기다린다
       if (v) v.show(true).place(VET.x + 2.0, VET.z - 1.3, -Math.PI / 2).setPose('idle').setMood('warm')
       await line(`🏥 오늘은 1년에 한 번 하는 건강검진 날이에요. ${practiced ? '진료대 연습을 해 둔 덕분에 {name:이/가} 진료실 냄새에도 꼬리를 살랑거려요.' : '{name:이/가} 진료실 냄새에 몸을 낮추고 떨어요. 평소 🩺 진료대 연습을 해 두면 훨씬 편해져요.'}`, 'vet')
       // 문진: 집에서의 모습은 보호자만 안다
@@ -886,6 +896,9 @@
         await wait(0.3)
       }
       if (v) v.setPose('idle').lookAt(null)
+      if (W.vetScale) W.vetScale('0.0kg')
+      hands.setPose('leash')
+      leash.attach(() => hands.anchorWorld(), () => dog.collarWorld(), 1.6)
       dog.root.position.y = 0
       dog.place(VET.x - 0.9, VET.z + 1.2, Math.PI).setPose('sit', stress < 2.5 ? 'happy' : 'anxious').lookAt(W.fpCam)
       // 진찰 결과 (게임 속 상태로 만든다)
