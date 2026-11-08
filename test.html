@@ -154,6 +154,21 @@
     ok(R.bagScore(all).ok && !R.bagScore(all.concat(['bed'])).ok && R.bagScore(all.slice(1)).missing.length === 1, `비상 가방: 필요한 것 ${all.length}개 · 무거운 짐은 감점`)
   }
 
+  /* ---------- 1-7. 몸짓 도감 · 돌봄 캘린더 · 업적 ---------- */
+  {
+    const cnt = (c) => R.DEX.filter((d) => d.c === c).length
+    ok(R.DEX.length === 14 && cnt('g') === 4 && cnt('y') === 6 && cnt('r') === 4 && new Set(R.DEX.map((d) => d.id)).size === 14, `몸짓 도감: 14종 (🟢${cnt('g')} 🟡${cnt('y')} 🔴${cnt('r')})`)
+    ok(Object.values(R.DEX_FROM).flat().every((id) => R.DEX.some((d) => d.id === id)), '몸짓 도감: 활동 → 도감 연결이 모두 있는 몸짓')
+    const ev = R.careEvents(2026, 10, null)
+    ok(ev[1].some((e) => e.icon === '💊') && ev[7] && ev[21] && !Object.values(ev).flat().some((e) => e.icon === '🩺'), '돌봄 캘린더: 매달 1일 심장사상충 · 목욕 · 검진 기록 없으면 검진 표시 없음')
+    const t0 = new Date(2025, 10, 20).getTime()
+    const ev2 = R.careEvents(2026, 10, { dog: { age: 'adult' }, checkups: [{ t: t0 }] })
+    const ev3 = R.careEvents(2026, 4, { dog: { age: 'senior' }, checkups: [{ t: t0 }] })
+    ok(Object.values(ev2).flat().some((e) => e.icon === '🩺') && Object.values(ev3).flat().some((e) => e.icon === '🩺'), '돌봄 캘린더: 검진 1년 뒤(노견 6개월 뒤) 표시')
+    const tr = R.trophies({ phase: 'done', fun: { trick: 10 }, sports: { rally: { ribbon: 'gold' } } })
+    ok(tr.length === 24 && tr.find((t) => t.id === 'cert').got && tr.find((t) => t.id === 'gold').got && !tr.find((t) => t.id === 'trip').got && R.trophies(null).every((t) => !t.got), `업적 ${tr.length}개: 해낸 것만 열림`)
+  }
+
   /* ---------- 2. 설문 → 심각도 · 숙제 기간 ---------- */
   const all = combos(D.QUESTIONS)
   for (const id of PIDS) {
@@ -576,6 +591,8 @@
               if (doc.querySelector('#dialog.waiting')) doc.querySelector('#dlgBox').click()
               const bs = [...doc.querySelectorAll('#choices.show button')]
               if (bs.length) bs[Math.max(0, fw.HGFP.hint)].click()
+              const mc = doc.querySelector('.panel.mv-panel [data-cert=close]')
+              if (mc) { hp.mv = (hp.mv || '') + doc.querySelector('.panel.mv-panel').textContent; mc.click() }
               const hc = doc.querySelector('.panel.health-view [data-cert=close]')
               if (hc) { hp.seen = doc.querySelector('.panel.health-view').textContent; hc.click() }
               drive()
@@ -632,9 +649,27 @@
           fw.HGFP.cast.dog.setBreed(br0, S3().dog.age)
           doc.querySelector('#actions [data-act=walk]').click()
           ok(await pumpX(() => fw.HGFP.sandbox.mode === 'house' && idle(), 20000), '기차역에서 집으로')
+          /* ---- 함께 사는 법: 동의 · 장난감 · 입양 → 두 마리 · 훈련사 · 어린이 안전 · 도감 · 법규 · 훈련법 · 캘린더 · 업적 · 냄새 산책 ---- */
+          for (const [act, label] of [['consent', '🤚 동의 테스트'], ['toys', '🧩 노리개 장난감'], ['adopt', '🏠 보호소 입양 이야기'], ['buddy', '🐶 두 마리 함께'], ['coach', '🧑‍🏫 훈련사 체험'], ['kidsafe', '🧒 어린이 안전'], ['dex', '📗 몸짓 카드'], ['law', '📋 반려인 법규'], ['myth', '❌ 잘못된 훈련법'], ['calendar', '🗓 돌봄 캘린더'], ['trophy', '🏅 업적']]) {
+            await runAct(act, () => (fun()[act] || 0) > 0, label, 150000)
+          }
+          const X = S3()
+          ok(X.consent.best === 3 && X.toys.best === 2, `동의 테스트 ${X.consent.best}/3 · 장난감 ${X.toys.best}/2`)
+          ok(X.adopt && X.adopt.done && X.adopt.best === 5 && X.buddy && X.buddy.name === '두부' && X.buddyQ.best === 3, `입양 3-3-3 ${X.adopt && X.adopt.best}/5 → 두부와 함께 · 두 마리 ${X.buddyQ && X.buddyQ.best}/3`)
+          ok(X.coach && X.coach.best === X.coach.total && X.coach.total === 9, `훈련사 체험: 상담 ${X.coach && X.coach.best}/${X.coach && X.coach.total}`)
+          ok(X.kidsafe.best === 6 && X.law.best === 5 && X.myth.best === 5 && X.dexgame.best === 8, `어린이 안전 ${X.kidsafe.best}/6 · 법규 ${X.law.best}/5 · 훈련법 ${X.myth.best}/5 · 몸짓 카드 ${X.dexgame.best}/8`)
+          ok(Object.keys(X.dex || {}).length >= 10 && hp.mv && hp.mv.includes('몸짓 도감') && hp.mv.includes('돌봄 캘린더') && hp.mv.includes('업적'), `몸짓 도감 ${Object.keys(X.dex || {}).length}/14 (활동에서 저절로 모임) · 캘린더 · 업적 화면`)
+          ok(fw.HGFP.town.pals[0].root.visible && fw.HG.world.location === 'house', '입양한 두부가 거실에서 함께 지냄')
+          doc.querySelector('#actions [data-act=walk]').click()
+          ok(await pumpX(() => fw.HGFP.sandbox.mode === 'park' && idle(), 20000), '소하로로 산책')
+          await runAct('sniff', () => (fun().sniff || 0) > 0, '🐽 냄새 산책', 150000)
+          ok(X.sniff && X.sniff.best === 4, `냄새 산책 ${X.sniff && X.sniff.best}/4 (닭뼈는 피하기)`)
+          doc.querySelector('#actions [data-act=walk]').click()
+          ok(await pumpX(() => fw.HGFP.sandbox.mode === 'house' && idle(), 20000) && fw.HGFP.town.pals[0].root.visible, '집에 돌아오면 두부가 다시 거실에')
+          ok(fw.HG.rules.trophies(X).filter((t) => t.got).length >= 18, `업적 ${fw.HG.rules.trophies(X).filter((t) => t.got).length}/24 열림`)
           doc.querySelector('#actions [data-act=report]').click()
           const bt = await pumpX(() => doc.querySelector('.panel .rp-badges'), 8000) && doc.querySelector('.panel .rp-badges').textContent
-          ok(bt && bt.includes('도그 스포츠') && bt.includes('협력 케어') && bt.includes('여행') && bt.includes('체형'), '변화 리포트에 도그 스포츠 · 여행 · 응급 · 재난 · 협력 케어 · 체형 기록')
+          ok(bt && bt.includes('도그 스포츠') && bt.includes('협력 케어') && bt.includes('여행') && bt.includes('체형') && bt.includes('몸짓 도감') && bt.includes('업적'), '변화 리포트에 도그 스포츠 · 여행 · 응급 · 재난 · 협력 케어 · 체형 기록')
           const cb = doc.querySelector('[data-cert=close]'); if (cb) cb.click()
           await pumpX(() => idle(), 4000)
         }

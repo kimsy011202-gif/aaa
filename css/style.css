@@ -771,5 +771,33 @@ kbd { font-family: var(--font-body); font-size: 0.72em; padding: 1px 6px; border
 @keyframes alarmPulse { 50% { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) { #app.alarm::after { animation: none; } }
 
+/* ---------- 몸짓 도감 · 돌봄 캘린더 · 업적 ---------- */
+.dialog[data-who='client'] .dlg-name { background: #ffd6e4; color: #6a1f3c; box-shadow: 0 4px 0 #e89ab4; }
+.mv-panel { max-height: 86vh; overflow-y: auto; }
+.dx-h { margin: 10px 0 4px; font-size: 15px; text-align: left; }
+.dx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.dx-card { display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 12px; border: 3px solid #e2cfb0; background: #fff; text-align: left; font-size: 12px; }
+.dx-card b { font-size: 14px; }
+.dx-card.dx-g { border-color: #5cc488; background: #eefaf2; }
+.dx-card.dx-y { border-color: #f5cf55; background: #fff9e6; }
+.dx-card.dx-r { border-color: #e86a55; background: #fff0ec; }
+.dx-card.dx-none { opacity: 0.55; border-style: dashed; }
+.dx-q { font-size: 16px; line-height: 1.5; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; margin: 8px 0; }
+.cal-w { font-size: 12px; font-weight: bold; text-align: center; color: #8a6a4a; }
+.cal-c { min-height: 46px; padding: 2px; border-radius: 8px; background: #fff; border: 2px solid #f0e2c8; font-size: 12px; text-align: left; }
+.cal-c b { display: block; font-size: 11px; color: #8a6a4a; }
+.cal-c i { font-style: normal; font-size: 14px; }
+.cal-c.cal-today { border-color: var(--honey-deep); background: #fff4d6; }
+.cal-c.cal-empty { background: transparent; border: 0; }
+.cal-list { columns: 2; font-size: 13px; text-align: left; padding-left: 18px; }
+.tr-bar { height: 12px; border-radius: 999px; background: #f0e2c8; overflow: hidden; margin: 6px 0 10px; }
+.tr-bar i { display: block; height: 100%; background: linear-gradient(90deg, #f5cf55, #e8a53a); }
+.tr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
+.tr-c { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 12px; border: 3px dashed #e2cfb0; font-size: 12px; opacity: 0.6; }
+.tr-c span { font-size: 24px; }
+.tr-c.on { border-style: solid; border-color: var(--honey-deep); background: #fff7e0; opacity: 1; }
+@media (max-width: 520px) { .cal-c { min-height: 38px; } .cal-list { columns: 1; } }
+
 /* 실습 패널이 떠 있을 땐 위쪽 안내 칩을 숨겨 패널 제목을 가리지 않게 */
 body:has(#skill:not([hidden])) #hint { display: none; }

@@ -280,6 +280,7 @@
   const COND_USE = {
     walk: [-35, -40], nose: [-15, -30], ball: [-14, -16], trick: [-5, -12], teach: [-8, -18],
     ladder: [-4, -10], depart: [-6, -12], pet: [0, -4], treat: [2, -3], quiz: [0, -5], lift: [0, -6], mission: [-20, -25],
+    toy: [-6, -30], sniff: [-22, -38],
   }
   const condInit = (now) => ({ energy: 55, bored: 20, at: now })
   // k: 견종 활동량(BREEDS.energy). 활동량이 많을수록 에너지·심심함이 빨리 쌓인다
@@ -444,7 +445,86 @@
     return { hit, need: need.length, extra, missing: need.filter((id) => !picked.includes(id)), ok: hit === need.length && extra === 0 }
   }
 
+  /* ---------- 🚦 몸짓 도감: 신호등 색으로 읽는 강아지 몸짓 ---------- */
+  // g = 편안해요(초록) · y = 불편해요, 거리를 주세요(노랑) · r = 멈추세요, 위험해요(빨강)
+  const DEX = [
+    { id: 'bow', c: 'g', icon: '🙇', label: '플레이 바우', desc: '앞다리를 쭉 뻗고 엉덩이를 들어요. "같이 놀자!"' },
+    { id: 'wiggle', c: 'g', icon: '〰️', label: '엉덩이까지 흔드는 꼬리', desc: '몸 전체가 말랑하게 흔들려요. 반가워요' },
+    { id: 'soft', c: 'g', icon: '😊', label: '느슨하게 벌린 입', desc: '입이 살짝 벌어지고 눈매가 부드러워요. 편안해요' },
+    { id: 'roll', c: 'g', icon: '🛌', label: '편하게 뒹굴기', desc: '몸이 말랑하고 스스로 배를 보이며 뒹굴어요' },
+    { id: 'lick', c: 'y', icon: '👅', label: '입술 핥기', desc: '음식이 없는데 혀로 코·입술을 핥아요. 살짝 불편해요' },
+    { id: 'yawn', c: 'y', icon: '🥱', label: '하품', desc: '졸리지 않은데 하품을 해요. 긴장을 풀려는 신호예요' },
+    { id: 'away', c: 'y', icon: '↩️', label: '고개 돌리기', desc: '눈을 피하고 고개를 돌려요. "그만해 줘"' },
+    { id: 'whale', c: 'y', icon: '👁', label: '고래 눈', desc: '눈 흰자가 반달처럼 보여요. 불안해요' },
+    { id: 'shake', c: 'y', icon: '💫', label: '몸 털기', desc: '젖지 않았는데 몸을 털어요. 긴장한 걸 털어 내요' },
+    { id: 'paw', c: 'y', icon: '🐾', label: '앞발 한쪽 들기', desc: '멈칫하며 앞발을 들어요. 망설이고 있어요' },
+    { id: 'freeze', c: 'r', icon: '🧊', label: '얼음처럼 굳기', desc: '몸이 딱 멈추고 숨을 참아요. 다음은 으르렁일 수 있어요' },
+    { id: 'growl', c: 'r', icon: '😠', label: '으르렁', desc: '낮게 으르렁거려요. 혼내지 말고 바로 거리를 주세요' },
+    { id: 'teeth', c: 'r', icon: '😬', label: '이빨 보이기', desc: '입술을 들어 이빨을 보여요. 물기 직전의 경고예요' },
+    { id: 'tuck', c: 'r', icon: '🫣', label: '꼬리 말고 웅크리기', desc: '꼬리를 다리 사이에 말고 몸을 낮춰요. 아주 무서워요' },
+  ]
+  // 활동을 하면 그 활동에서 본 몸짓이 도감에 저절로 모인다
+  const DEX_FROM = {
+    ladder: ['lick', 'yawn', 'away', 'freeze', 'growl'], playread: ['bow', 'tuck', 'away'], vetcare: ['lick', 'yawn', 'tuck'],
+    coop: ['lick', 'soft'], consent: ['shake', 'soft', 'wiggle'], quiz: ['whale', 'paw'], recall: ['bow'], kidsafe: ['teeth', 'freeze'],
+    pet: ['soft'], ball: ['bow'], trick: ['wiggle'], sniff: ['soft'], toys: ['roll'], vetexam: ['lick'],
+  }
+
+  /* ---------- 🗓 돌봄 캘린더 (게임 속 권장 주기 · 실제로는 수의사와 정해요) ---------- */
+  // y, m(0~11)의 날짜별 할 일: { 날짜: [{ icon, text }] }
+  function careEvents(y, m, st) {
+    const days = new Date(y, m + 1, 0).getDate()
+    const ev = {}
+    const add = (d, icon, text) => { if (d >= 1 && d <= days) (ev[d] = ev[d] || []).push({ icon, text }) }
+    add(1, '💊', '심장사상충 예방약 (매달)')
+    ;[7, 21].forEach((d) => add(d, '🛁', '목욕 (2~4주마다)'))
+    ;[10, 24].forEach((d) => add(d, '✂️', '발톱 확인'))
+    add(15, '⚖️', '체형 체크 (갈비뼈 만져 보기)')
+    const ck = st && st.checkups && st.checkups.length ? st.checkups[st.checkups.length - 1] : null
+    if (ck) {
+      const gap = st.dog && st.dog.age === 'senior' ? 182 : 365
+      const next = new Date(ck.t + gap * 864e5)
+      if (next.getFullYear() === y && next.getMonth() === m) { add(next.getDate(), '🩺', '건강검진'); add(next.getDate(), '💉', '예방접종 확인') }
+    }
+    return ev
+  }
+
+  /* ---------- 🏅 업적 ---------- */
+  function trophies(st) {
+    const s = st || {}
+    const f = s.fun || {}
+    const sp = s.sports || {}
+    const T = (id, icon, label, got) => ({ id, icon, label, got: !!got })
+    return [
+      T('cert', '🎓', '행동 교정 수료', s.phase === 'done'),
+      T('trick', '🐕', '개인기 10번', (f.trick || 0) >= 10),
+      T('nose', '👃', '노즈워크 탐정', (f.nose || 0) >= 3),
+      T('gold', '🥇', '도그 스포츠 금 리본', Object.values(sp).some((x) => x.ribbon === 'gold')),
+      T('all3', '🏆', '스포츠 3종 출전', ['rally', 'nose', 'agility'].every((k) => sp[k])),
+      T('trip', '🚄', '첫 동반 여행', s.trips && s.trips.n),
+      T('check', '📘', '건강검진 완료', s.checkups && s.checkups.length),
+      T('bcs', '⚖️', '이상적인 체형', s.body && bcsOf(s.body.girth) <= 5 && bcsOf(s.body.girth) >= 4),
+      T('bag', '🎒', '완벽한 비상 가방', s.gobag && s.gobag.ok),
+      T('evac', '🚨', '대피 60초 이내', s.evac && s.evac.best <= 60),
+      T('coop', '🤝', '협력 케어 4종', s.coop && s.coop.best >= 4),
+      T('aid', '🩹', '응급 상황 만점', s.aid && s.aid.best === s.aid.total),
+      T('dex', '📗', '몸짓 도감 10종', s.dex && Object.keys(s.dex).length >= 10),
+      T('consent', '🤚', '동의 읽기 만점', s.consent && s.consent.best === 3),
+      T('adopt', '🏠', '입양 3-3-3 완주', s.adopt && s.adopt.done),
+      T('buddy', '🐶', '두 마리 함께', s.buddy && (f.buddy || 0) >= 1),
+      T('coach', '🧑‍🏫', '훈련사 상담 3건', s.coach && s.coach.cases >= 3),
+      T('kid', '🧒', '어린이 안전 만점', s.kidsafe && s.kidsafe.best === s.kidsafe.total),
+      T('law', '📋', '펫티켓 법규 만점', s.law && s.law.best === s.law.total),
+      T('myth', '❌', '잘못된 훈련법 가려내기', s.myth && s.myth.best === s.myth.total),
+      T('toys', '🧩', '노리개 장난감', (f.toys || 0) >= 1),
+      T('sniff', '🐽', '냄새 산책', (f.sniff || 0) >= 1),
+      T('family', '👪', '가족 규칙 5개', s.family && s.family.rules && s.family.rules.length >= 5),
+      T('streak', '🔥', '일일 미션 3일 연속', s.streak && s.streak.n >= 3),
+    ]
+  }
+
   HG.rules = {
+    DEX, DEX_FROM, careEvents, trophies,
     SPORTS, sportFit, sportRank, TRANSIT, BREED_KG, dogKg, transitCheck, bcsOf, bcsLabel, dailyKcal, treatBudget, dietDay, GO_BAG, bagScore,
     DAILY,dayKey, dailyPick, dailyInfo, dailyProgress, nextStreak, relapse,
     clickGrade, CLICK_PERFECT, rewardPlan, condition, condUse, condMood, condInit, LADDER, ladderPressure, ladderLevel,

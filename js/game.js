@@ -56,6 +56,7 @@
     S.lastPractice = Date.now() // 다시 보는 관찰 카메라: 며칠 쉬었는지
     save()
     EX.daily.tick() // 일일 미션 진행
+    MORE.onFun(k) // 그 활동에서 본 몸짓을 도감에
   }
   const EX = HG.Extras(W, cast, {
     U, R, D, F, esc, hold: (p) => U.hold(p), save: () => save(), player, getS: () => S, fun: (k) => funCount(k),
@@ -69,6 +70,8 @@
   const ADV = HG.Adventure(W, cast, { ...mctx, town: TOWN, goLiving: () => { goSpot('living', { dogPose: 'sit', mood: 'happy', coach: false }); hands.setPose('rest'); dog.lookAt(W.fpCam) } })
   const SEASON = HG.Season(W, cast, mctx)
   const FAM = HG.Family(W, cast, mctx)
+  // 동의 테스트 · 몸짓 도감 · 입양 · 냄새 산책 · 어린이 안전 · 법규 · 훈련법 · 장난감 · 캘린더 · 두 마리 · 훈련사 · 업적 (js/more.js)
+  const MORE = HG.More(W, cast, { ...mctx, town: TOWN, family: FAM, cond: (k) => EX.cond.use(k), goLiving: () => { goSpot('living', { dogPose: 'sit', mood: 'happy', coach: false }); hands.setPose('rest'); dog.lookAt(W.fpCam); FAM.show(true) } })
   const PHOTO = HG.Photo(W, cast, { ...mctx, album: EX.album, season: SEASON, placeLabel: () => TOWN.label(sandbox.mode), problemLabel: () => problemLabel() })
   const LIFE = HG.Life(W, cast, { ...mctx, setS, goSpot, resetWorld, DR })
   const DOGV = HG.DogView(W, cast, { player, F, U, onUse: () => { if (S && S.phase === 'done') funCount('dogview') } })
@@ -1118,6 +1121,7 @@
         ${S.vet ? `<li>🏥 진료대 연습 <b>${S.vet.best}/5단계</b></li>` : ''}
         ${S.seasonLog ? `<li>${SEASON.now().icon} 계절 이벤트 <b>${Object.keys(S.seasonLog).length}종</b></li>` : ''}
         ${ADV.badgesHTML()}
+        ${MORE.badgesHTML()}
         ${S.recheck ? `<li>📹 다시 보기 <b>${S.recheck.ok ? '잘 유지 중' : '복습 필요'}</b></li>` : ''}
         ${D.BREEDS[S.dog.breed].trait ? `<li>🐕 ${esc(D.BREEDS[S.dog.breed].label)}: ${esc(D.BREEDS[S.dog.breed].trait)}</li>` : ''}
       </ul>
@@ -1149,6 +1153,8 @@
       mode = 'house'
       busy = false
       FAM.show(true)
+      MORE.onPlace('house') // 입양한 두부가 거실에
+      MORE.todayToast()
       ADV.bodyInit() // ⚖️ 체형: 자유 교감부터 몸통 굵기가 하루 간식·산책에 따라 바뀐다
       ADV.applyBody()
       ADV.leave()
@@ -1199,6 +1205,7 @@
         ${mode === 'park' ? B('mission', 'train', '🚶', '펫티켓 미션', '소하로 산책') : ''}
         ${(TOWN.ACTIONS[mode] || []).map((x) => B(x.id, 'train', x.icon, x.label, x.small)).join('')}
         ${(ADV.ACTIONS[mode] || []).map((x) => B(x.id, x.tab, x.icon, x.label, x.small)).join('')}
+        ${MORE.actionsFor(mode).map((x) => B(x.id, x.tab, x.icon, x.label, x.small)).join('')}
         ${B('quiz', 'learn', '🧠', '마음 읽기', '몸짓 퀴즈')}${B('faq', 'learn', '💬', '훈련사 Q&A', '자주 묻는 고민')}${h ? B('lift', 'learn', '🤲', '안아 올리기', '시범·실습') : ''}
         ${h ? B('recheck', 'log', '📹', '다시 보기', '관찰 카메라') : ''}${B('report', 'log', '📈', '변화 리포트')}${B('album', 'log', '📷', '성장 앨범')}${B('card', 'log', '🖼', '공유 카드', '이미지 저장')}${B('cert', 'log', '📜', '수료증')}
         ${B('map', 'all', '🗺', '동네 지도', '소하동')}${B('walk', 'all', mode === 'house' ? '🦮' : '🏠', mode === 'house' ? '산책 가기' : '집으로')}
@@ -1362,6 +1369,12 @@
         U.hideDialog()
         if (o.id !== 'stay') await go(o.id)
         busy = false
+      } else if (MORE.run[a]) {
+        if (!MORE.actionsFor(mode).some((x) => x.id === a)) return
+        busy = true
+        await MORE.run[a]()
+        draw()
+        busy = false
       } else if (ADV.run[a]) {
         if (!(ADV.ACTIONS[mode] || []).some((x) => x.id === a)) return
         busy = true
@@ -1424,6 +1437,7 @@
           FAM.show(true)
         } else if (!ADV.enter(id)) TOWN.enter(id)
       })
+      MORE.onPlace(id)
       if (id !== 'house') funCount('go-' + id)
       draw()
     }
@@ -1821,7 +1835,7 @@
 
   if (U.FAST) document.documentElement.classList.add('fast')
   // 자동 테스트 드라이버가 읽는 창구
-  window.HGFP = { get S() { return S }, get hint() { return U.chooseHint }, start, showTitle, startLife, sandbox, cast, player, observer: OBS, practice: PM, town: TOWN, season: SEASON, family: FAM, photo: PHOTO, life: LIFE, dogview: DOGV, adventure: ADV }
+  window.HGFP = { get S() { return S }, get hint() { return U.chooseHint }, start, showTitle, startLife, sandbox, cast, player, observer: OBS, practice: PM, town: TOWN, season: SEASON, family: FAM, photo: PHOTO, life: LIFE, dogview: DOGV, adventure: ADV, more: MORE }
   // 첫 접속: 시네마틱 프롤로그 → 타이틀. ?skipintro 면 타이틀부터. 처음 화면 버튼으로 돌아올 때는 타이틀부터
   showTitle({ intro: !new URLSearchParams(location.search).has('skipintro') })
   // 개발용 화면 캡처 스크립트 (?devshot): 자유 교감 활동 화면을 바로 열어 멈춘다
