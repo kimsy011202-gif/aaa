@@ -212,6 +212,13 @@
       ])
       guardian.show(false)
       L.baby = b.ok ? 'ok' : 'bad'
+      // 🤝 동네 친구 (Dog Aging Project: 사회적 지지가 건강과 관련)
+      const fr = await ask('🤝 주말이에요. {name}의 하루를 어떻게 보낼까요?', [
+        { ok: true, text: '잘 맞는 동네 친구 강아지와 놀이 약속을 잡고, 가족과도 함께 산책한다', tip: '대규모 연구에서 다른 개·사람과의 사회적 지지가 건강과 관련이 있었어요. 억지로가 아니라 잘 맞는 친구와!' },
+        { text: '집에서만 조용히 지낸다. 강아지는 혼자서도 괜찮으니까', tip: '쉬는 날도 좋지만, 가끔은 좋아하는 친구·사람과 어울리는 시간이 필요해요.' },
+        { text: '처음 보는 강아지 열 마리가 있는 곳에 데려가 알아서 놀게 둔다', tip: '사회적 지지는 "아무나 많이"가 아니라 편안한 관계예요.' },
+      ])
+      L.friends = fr.ok ? 'ok' : 'bad'
       dog.setPose('sit', 'happy').lookAt(W.fpCam)
       snap('성견')
       L.done.push('adult')
@@ -270,7 +277,7 @@
     function score() {
       const social = STIMULI.filter((s) => L.social && L.social[s.id] === 'good').length
       const sen = L.senior ? Object.values(L.senior) : []
-      const parts = [social / STIMULI.length, L.teen && L.teen.ok ? 1 : 0.3, L.routine ? L.routine.balance / 3 : 0, sen.length ? sen.filter(Boolean).length / sen.length : 0, L.baby === 'ok' ? 1 : 0.4, L.sport ? (L.sport === 'ok' ? 1 : 0.4) : 1]
+      const parts = [social / STIMULI.length, L.teen && L.teen.ok ? 1 : 0.3, L.routine ? L.routine.balance / 3 : 0, sen.length ? sen.filter(Boolean).length / sen.length : 0, L.baby === 'ok' ? 1 : 0.4, L.sport ? (L.sport === 'ok' ? 1 : 0.4) : 1, L.friends ? (L.friends === 'ok' ? 1 : 0.4) : 1]
       return Math.round((parts.reduce((a, b) => a + b, 0) / parts.length) * 100)
     }
     async function ending() {

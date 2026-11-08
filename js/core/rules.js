@@ -523,7 +523,76 @@
     ]
   }
 
+  /* ---------- 🧬 견종보다 개성: 강아지마다 다른 성격 ---------- */
+  // 2022년 대규모 연구에서 견종은 개체 행동 차이의 약 9%만 설명했다 → 게임 속 성향은 "견종 10% + 개성 90%"
+  const PERSONA_KEYS = [['soc', '사회성', '🤝'], ['energy', '에너지', '⚡'], ['sens', '예민함', '🌿'], ['curious', '호기심', '🔍'], ['indep', '독립성', '🦁']]
+  function hashStr(str) {
+    let h = 2166136261
+    for (const ch of String(str)) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619) }
+    return h >>> 0
+  }
+  function personaOf(name, breed) {
+    const B = D.BREEDS[breed] || {}
+    let h = hashStr((name || '') + '|' + (breed || ''))
+    const next = () => { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; h = (h ^ (h >>> 13)) >>> 0; return h % 1000 / 1000 }
+    const p = {}
+    PERSONA_KEYS.forEach(([k]) => { p[k] = 25 + next() * 50 })
+    // 견종은 살짝만 기울인다
+    p.energy += ((B.energy || 1) - 1) * 40
+    p.sens += ((B.sens || 1) - 1) * 40
+    p.indep += ((B.alone || 1) < 1 ? 8 : (B.alone || 1) > 1 ? -8 : 0)
+    PERSONA_KEYS.forEach(([k]) => { p[k] = Math.round(Math.max(5, Math.min(95, p[k]))) })
+    return p
+  }
+  // 게임이 쓰는 성향 배율(기존 견종 energy·sens·alone 자리): 0.7 ~ 1.3
+  function traits(st) {
+    if (!st || !st.dog) return { energy: 1, sens: 1, alone: 1 }
+    const B = D.BREEDS[st.dog.breed] || {}
+    const p = st.persona || personaOf(st.dog.name, st.dog.breed)
+    const m = (v) => 0.7 + (v / 100) * 0.6
+    const mix = (b, v) => Math.round((0.1 * (b || 1) + 0.9 * m(v)) * 100) / 100
+    return { energy: mix(B.energy, p.energy), sens: mix(B.sens, p.sens), alone: mix(B.alone, 100 - p.indep) }
+  }
+  const PROFILES = {
+    soc: { icon: '🥳', label: '사교왕', text: '사람도 강아지도 좋아해요. 함께하는 놀이·칭찬이 최고의 보상이에요' },
+    energy: { icon: '⚡', label: '에너자이저', text: '몸을 쓰는 걸 좋아해요. 산책·공놀이로 에너지를 먼저 풀어 주세요' },
+    sens: { icon: '🌿', label: '섬세한 관찰자', text: '작은 변화도 잘 느껴요. 거리를 넉넉히, 천천히 익숙해지게 해 주세요' },
+    curious: { icon: '🔍', label: '문제 해결사', text: '새로운 걸 탐색하고 푸는 걸 좋아해요. 노즈워크·퍼즐이 잘 맞아요' },
+    indep: { icon: '🦁', label: '독립파', text: '혼자서도 잘 지내요. 억지로 안기보다 스스로 다가올 때 반겨 주세요' },
+  }
+  function profileOf(p) {
+    const top = PERSONA_KEYS.map(([k]) => k).sort((a, b) => p[b] - p[a])[0]
+    return { id: top, ...PROFILES[top] }
+  }
+  // 믹스견 DNA 검사(게임 속): 이름으로 정해지는 조상 견종 비율
+  function ancestry(name, breed) {
+    if (breed !== 'mix') return [[breed, 100]]
+    const pool = ['jindo', 'poodle', 'shiba', 'maltese', 'corgi', 'schnauzer', 'golden']
+    let h = hashStr(name + '#dna')
+    const a = pool[h % pool.length]; h = Math.imul(h, 31) >>> 0
+    let b = pool[h % pool.length]; if (b === a) b = pool[(h + 1) % pool.length]
+    const pa = 40 + (h % 25), pb = 20 + ((h >>> 8) % 20)
+    return [[a, pa], [b, pb], ['etc', 100 - pa - pb]]
+  }
+
+  /* ---------- 🤝 동네 강아지 친구 · 사회성 ---------- */
+  const FRIENDS = [
+    { id: 'coco', name: '코코', breed: 'poodle', who: '3단지 102동 이웃' },
+    { id: 'mong', name: '몽이', breed: 'corgi', who: '소하로 꽃집' },
+    { id: 'choco', name: '초코', breed: 'shiba', who: '반려견 놀이터 단골' },
+    { id: 'gureum', name: '구름', breed: 'maltese', who: '8층 옆집' },
+    { id: 'tan', name: '탄이', breed: 'jindo', who: '동물병원 대기실 친구' },
+  ]
+  // 사회성 지수 0~100: 친구 친밀도 + 함께 사는 강아지 + 가족 규칙
+  function socialScore(st) {
+    const s = st || {}
+    const f = Object.values(s.friends || {}).reduce((a, b) => a + Math.min(5, b), 0) // 최대 25
+    const raw = f * 2.4 + (s.buddy ? 20 : 0) + Math.min(5, (s.family && s.family.rules && s.family.rules.length) || 0) * 4
+    return Math.round(Math.min(100, raw))
+  }
+
   HG.rules = {
+    PERSONA_KEYS, personaOf, traits, PROFILES, profileOf, ancestry, hashStr, FRIENDS, socialScore,
     DEX, DEX_FROM, careEvents, trophies,
     SPORTS, sportFit, sportRank, TRANSIT, BREED_KG, dogKg, transitCheck, bcsOf, bcsLabel, dailyKcal, treatBudget, dietDay, GO_BAG, bagScore,
     DAILY,dayKey, dailyPick, dailyInfo, dailyProgress, nextStreak, relapse,

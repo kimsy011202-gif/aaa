@@ -377,7 +377,7 @@
     async function carrierTrain() {
       await line('🧳 이동장 훈련: 여행·병원·대피 모두 이동장이 "편안한 내 방"이어야 쉬워져요. 한 단계씩, {name:이/가} 편안할 때만 다음으로 가요.')
       const s = S()
-      const k = (HG.data.BREEDS[s.dog.breed] || {}).sens || 1
+      const k = R.traits(s).sens
       let stress = 0.8 * k, done = 0, forced = false
       W.placePlayer(V(1.2, 1.4), V3(CARRIER_AT.x, 0.2, CARRIER_AT.z))
       dog.place(0.6, 0.2, Math.PI).setPose('sit', 'curious')
@@ -725,7 +725,7 @@
       chinRest.visible = true
       W.placePlayer(V(0.45, 1.75), V3(-0.35, 0.15, 1.1))
       dog.place(-0.35, 0.75, 0).setPose('down', 'calm').lookAt(W.fpCam)
-      const k = (HG.data.BREEDS[s.dog.breed] || {}).sens || 1
+      const k = R.traits(s).sens
       let stress = 0.4 * k, forced = 0, respected = 0, rounds = 0
       const done = []
       for (const c of CARE) {
@@ -856,7 +856,7 @@
       const b = bodyInit()
       const v = ctx.town && ctx.town.vet
       const practiced = s.vet && s.vet.best >= 3 // 🩺 진료대 연습을 해 두었나
-      const k = (HG.data.BREEDS[s.dog.breed] || {}).sens || 1
+      const k = R.traits(s).sens
       let stress = (practiced ? 0.4 : 1.4) * k, gentle = 0, forced = 0, skipped = 0
       W.placePlayer(Vt(-0.6, 2.6), new T.Vector3(VET.x + 0.2, 1.15, VET.z - 1.2))
       if (W.vetScale) W.vetScale('0.0kg')

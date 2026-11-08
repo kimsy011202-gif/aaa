@@ -18,6 +18,7 @@
     ['padding', '겨울 패딩', '🧣', 0x3c8fd8, '작은 견종·털이 짧은 강아지·노견은 추운 날 산책에 패딩이 도움이 돼요. 실내에선 벗겨요.'],
     ['raincoat', '노란 우비', '☔', 0xf5cf35, '장마철 산책엔 우비가 털이 젖는 걸 줄여 줘요. 다녀오면 발과 배를 잘 말려요.'],
     ['hanbok', '꼬까 한복', '🎎', 0xe24a5a, '명절 사진용으로 잠깐! 오래 입히면 답답해해요. 사진 찍고 바로 벗겨 줘요.'],
+    ['patrol', '순찰 조끼', '🦺', 0xf28c28, '반려견 순찰대 조끼예요. 밤 순찰 땐 반사띠가 잘 보여 안전해요.'],
   ]
   const OUTFIT_TIP = {
     spring: '봄엔 진드기 체크가 먼저! 얇은 옷이면 충분해요.',
@@ -94,6 +95,7 @@
         mesh(sphere(0.09, 12, 8), toon(col), { pos: [0, 0.16, 0.2], scale: [1.15, 0.6, 0.9], parent: g })
         if (id === 'raincoat') ;[-0.08, 0.06].forEach((z) => mesh(box(0.03, 0.03, 0.03), toon(0x3a3a3a), { pos: [0, thick - 0.01, z], parent: g })) // 단추
       }
+      if (id === 'patrol') [-0.06, 0.12].forEach((z) => mesh(torus(thick + 0.003, 0.018, 6, 22), toon(0xf4f6f8, { emissive: 0x666666 }), { pos: [0, 0, z], parent: g })) // 반사띠
       if (id === 'hanbok') {
         mesh(torus(thick + 0.003, 0.03, 6, 22), toon(0x3c6fd8), { pos: [0, 0, 0.16], parent: g }) // 색동 깃
         mesh(torus(thick + 0.003, 0.02, 6, 22), toon(0xf2c94c), { pos: [0, 0, 0.1], parent: g })
@@ -134,7 +136,7 @@
           if (b.dataset.outfit) {
             S.style.outfit = b.dataset.outfit
             const o = OUTFITS.find((x) => x[0] === b.dataset.outfit)
-            const sens = (HG.data.BREEDS[S.dog.breed] || {}).sens || 1
+            const sens = HG.rules.traits(S).sens
             if (o[0] !== 'none' && !(S.style.worn || []).includes(o[0])) {
               // 처음 입는 옷: 예민한 강아지는 잠깐 몸이 굳는다 → 간식과 함께 천천히
               S.style.worn = (S.style.worn || []).concat([o[0]])

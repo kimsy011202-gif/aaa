@@ -335,7 +335,7 @@
       await U.say([{ who: 'vet', text: '안녕하세요! 오늘은 아프지 않은 날 놀러 오는 "기분 좋은 병원 방문" 연습이에요. 한 단계씩, {name:이/가} 편안할 때만 다음으로 가요.' }])
       U.hideDialog()
       const S = ctx.getS()
-      const k = (HG.data.BREEDS[S.dog.breed] || {}).sens || 1
+      const k = R.traits(S).sens
       let stress = 1.0 * k, done = 0, forced = false
       for (const st of VSTEPS) {
         const lv = R.ladderLevel(stress)

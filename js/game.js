@@ -57,6 +57,7 @@
     save()
     EX.daily.tick() // 일일 미션 진행
     MORE.onFun(k) // 그 활동에서 본 몸짓을 도감에
+    DEEP.onFun(k) // 놀이터·산책 활동으로 동네 친구와 친해진다
   }
   const EX = HG.Extras(W, cast, {
     U, R, D, F, esc, hold: (p) => U.hold(p), save: () => save(), player, getS: () => S, fun: (k) => funCount(k),
@@ -75,6 +76,8 @@
   const PHOTO = HG.Photo(W, cast, { ...mctx, album: EX.album, season: SEASON, placeLabel: () => TOWN.label(sandbox.mode), problemLabel: () => problemLabel() })
   const LIFE = HG.Life(W, cast, { ...mctx, setS, goSpot, resetWorld, DR })
   const DOGV = HG.DogView(W, cast, { player, F, U, onUse: () => { if (S && S.phase === 'done') funCount('dogview') } })
+  // 견종보다 개성 · 냄새 세계 · 말하는 버튼 · 순찰대 · 치료견 · 구조견 · 꿈 · 동네 친구 · 하루 24시간 (js/deep.js)
+  const DEEP = HG.Deep(W, cast, { ...mctx, town: TOWN, family: FAM, cond: (k) => EX.cond.use(k), goLiving: () => { goSpot('living', { dogPose: 'sit', mood: 'happy', coach: false }); hands.setPose('rest'); dog.lookAt(W.fpCam); FAM.show(true); MORE.onPlace('house') } })
   // 문제 행동 클로즈업·리플레이 카메라 (관찰 카메라 단계에서 쓴다)
   const OBS = new HG.CameraObserver(W, {
     dog, sfx,
@@ -131,6 +134,7 @@
     sandbox.off()
     TOWN.leave()
     ADV.leave()
+    DEEP.leave()
     FAM.show(false)
     DOGV.set(false)
     dog.root.position.y = 0
@@ -1122,6 +1126,7 @@
         ${S.seasonLog ? `<li>${SEASON.now().icon} 계절 이벤트 <b>${Object.keys(S.seasonLog).length}종</b></li>` : ''}
         ${ADV.badgesHTML()}
         ${MORE.badgesHTML()}
+        ${DEEP.badgesHTML()}
         ${S.recheck ? `<li>📹 다시 보기 <b>${S.recheck.ok ? '잘 유지 중' : '복습 필요'}</b></li>` : ''}
         ${D.BREEDS[S.dog.breed].trait ? `<li>🐕 ${esc(D.BREEDS[S.dog.breed].label)}: ${esc(D.BREEDS[S.dog.breed].trait)}</li>` : ''}
       </ul>
@@ -1206,6 +1211,7 @@
         ${(TOWN.ACTIONS[mode] || []).map((x) => B(x.id, 'train', x.icon, x.label, x.small)).join('')}
         ${(ADV.ACTIONS[mode] || []).map((x) => B(x.id, x.tab, x.icon, x.label, x.small)).join('')}
         ${MORE.actionsFor(mode).map((x) => B(x.id, x.tab, x.icon, x.label, x.small)).join('')}
+        ${DEEP.actionsFor(mode).map((x) => B(x.id, x.tab, x.icon, x.label, x.small)).join('')}
         ${B('quiz', 'learn', '🧠', '마음 읽기', '몸짓 퀴즈')}${B('faq', 'learn', '💬', '훈련사 Q&A', '자주 묻는 고민')}${h ? B('lift', 'learn', '🤲', '안아 올리기', '시범·실습') : ''}
         ${h ? B('recheck', 'log', '📹', '다시 보기', '관찰 카메라') : ''}${B('report', 'log', '📈', '변화 리포트')}${B('album', 'log', '📷', '성장 앨범')}${B('card', 'log', '🖼', '공유 카드', '이미지 저장')}${B('cert', 'log', '📜', '수료증')}
         ${B('map', 'all', '🗺', '동네 지도', '소하동')}${B('walk', 'all', mode === 'house' ? '🦮' : '🏠', mode === 'house' ? '산책 가기' : '집으로')}
@@ -1368,6 +1374,12 @@
         const o = await U.choose([...TOWN.PLACES.concat(ADV.PLACES).filter((pl) => pl.id !== mode).map((pl) => ({ id: pl.id, text: `${pl.icon} ${pl.label} · ${pl.sub}` })), { id: 'stay', text: '여기 있을래요' }])
         U.hideDialog()
         if (o.id !== 'stay') await go(o.id)
+        busy = false
+      } else if (DEEP.run[a]) {
+        if (!DEEP.actionsFor(mode).some((x) => x.id === a)) return
+        busy = true
+        await DEEP.run[a]({ go, mode })
+        draw()
         busy = false
       } else if (MORE.run[a]) {
         if (!MORE.actionsFor(mode).some((x) => x.id === a)) return
@@ -1835,7 +1847,7 @@
 
   if (U.FAST) document.documentElement.classList.add('fast')
   // 자동 테스트 드라이버가 읽는 창구
-  window.HGFP = { get S() { return S }, get hint() { return U.chooseHint }, start, showTitle, startLife, sandbox, cast, player, observer: OBS, practice: PM, town: TOWN, season: SEASON, family: FAM, photo: PHOTO, life: LIFE, dogview: DOGV, adventure: ADV, more: MORE }
+  window.HGFP = { get S() { return S }, get hint() { return U.chooseHint }, start, showTitle, startLife, sandbox, cast, player, observer: OBS, practice: PM, town: TOWN, season: SEASON, family: FAM, photo: PHOTO, life: LIFE, dogview: DOGV, adventure: ADV, more: MORE, deep: DEEP }
   // 첫 접속: 시네마틱 프롤로그 → 타이틀. ?skipintro 면 타이틀부터. 처음 화면 버튼으로 돌아올 때는 타이틀부터
   showTitle({ intro: !new URLSearchParams(location.search).has('skipintro') })
   // 개발용 화면 캡처 스크립트 (?devshot): 자유 교감 활동 화면을 바로 열어 멈춘다

@@ -58,7 +58,8 @@
       await hold(dog.moveTo(p, { max: 1.6, face: pl.pos }))
     }
     // 견종 성향 (data.js BREEDS: energy · sens · alone)
-    const breed = () => HG.data.BREEDS[S().dog.breed] || {}
+    // 견종 정보 + 개성 섞은 성향 배율 (rules.traits: 견종 10% + 개성 90%)
+    const breed = () => ({ ...(HG.data.BREEDS[S().dog.breed] || {}), ...R.traits(S()) })
     const bar = (v, cls = '') => `<i class="cd-bar ${cls}"><b style="width:${Math.round(v)}%"></b></i>`
 
     /* =========================================================
