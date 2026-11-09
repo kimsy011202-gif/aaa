@@ -564,6 +564,25 @@
           ],
         },
         {
+          at: 0.42, icon: '🍗', title: '인도에 떨어진 치킨 뼈를 {name:이/가} 킁킁 맡아요!',
+          stage: async () => {
+            const bp = W.trackPoint(a - 0.12, 0.35)
+            const m = K.mesh(K.capsule(0.018, 0.09, 3, 8), K.toon(0xe8d2a8), { pos: [bp.x, 0.025, bp.z], rot: [0, 0.6, Math.PI / 2] })
+            W.scene.add(m)
+            mission.bone = m
+            dog.lookAt(null)
+            await hold(dog.moveTo(V(bp.x, bp.z), { max: 0.8 }))
+            dog.setPose('sniff', 'curious')
+            await wait(0.8)
+          },
+          options: [
+            { ok: true, text: '멈춰 서서 "놔둬(Leave it)" 신호를 주고, 나를 쳐다보면 바로 간식을 주며 그 자리를 비켜 간다', tip: '익힌 닭뼈는 날카롭게 쪼개져 목·장을 다치게 할 수 있어요. 평소 "놔둬"를 연습해 두면 산책길 사고를 막아요. 이미 삼켰다면 억지로 토하게 하지 말고 동물병원에 연락해요.' },
+            { text: '입에 넣기 전에 줄을 홱 잡아당긴다', tip: '급하게 당기면 오히려 서둘러 삼키거나, 목에 충격이 가요. 멈춰 서서 미리 연습한 신호로 관심을 돌려 주세요.' },
+            { text: '강아지니까 괜찮겠지, 먹게 둔다', tip: '길에 떨어진 음식엔 뼈·양파·초콜릿·쥐약처럼 위험한 게 섞여 있을 수 있어요. 주워 먹지 않게 해 주세요.' },
+          ],
+          after: () => { if (mission.bone) { W.scene.remove(mission.bone); mission.bone = null } },
+        },
+        {
           at: 0.6, icon: '👧', title: '아이가 다가와 "강아지 만져도 돼요?" 하고 물어요',
           stage: async () => {
             guest.show(true)
@@ -598,6 +617,19 @@
             { text: '줄을 꽉 당겨 강아지를 끌고 빨리 지나간다', tip: '팽팽한 줄은 긴장을 전해 오히려 짖고 달려들게 만들어요. 느슨한 J자 줄로 거리를 두세요.' },
           ],
           after: () => { other.moveTo(W.trackPoint(a + 0.5, -0.9), { max: 1.0 }) },
+        },
+        {
+          at: 1.1, icon: '🚦', title: '횡단보도 앞, 초록불이 깜빡이기 시작했어요',
+          stage: async () => {
+            dog.setPose('stand', 'excited').lookAt(null)
+            for (let i = 0; i < 3; i++) { sfx.click(); await wait(0.35) }
+            dog.setPose('sit', 'calm')
+          },
+          options: [
+            { ok: true, text: '건너지 않고 다음 신호를 기다린다. 건널 땐 {name:을/를} 줄을 짧게 잡아 내 옆에 붙인다', tip: '깜빡이는 신호에 뛰면 강아지가 놀라 줄이 꼬이거나 차도로 튈 수 있어요. 횡단보도에서는 줄을 짧게, 강아지는 내 옆에!' },
+            { text: '{name:을/를} 끌다시피 하며 뛰어서 건넌다', tip: '끌려 뛰는 강아지는 발을 헛디디거나 겁을 먹어요. 다음 신호를 기다리는 게 안전해요.' },
+            { text: '{name:이/가} 앞장서게 줄을 길게 풀고 건넌다', tip: '강아지가 앞서면 운전자 눈에 늦게 띄고, 갑자기 방향을 틀 수 있어요. 횡단보도에선 줄을 짧게 잡아 주세요.' },
+          ],
         },
         {
           at: 1.25, icon: '💩', title: '{name:이/가} 화단 옆에서 응가를 했어요',

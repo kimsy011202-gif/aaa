@@ -22,7 +22,10 @@
   U.isField = isField
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
   U.esc = esc
-  U.F = (t) => (U.S ? HG.rules.f(U.S, t) : HG.fill(t, { name: '우리 강아지' }))
+  // 터치 기기(html.touch)에서는 키보드 안내를 화면 조작 안내로 바꿔 보여 준다
+  const TOUCH_WORDS = [[/WASD로/g, '조이스틱으로'], [/WASD 이동/g, '조이스틱 이동'], [/WASD/g, '조이스틱'], [/V로 3인칭/g, '👁 버튼으로 3인칭'], [/\bE로 /g, '🖐 버튼으로 '], [/강아지를 클릭해/g, '강아지를 터치해'], [/🖱 드래그로/g, '👆 화면을 밀어']]
+  U.touchText = (s) => (document.documentElement.classList.contains('touch') && typeof s === 'string' ? TOUCH_WORDS.reduce((a, [re, to]) => a.replace(re, to), s) : s)
+  U.F = (t) => U.touchText(U.S ? HG.rules.f(U.S, t) : HG.fill(t, { name: '우리 강아지' }))
   const T = (ms) => (FAST ? Math.min(ms, 20) : ms)
 
   // 이 실행(RUN)에서만 풀리는 Promise
@@ -149,7 +152,7 @@
   // 화면 가운데 위쪽의 안내 칩 (예: "손잡이를 클릭하세요")
   U.hint = (html) => {
     const h = $('hint')
-    h.innerHTML = html || ''
+    h.innerHTML = U.touchText(html || '')
     h.hidden = !html
   }
 

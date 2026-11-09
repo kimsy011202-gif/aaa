@@ -601,6 +601,60 @@ kbd { font-family: var(--font-body); font-size: 0.72em; padding: 1px 6px; border
   .ct-keys { display: none; }
   .view-btn { padding: 0 8px; font-size: 13px; }
 }
+/* 터치 조작 (js/three/player.js bindTouch): 왼쪽 아래 조이스틱, 오른쪽 아래 E 버튼.
+   터치 기기에서는 손짓 버튼(.controls)을 오른쪽으로 옮겨 조이스틱과 겹치지 않게 한다 */
+.touchpad { display: none; }
+html.touch .touchpad:not([hidden]) { display: block; }
+#app:has(.dialog:not([hidden]), .panel:not([hidden]), .modal:not([hidden]), .choices.show, .practice:not([hidden])) .touchpad { display: none; }
+.touchpad { --tp-lift: 0px; position: fixed; z-index: 31; inset: auto 0 0 0; height: 0; pointer-events: none; }
+.tp-stick {
+  position: absolute; left: calc(18px + env(safe-area-inset-left, 0px)); bottom: calc(18px + var(--tp-lift) + env(safe-area-inset-bottom, 0px));
+  width: 124px; height: 124px; border-radius: 50%; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none;
+  background: radial-gradient(circle, rgba(255, 253, 246, 0.28) 0 55%, rgba(255, 253, 246, 0.42) 56% 100%);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.7), 0 6px 16px rgba(0, 0, 0, 0.18);
+}
+.tp-knob {
+  position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%;
+  background: rgba(255, 253, 246, 0.96); box-shadow: 0 4px 0 #c9b08a, 0 0 0 3px #fff; pointer-events: none;
+}
+.tp-btns { position: absolute; right: calc(18px + env(safe-area-inset-right, 0px)); bottom: calc(18px + var(--tp-lift) + env(safe-area-inset-bottom, 0px)); display: flex; gap: 10px; }
+.tp-btn {
+  position: relative; width: 68px; height: 68px; border-radius: 50%; border: 3px solid #fff; pointer-events: auto; touch-action: manipulation;
+  background: var(--honey); color: #4a2a08; font-size: 28px; box-shadow: 0 5px 0 var(--honey-deep), 0 6px 14px rgba(0, 0, 0, 0.2);
+}
+.tp-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--honey-deep); }
+.tp-btn small { position: absolute; right: 8px; bottom: 4px; font-size: 11px; font-family: var(--font-display); }
+html.touch .controls { left: auto; right: 14px; bottom: calc(100px + env(safe-area-inset-bottom, 0px)); padding: 6px; }
+html.touch .ct-keys { display: none; }
+html.touch .ct-gest { flex-direction: column; }
+html.touch .guide.near .gd-label::after { content: ' · 🖐 버튼으로 열기'; }
+/* 터치 기기: 자유 교감 독을 한 줄로 줄여 걸어 다닐 화면을 남긴다 (활동 버튼은 옆으로 밀어서 본다) */
+html.touch .actions.dock { gap: 4px; padding: 5px 6px 6px; }
+html.touch .dock-tabs, html.touch .dock-row { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+html.touch .dock-tabs::-webkit-scrollbar, html.touch .dock-row::-webkit-scrollbar { display: none; }
+html.touch .dock-tab { flex: 0 0 auto; padding: 3px 12px; font-size: 14px; }
+html.touch .dock-place { flex: 0 0 auto; }
+html.touch .actions.dock .act { flex: 0 0 auto; width: 64px; height: 60px; border-radius: 18px; }
+html.touch .actions.dock .act span { font-size: 20px; }
+html.touch .actions.dock .act small { display: none; }
+@media (max-height: 560px) {
+  html.touch .dock-cond, html.touch .dock-daily { display: none; }
+  /* 휴대폰 가로: 게이지는 위쪽 한 줄로 올려 왼쪽을 조이스틱에 내준다 */
+  html.touch .gauges { left: 0; right: 0; top: 58px; flex-direction: row; justify-content: center; }
+  html.touch .gauge { height: 32px; }
+  html.touch .hint, html.touch .skill { top: 100px; }
+  html.touch .tp-stick { width: 104px; height: 104px; }
+  html.touch .tp-knob { width: 48px; height: 48px; margin: -24px 0 0 -24px; }
+  html.touch .tp-btn { width: 58px; height: 58px; font-size: 24px; }
+}
+/* 좁은 화면: 상단 버튼은 아이콘만 보여 한 줄에 들어가게 한다 */
+@media (max-width: 480px) {
+  .hb-t { display: none; }
+  .hud { gap: 6px; padding-left: 8px; padding-right: 8px; }
+  .hud .view-btn { padding: 0 10px; font-size: 17px; }
+  .steps { padding: 3px; gap: 2px; }
+  .steps li { padding: 2px; }
+}
 
 /* 변화 리포트 (자유 교감) */
 .panel.report-view { max-width: min(640px, calc(100% - 32px)); max-height: calc(100% - 120px); overflow-y: auto; }
@@ -669,6 +723,11 @@ kbd { font-family: var(--font-body); font-size: 0.72em; padding: 1px 6px; border
 .nb-plan b { font-family: var(--font-display); font-weight: normal; }
 .nb-plan small { margin-left: 4px; padding: 1px 8px; border-radius: 999px; background: var(--honey); color: #4a2a08; font-size: 11px; }
 .nb-plan p { margin: 2px 0 0; font-size: 12px; color: var(--ink-soft); }
+/* 숙제 기간 "오늘의 변수" (날마다 다른 상황 + 맞춤 팁) */
+.nb-twist { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0; padding: 8px 12px; border-radius: 14px; background: #eef6fb; border: 2px dashed #a8cde6; text-align: left; font-size: 13px; }
+.nb-twist > span { font-size: 24px; line-height: 1; }
+.nb-twist b { font-family: var(--font-display); font-weight: normal; margin-right: 4px; }
+.nb-twist p { margin: 2px 0 0; font-size: 12px; color: var(--ink-soft); }
 
 /* 개인기 가르치기 */
 .tc-list { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 6px 0; }

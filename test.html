@@ -77,13 +77,14 @@
   ok([...blockActs].every((a) => typeof DR[a] === 'function'), `훈련사 시범 연출(${[...blockActs].join(', ')})이 구현됨`)
   const drSrc = HG.Director.toString()
   ok(PIDS.every((id) => drSrc.includes(`'${D.PROBLEMS[id].door.react}'`)), `현관 돌발 상황 ${new Set(PIDS.map((id) => D.PROBLEMS[id].door.react)).size}종이 모두 구현됨`)
-  ok(PIDS.length >= 7 && ['jump', 'noise', 'mouthing'].every((id) => D.PROBLEMS[id]), `문제 행동 ${PIDS.length}종 (점핑·소리 경계 짖음·입질 놀이 포함)`)
+  ok(PIDS.length >= 8 && ['jump', 'noise', 'mouthing', 'potty'].every((id) => D.PROBLEMS[id]), `문제 행동 ${PIDS.length}종 (점핑·소리 경계 짖음·입질 놀이·배변 실수 포함)`)
+  ok(typeof DR.puddle === 'function' && typeof DR.squat === 'function', '배변 실수: 실수 자국·볼일 자세 연출이 있음')
   ok(PIDS.every((id) => (D.PROBLEMS[id].keys || []).length >= 5), '모든 유형에 직접 적은 고민을 분류할 낱말이 있음')
 
   /* ---------- 1-2. 직접 적은 고민 → 유형 ---------- */
   {
     const cases = [['밤마다 복도 발소리에 짖어요', 'noise'], ['손님만 오면 짖어요', 'visitor'], ['산책할 때 줄을 너무 당겨요', 'leash'], ['혼자 두면 울어요', 'alone'],
-      ['밥 먹을 때 으르렁거려요', 'guard'], ['퇴근하면 뛰어올라 매달려요', 'jump'], ['놀다가 손을 깨물어요', 'mouthing'], ['하품을 자주 해요', null]]
+      ['밥 먹을 때 으르렁거려요', 'guard'], ['퇴근하면 뛰어올라 매달려요', 'jump'], ['놀다가 손을 깨물어요', 'mouthing'], ['패드 옆에 자꾸 오줌을 싸요', 'potty'], ['현관 신발에 마킹을 해요', 'potty'], ['하품을 자주 해요', null]]
     const bad = cases.filter(([t, want]) => R.classify(t) !== want).map(([t, want]) => `${t}→${R.classify(t)}(기대 ${want})`)
     ok(!bad.length, `직접 적은 고민 분류 ${cases.length}건 ${bad.join(', ')}`)
     ok(R.cleanCustom('  <b>{name}</b> 짖어요   ') === 'bname/b 짖어요' && R.cleanCustom('가'.repeat(60)).length === 40, '직접 적은 글: 꺾쇠·중괄호 제거, 40자 제한')
@@ -122,7 +123,15 @@
     ok(R.condition(c, 3.6e6, 1.3).energy > R.condition(c, 3.6e6, 0.9).energy, '견종 성향: 활동량 많은 견종은 에너지가 빨리 참')
     ok(Object.values(D.BREEDS).every((b) => b.energy && b.sens && b.alone && b.trait), '견종 8종 모두 성향(활동량·경계심·혼자 있기)과 설명이 있음')
     ok(D.FAQ.length >= 12 && D.FAQ.every((x) => x.q && x.a), `훈련사 Q&A ${D.FAQ.length}개`)
-    ok(PIDS.every((id) => D.RECHECK[id] && D.CAMS.some((cm) => cm.id === D.RECHECK[id].cam) && D.PROBLEMS[id].cctv.some((b) => b.secondary && typeof DR.ACTS[b.act] === 'function')), '다시 보기: 문제 7종 모두 좋은 장면·대표 장면이 있음')
+    {
+      const tw = (p, d) => R.hwTwist(p, d, '보리1')
+      const run = PIDS.map((p) => Array.from({ length: 30 }, (_, i) => tw(p, i + 1)))
+      ok(run.every((r) => r[0] === null && r.slice(1).every((t) => t && t.id && t.tip)), '오늘의 변수: 첫날은 없고 2일째부터 매일 있음')
+      ok(run.every((r) => r.slice(2).every((t, i) => t.id !== r[i + 1].id)), '오늘의 변수: 이틀 연속 같은 변수 없음')
+      ok(tw('leash', 5) === tw('leash', 5) && run.every((r, i) => r.slice(1).every((t) => !t.only || t.only === PIDS[i])), '오늘의 변수: 같은 날은 같고, 전용 변수는 그 문제에서만')
+      ok(run.every((r) => new Set(r.slice(1).map((t) => t.id)).size >= 5), '오늘의 변수: 30일 동안 5가지 이상 골고루')
+    }
+    ok(PIDS.every((id) => D.RECHECK[id] && D.CAMS.some((cm) => cm.id === D.RECHECK[id].cam) && D.PROBLEMS[id].cctv.some((b) => b.secondary && typeof DR.ACTS[b.act] === 'function')), `다시 보기: 문제 ${PIDS.length}종 모두 좋은 장면·대표 장면이 있음`)
   }
 
   /* ---------- 1-5. 계절 · 가족 ---------- */
@@ -247,6 +256,7 @@
     { name: '두부', breed: 'jindo', age: 'adult', problems: ['guard'], main: 'guard', answers: { freq: 'often', since: 'year', response: 'mixed', walk: 'short' }, manualDays: 0, rates: ['0.4', '1'], expectRetry: true },
     { name: '까미', breed: 'corgi', age: 'adult', problems: ['jump'], main: 'jump', answers: { freq: 'daily', since: 'year', response: 'soothe', walk: 'enough' }, manualDays: 0, rates: ['1'] },
     { name: '쿠키', breed: 'mix', age: 'puppy', problems: ['mouthing', 'guard'], main: 'mouthing', answers: { freq: 'often', since: 'new', response: 'scold', walk: 'short' }, manualDays: 0, rates: ['0.7'] },
+    { name: '초코', breed: 'schnauzer', age: 'adult', problems: ['potty'], main: 'potty', answers: { freq: 'daily', since: 'year', response: 'scold', walk: 'short' }, manualDays: 1, tasks: 3, rates: ['1'] },
     // 목록에 없는 고민을 직접 적으면 가장 비슷한 유형(소리 경계 짖음)으로 진행된다
     { name: '몽이', breed: 'poodle', age: 'puppy', problems: ['jump'], custom: '밤마다 복도 발소리에 현관 앞에서 짖어요', main: 'custom', expectAs: 'noise', answers: { freq: 'often', since: 'new', response: 'mixed', walk: 'short' }, manualDays: 1, tasks: 3, rates: ['1'] },
   ]
@@ -515,7 +525,7 @@
           ok(await pumpX(() => fw.HGFP.sandbox.mode === 'park' && doc.querySelector('#actions [data-act=mission]') && idle()), '산책 모드: 펫티켓 미션 버튼')
           doc.querySelector('#actions [data-act=mission]').click()
           ok(await pumpX(() => (fun().mission || 0) > 0 && idle()), '자유 교감: 펫티켓 산책 미션 완료')
-          ok(fw.HGFP.S.mission && fw.HGFP.S.mission.last === 4, `펫티켓: 4개 상황 모두 정답 (${fw.HGFP.S.mission && fw.HGFP.S.mission.last})`)
+          ok(fw.HGFP.S.mission && fw.HGFP.S.mission.last === 6, `펫티켓: 6개 상황(치킨 뼈·횡단보도 포함) 모두 정답 (${fw.HGFP.S.mission && fw.HGFP.S.mission.last})`)
           doc.querySelector('#actions [data-act=walk]').click()
           ok(await pumpX(() => fw.HGFP.sandbox.mode === 'house' && idle(), 30000), '산책에서 집으로')
           doc.querySelector('#actions [data-act=report]').click()

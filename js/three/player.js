@@ -69,9 +69,10 @@
       window.addEventListener('blur', () => { this.keys = {} })
       // 드래그로 시선 (클릭과 구분하려고 움직인 거리를 잰다)
       let drag = null
-      canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; this.dragMoved = 0 })
+      // 손가락마다 pointerId가 다르다: 조이스틱을 미는 손가락은 시선에 섞지 않는다
+      canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; this.dragMoved = 0 })
       window.addEventListener('pointermove', (e) => {
-        if (!drag) return
+        if (!drag || e.pointerId !== drag.id) return
         const dx = e.clientX - drag.x, dy = e.clientY - drag.y
         drag.x = e.clientX; drag.y = e.clientY
         this.dragMoved += Math.abs(dx) + Math.abs(dy)
@@ -81,7 +82,52 @@
         pl.yawT -= dx * 0.0055
         pl.pitchT = K.clamp(pl.pitchT - dy * 0.0045, -1.25, 0.8)
       })
-      window.addEventListener('pointerup', () => { drag = null })
+      const dragEnd = (e) => { if (drag && e.pointerId === drag.id) drag = null }
+      window.addEventListener('pointerup', dragEnd)
+      window.addEventListener('pointercancel', dragEnd)
+      this.bindTouch()
+    }
+
+    /* ---------- 터치(휴대폰·태블릿): 왼쪽 아래 가상 조이스틱 + 오른쪽 아래 E/달리기 버튼 ----------
+       - 조이스틱은 키보드 WASD와 같은 이동 벡터(this.stick)를 만든다. 끝까지 밀면 달리기
+       - 터치 기기(pointer: coarse)이거나 화면을 한 번이라도 터치하면 보인다 */
+    bindTouch() {
+      const root = document.getElementById('app') || document.body
+      const pad = document.createElement('div')
+      pad.className = 'touchpad'
+      pad.hidden = true
+      pad.innerHTML = `<div class="tp-stick" aria-label="이동 조이스틱"><i class="tp-knob"></i></div>
+        <div class="tp-btns"><button type="button" class="tp-btn tp-e" aria-label="상호작용 (E)">🖐<small>E</small></button></div>`
+      root.appendChild(pad)
+      this.pad = pad
+      this.stick = { x: 0, y: 0 }
+      const base = pad.querySelector('.tp-stick'), knob = pad.querySelector('.tp-knob')
+      let id = null, cx = 0, cy = 0
+      const R = 46
+      const set = (dx, dy) => {
+        const len = Math.hypot(dx, dy)
+        const k = len > R ? R / len : 1
+        dx *= k; dy *= k
+        knob.style.transform = `translate(${dx}px, ${dy}px)`
+        this.stick.x = dx / R
+        this.stick.y = -dy / R
+      }
+      base.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); e.stopPropagation()
+        id = e.pointerId
+        const r = base.getBoundingClientRect()
+        cx = r.left + r.width / 2; cy = r.top + r.height / 2
+        try { base.setPointerCapture(id) } catch (err) {}
+        set(e.clientX - cx, e.clientY - cy)
+      })
+      base.addEventListener('pointermove', (e) => { if (e.pointerId === id) set(e.clientX - cx, e.clientY - cy) })
+      const end = (e) => { if (e.pointerId !== id) return; id = null; set(0, 0) }
+      base.addEventListener('pointerup', end)
+      base.addEventListener('pointercancel', end)
+      pad.querySelector('.tp-e').addEventListener('click', (e) => { e.stopPropagation(); if (this.cb.interact) this.cb.interact() })
+      const showPad = () => { if (!document.documentElement.classList.contains('touch')) document.documentElement.classList.add('touch') }
+      if ((window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || /[?&]touch\b/.test(location.search)) showPad() // ?touch: 개발용 강제 터치 모드
+      window.addEventListener('touchstart', showPad, { passive: true, once: true })
     }
 
     lock(on) { this.locks = Math.max(0, this.locks + (on ? 1 : -1)); if (on) this.vel.set(0, 0, 0); return this }
@@ -93,7 +139,7 @@
       this.body.setFirstPerson(this.view === '1p')
       this.hands.setVisible(this.view === '1p')
       const b = document.getElementById('viewBtn')
-      if (b) b.textContent = this.view === '1p' ? '👁 1인칭' : '🎥 3인칭'
+      if (b) b.innerHTML = this.view === '1p' ? '👁<span class="hb-t"> 1인칭</span>' : '🎥<span class="hb-t"> 3인칭</span>'
       HG.sfx.click()
       return this
     }
@@ -115,12 +161,17 @@
       // 이동
       if (this.active()) {
         const k = this.keys
-        const f = (k.w || k.arrowup ? 1 : 0) - (k.s || k.arrowdown ? 1 : 0)
-        const s = (k.d || k.arrowright ? 1 : 0) - (k.a || k.arrowleft ? 1 : 0)
+        let f = (k.w || k.arrowup ? 1 : 0) - (k.s || k.arrowdown ? 1 : 0)
+        let s = (k.d || k.arrowright ? 1 : 0) - (k.a || k.arrowleft ? 1 : 0)
+        let speed = k.shift ? RUN : WALK
+        // 터치 조이스틱: 살짝 밀면 천천히, 끝까지 밀면 달린다 (키보드 입력이 있으면 키보드 우선)
+        const st = this.stick
+        const sm = st ? Math.hypot(st.x, st.y) : 0
+        if (!f && !s && sm > 0.18) { f = st.y; s = st.x; speed = sm > 0.92 ? RUN : WALK * Math.min(1, 0.45 + sm) }
         const want = new T.Vector3()
         if (f || s) {
           const yaw = pl.yaw
-          want.set(-Math.sin(yaw) * f + Math.cos(yaw) * s, 0, -Math.cos(yaw) * f - Math.sin(yaw) * s).normalize().multiplyScalar(k.shift ? RUN : WALK)
+          want.set(-Math.sin(yaw) * f + Math.cos(yaw) * s, 0, -Math.cos(yaw) * f - Math.sin(yaw) * s).normalize().multiplyScalar(speed)
         }
         // 가속은 부드럽게, 손을 떼면 조금 더 빨리 멈춘다
         this.vel.lerp(want, 1 - Math.exp(-(want.lengthSq() ? 7 : 10) * dt))
@@ -135,6 +186,21 @@
       } else this.vel.set(0, 0, 0)
       // 직접 조작 중에는 1인칭 손이 화면 아래에 보이며 걸음에 맞춰 흔들린다
       if (this.active() && this.hands.pose === 'hidden') this.hands.setPose('rest')
+      // 터치 패드는 직접 걸을 수 있을 때만 보인다
+      if (this.pad) {
+        const on = this.active()
+        if (this.pad.hidden === on) { this.pad.hidden = !on; if (!on) { this.stick.x = this.stick.y = 0; const kn = this.pad.querySelector('.tp-knob'); if (kn) kn.style.transform = '' } }
+        // 자유 교감 독이 아래에 떠 있으면 그 위로 올린다 (레이아웃 계산은 0.25초마다만)
+        const now = performance.now()
+        if (on && document.documentElement.classList.contains('touch') && now - (this.padT || 0) > 250) {
+          this.padT = now
+          // #actions는 position: fixed라 offsetParent가 늘 null이다. 크기와 visibility로 판단한다
+          const dock = document.querySelector('.actions.dock.show')
+          const r = dock ? dock.getBoundingClientRect() : null
+          const lift = r && r.height > 0 && getComputedStyle(dock).visibility !== 'hidden' ? Math.max(0, window.innerHeight - r.top + 8) : 0
+          this.pad.style.setProperty('--tp-lift', lift + 'px')
+        }
+      }
 
       // 내 몸: 카메라(눈) 바로 뒤에 서서 시선 방향을 본다
       const b = this.body

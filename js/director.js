@@ -38,9 +38,36 @@
       return W.tween(0.7, (t) => { h.rotation.y = Math.sin(t * Math.PI * 10) * 0.012 * (1 - t) })
     }
 
+    /* ---------- 배변 실수 자국 (노란 웅덩이: 천천히 번진다) ---------- */
+    const puddles = []
+    const PEN = V(-3.0, -4.0) // 배변패드 울타리 (world.js peePen, 오른쪽이 열려 있다)
+    function puddle(x, z, size = 1) {
+      const K = HG.kit
+      const m = K.mesh(K.cyl(0.17 * size, 0.17 * size, 0.004, 22), K.toon(0xf0d468, { transparent: true, opacity: 0.72 }), { pos: [x, 0.016, z], cast: false })
+      m.scale.set(0.2, 1, 0.2)
+      W.house.add(m)
+      puddles.push(m)
+      W.tween(1.1, (t) => { const s = 0.2 + 0.8 * t; m.scale.set(s, 1, s * 0.82) })
+      return m
+    }
+    function clearPuddles() { while (puddles.length) W.house.remove(puddles.pop()) }
+    // 볼일 보는 자세: 냄새 맡고 → 빙그르 돌고 → 웅크려 앉는다
+    async function squat(x, z, mood = 'calm', size = 1) {
+      dog.setPose('sniff', 'curious')
+      await wait(0.6)
+      const y0 = dog.root.rotation.y
+      await W.tween(0.7, (t) => { dog.root.rotation.y = y0 + t * Math.PI * 1.2; dog.yawT = dog.root.rotation.y })
+      dog.setPose('crouch', mood)
+      await wait(0.5)
+      const back = dog.root.rotation.y
+      puddle(x + Math.sin(back) * 0.18, z + Math.cos(back) * 0.18, size)
+      await wait(1.0)
+    }
+
     /* ---------- 무대 초기화 ---------- */
     function stage(loc = 'house') {
       W.setLocation(loc)
+      clearPuddles()
       fx.clearEmotes()
       gLeash.detach()
       ;[trainer, guardian, guest].forEach((h) => { h.show(false).setPose('idle').setMood('normal').releaseArms().setCrouch(0).lookAt(null); h.soothe = false })
@@ -361,6 +388,45 @@
         await g
         emo('angry', { particles: false })
       },
+      /* ----- 배변 실수 · 마킹 ----- */
+      // 볼일 신호: 바닥 냄새를 맡으며 빙빙 돈다 (보호자는 못 봤다)
+      async sniffCircle() {
+        stage()
+        at(guardian, -4.2, 0.6, Math.PI / 2).setPose('phone')
+        dog.place(0.6, 1.6, Math.PI).setPose('sniff', 'curious')
+        await dog.moveTo([V(0.0, 0.9), V(-0.9, 1.3), V(-0.4, 2.0), V(0.4, 1.4)], { max: 0.7 })
+        emo('curious')
+        const y0 = dog.root.rotation.y
+        await W.tween(1.2, (t) => { dog.root.rotation.y = y0 + t * Math.PI * 2; dog.yawT = dog.root.rotation.y })
+        dog.setPose('sniff', 'curious')
+      },
+      // 패드 울타리 바로 옆, 현관 복도 바닥에 실수한다
+      async pottyMiss() {
+        stage()
+        dog.place(-0.6, 0.6, Math.PI).setPose('stand', 'calm')
+        await dog.moveTo([V(-1.2, -2.0), V(-1.95, -3.2)], { max: 1.1 })
+        await squat(-1.95, -3.2, 'anxious')
+        dog.setPose('stand', 'anxious')
+        emo('anxious')
+        await dog.moveTo(V(-0.9, -1.4), { max: 1.4 })
+        dog.setPose('down', 'anxious')
+      },
+      // 손님 신발 냄새를 맡고 신발장 앞에 마킹한다
+      async markShoes() {
+        stage()
+        W.slipper.position.set(0.7, 0, -5.05)
+        dog.place(0.2, -3.2, Math.PI).setPose('stand', 'curious')
+        await dog.moveTo(V(0.62, -4.7), { max: 0.9, face: V(0.7, -5.05) })
+        dog.setPose('sniff', 'curious')
+        emo('curious')
+        await wait(1.0)
+        dog.setPose('crouch', 'calm')
+        await wait(0.4)
+        puddle(0.72, -5.0, 0.8)
+        await wait(0.9)
+        dog.setPose('stand', 'happy')
+        await dog.moveTo(V(-0.2, -3.0), { max: 1.2 })
+      },
       // 보호자 대처 장면 (문제·대처 방식마다 다르다)
       async response(beat, S) {
         const r = beat.response
@@ -465,6 +531,17 @@
         await dog.moveTo(V(0.1, -5.7), { max: 2.8, accel: 7, face: trainer.root.position })
         dog.lookAt(trainer.root)
         loop(0.32, (n) => { dog.setPose(n % 2 ? 'lunge' : 'crouch', 'excited'); dog.barkT = 0.2; if (n % 3 === 0) dog.bark(1, 1.25) }, 10)
+      } else if (kind === 'excitePee') {
+        // 반가움에 달려와 몸을 낮추더니 현관 매트에 오줌을 지린다 (흥분성 배뇨)
+        dog.setPose('lunge', 'excited')
+        emo('alert')
+        await dog.moveTo(V(0.1, -5.25), { max: 2.6, accel: 7, face: trainer.root.position })
+        dog.lookAt(trainer.head)
+        for (let i = 0; i < 3; i++) { dog.setPose(i % 2 ? 'stand' : 'rear', 'excited'); await wait(0.4) }
+        dog.setPose('crouch', 'excited')
+        HG.sfx.whine()
+        puddle(0.1, -5.0, 0.9)
+        await wait(0.6)
       } else if (kind === 'guardSlipper') {
         dog.hold(W.slipper)
         dog.setPose('crouch', 'guard').lookAt(trainer.head)
@@ -651,7 +728,7 @@
       HG.sfx.chime()
     }
 
-    return { ACTS, stage, door, ring, doorReact, trainerBlock, trainerKneel, trainerTurn, trainerToy, exitDoor, careful, around, loop, emo, V }
+    return { ACTS, stage, door, ring, doorReact, trainerBlock, trainerKneel, trainerTurn, trainerToy, exitDoor, careful, around, loop, emo, V, puddle, clearPuddles, squat, PEN }
   }
 
   HG.Director = Director

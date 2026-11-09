@@ -329,6 +329,28 @@
   const pad = (n) => String(n).padStart(2, '0')
   const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
   // 날짜로 정해지는 오늘의 미션 3개 (같은 날엔 늘 같다, 큰 활동은 하나까지)
+  // 숙제 기간 "오늘의 변수": 첫날은 없고, 같은 날짜·문제면 늘 같고, 이틀 연속 같은 변수는 나오지 않는다
+  function hwTwist(problem, day, seed = '') {
+    if (day <= 1) return null
+    const list = (D.HW_TWISTS || []).filter((t) => !t.only || t.only === problem)
+    if (!list.length) return null
+    const at = (d) => {
+      let h = 7
+      for (const ch of `${seed}|${problem}|${d}`) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+      h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0 // 비트를 고루 섞는다 (하위 비트만 쓰면 주기가 짧다)
+      h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0
+      return ((h ^ (h >>> 16)) >>> 0) % list.length
+    }
+    // 2일째부터 차례로 정하며, 전날 실제로 나온 변수와 같으면 다음 것으로 넘긴다
+    let prev = -1, i = -1
+    for (let d = 2; d <= day; d++) {
+      i = at(d)
+      if (i === prev) i = (i + 1) % list.length
+      prev = i
+    }
+    return list[i]
+  }
+
   function dailyPick(key, n = 3) {
     let h = 0
     for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0
@@ -595,7 +617,7 @@
     PERSONA_KEYS, personaOf, traits, PROFILES, profileOf, ancestry, hashStr, FRIENDS, socialScore,
     DEX, DEX_FROM, careEvents, trophies,
     SPORTS, sportFit, sportRank, TRANSIT, BREED_KG, dogKg, transitCheck, bcsOf, bcsLabel, dailyKcal, treatBudget, dietDay, GO_BAG, bagScore,
-    DAILY,dayKey, dailyPick, dailyInfo, dailyProgress, nextStreak, relapse,
+    DAILY,dayKey, dailyPick, hwTwist, dailyInfo, dailyProgress, nextStreak, relapse,
     clickGrade, CLICK_PERFECT, rewardPlan, condition, condUse, condMood, condInit, LADDER, ladderPressure, ladderLevel,
     classify, cleanCustom,
     PASS, GREAT, TASKS_PER_DAY, EXTRA_DAYS, clamp, f,

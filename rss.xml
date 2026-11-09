@@ -5,8 +5,16 @@
     <link>https://www.1q2w3e4r5t.com/</link>
     <description>Three.js로 만든 3D 1인칭 반려견 행동교정 시뮬레이션. 관찰 카메라로 문제를 찾고, 훈련사의 방문 코칭과 숙제를 거쳐 해피엔딩까지.</description>
     <language>ko</language>
-    <lastBuildDate>Sun, 01 Nov 2026 12:00:00 +0900</lastBuildDate>
+    <lastBuildDate>Mon, 09 Nov 2026 20:00:00 +0900</lastBuildDate>
     <atom:link href="https://www.1q2w3e4r5t.com/rss.xml" rel="self" type="application/rss+xml" />
+
+    <item>
+      <title>휴대폰 터치 조작 · 앱 설치 · 배변 실수 교정 업데이트</title>
+      <link>https://www.1q2w3e4r5t.com/</link>
+      <guid isPermaLink="false">1q2w3e4r5t-2026-11-09-mobile-potty</guid>
+      <pubDate>Mon, 09 Nov 2026 20:00:00 +0900</pubDate>
+      <description>휴대폰에서도 가상 조이스틱과 🖐 버튼으로 집 안과 소하로를 걸어 다닐 수 있어요. 홈 화면에 추가하면 앱처럼 설치되고 오프라인에서도 실행돼요. 여덟 번째 문제 행동 "배변 실수·마킹"이 추가됐고, 펫티켓 산책에 길에 떨어진 치킨 뼈와 깜빡이는 횡단보도 상황이 생겼어요. 숙제 기간에는 날마다 다른 "오늘의 변수"와 맞춤 팁이 나와요.</description>
+    </item>
 
     <item>
       <title>보호자 자유 이동과 1인칭·3인칭 시점 업데이트</title>

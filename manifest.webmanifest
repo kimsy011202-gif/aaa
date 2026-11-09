@@ -1,0 +1,18 @@
+{
+  "name": "우리 강아지 행복하개? 3D",
+  "short_name": "행복하개",
+  "description": "3D 1인칭 반려견 행동교정 시뮬레이션. 관찰 카메라로 문제를 찾고, 훈련사의 방문 코칭과 숙제를 거쳐 해피엔딩까지.",
+  "lang": "ko",
+  "start_url": "./?source=pwa",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "background_color": "#f0dcbc",
+  "theme_color": "#fbe9c9",
+  "categories": ["games", "education", "lifestyle"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

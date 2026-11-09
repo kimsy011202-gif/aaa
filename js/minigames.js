@@ -55,7 +55,7 @@
 
     function panel(title, html) {
       el.hidden = false
-      el.innerHTML = `<div class="sk-title">${title}</div>${html}`
+      el.innerHTML = `<div class="sk-title">${title}</div>${HG.ui && HG.ui.touchText ? HG.ui.touchText(html) : html}`
       el.dataset.want = 'none'
     }
     function done(grade, unbind, cleanup) {

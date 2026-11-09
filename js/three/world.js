@@ -370,7 +370,8 @@
     const pen = group({ name: 'peePen', pos: [-3.0, 0, -4.0], parent: house })
     mesh(box(0.7, 0.012, 0.55), std(0xffffff, { map: K.padTex() }), { pos: [0, 0.008, 0], cast: false, parent: pen })
     const penMat = toon(0xf4f6f8)
-    ;[[0, 0.45, 1.1, 0.03], [0, -0.45, 1.1, 0.03], [0.55, 0, 0.03, 0.9], [-0.55, 0, 0.03, 0.9]].forEach(([x, z, w, d]) => {
+    // 오른쪽(거실 쪽)은 강아지가 드나드는 입구라 비워 둔다
+    ;[[0, 0.45, 1.1, 0.03], [0, -0.45, 1.1, 0.03], [-0.55, 0, 0.03, 0.9]].forEach(([x, z, w, d]) => {
       mesh(box(w, 0.03, d), penMat, { pos: [x, 0.5, z], cast: false, parent: pen })
       mesh(box(w, 0.03, d), penMat, { pos: [x, 0.05, z], cast: false, parent: pen })
       const n = Math.round((w > d ? w : d) / 0.1)

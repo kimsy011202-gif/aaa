@@ -204,6 +204,16 @@
       dog.lookAt(W.fpCam)
       fx.emote(dog.emoteAnchor, 'alert')
       for (let i = 0; i < 5 && alive(); i++) { dog.setPose(i % 2 ? 'lunge' : 'crouch', 'excited'); dog.barkT = 0.2; await W.wait(0.35) }
+    } else if (kind === 'potty') {
+      // 냄새 맡으며 빙빙 돌다가 패드 울타리 옆에 실수
+      DR.clearPuddles()
+      dog.setPose('sniff', 'curious')
+      await dog.moveTo([V(-1.0, -1.6), V(-1.95, -3.2)], { max: 0.9 })
+      if (!alive()) return
+      await DR.squat(-1.95, -3.2, 'anxious', 0.8)
+      if (!alive()) return
+      fx.emote(dog.emoteAnchor, 'anxious')
+      await W.wait(1.2)
     } else if (kind === 'whine') {
       dog.setPose('stand', 'anxious')
       await dog.moveTo(V(0.05, -4.9), { max: 1.1, face: V(0, -6) })
@@ -812,6 +822,7 @@
     U.showPanel('notebook', `<div class="nb-head"><span class="nb-title">📅 훈련 숙제${S.round > 1 ? ' · 추가' : ''}</span><span class="nb-day">Day <b>${hw.day}</b> / ${hw.days}</span></div>
       ${calendarHTML()}
       ${(() => { const pl = R.rewardPlan(hw.day, hw.days); return `<div class="nb-plan" data-plan="${pl.id}"><span>${pl.icon}</span><div><b>오늘의 보상: ${pl.label}</b> <small>간식 ${pl.ratio}%</small><p>${pl.sub}</p></div></div>` })()}
+      ${(() => { const tw = R.hwTwist(S.dog.problem, hw.day, (S.dog.name || '') + S.round); return tw ? `<div class="nb-twist" data-twist="${tw.id}"><span>${tw.icon}</span><div><b>오늘의 변수: ${esc(tw.title)}</b> ${esc(F(tw.text))}<p>💡 ${esc(F(tw.tip))}</p></div></div>` : '' })()}
       <div class="nb-sub">오늘의 숙제 <small>(누르면 3D로 연습해요)</small></div>
       <div class="tasks">${P.homework.tasks.map((t, i) => `<button type="button" class="task ${checked[i] ? 'on' : ''}" data-task="${i}"><span class="box">${checked[i] ? '✔' : ''}</span>${esc(F(t))}</button>`).join('')}</div>
       <div class="nb-nav">
@@ -1057,6 +1068,23 @@
         trainer.setPose('kneelPet')
         await wait(900)
         if (ev.pass) { dog.setPose('down', 'happy').lookAt(trainer.head); fx.emote(dog.emoteAnchor, 'love') } else { dog.setPose('lunge', 'excited'); dog.barkT = 0.2; dog.bark(1, 1.3) }
+      } else if (P.final.act === 'potty') {
+        // 볼일 신호 → 합격이면 스스로 패드 울타리로 들어가 볼일 보고 나와 앉는다, 아니면 울타리 바로 앞에서 실수
+        W.lookAt(V(-2.0, -3.4).setY(0.3))
+        dog.place(-0.6, -1.2, Math.PI).setPose('sniff', 'curious')
+        await wait(700)
+        if (ev.pass) {
+          await dog.moveTo([V(-1.9, -3.4), V(-2.25, -4.0), V(-2.95, -4.0)], { max: 0.9 })
+          await DR.squat(-2.95, -4.0, 'calm', 0.7)
+          await dog.moveTo([V(-2.2, -4.0), V(-1.4, -3.0)], { max: 1.0 })
+          dog.faceTo(W.player.pos).setPose('sit', 'happy').lookAt(W.fpCam)
+          fx.emote(dog.emoteAnchor, 'love')
+          sfx.chime()
+        } else {
+          await dog.moveTo(V(-1.95, -3.2), { max: 0.9 })
+          await DR.squat(-1.95, -3.2, 'anxious', 0.8)
+          fx.emote(dog.emoteAnchor, 'anxious')
+        }
       } else if (P.final.act === 'kennel') {
         if (ev.pass) { dog.place(3.6, 2.9, -Math.PI / 2).setPose('down', 'calm') } else { dog.setPose('stand', 'anxious'); dog.moveTo(V(2.6, 2.6), { max: 0.8 }) }
       } else {
