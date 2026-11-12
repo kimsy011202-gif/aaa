@@ -1216,7 +1216,8 @@
         window.removeEventListener('pointermove', pm)
         canvas.removeEventListener('pointerup', pu)
         stopUpd()
-        $('actions').classList.remove('dock')
+        $('actions').classList.remove('dock', 'expanded')
+        dockOpen = false
         canvas.style.cursor = ''
         if (ball) { W.scene.remove(ball.mesh); ball = null }
       }
@@ -1224,13 +1225,14 @@
     }
     // 활동 버튼은 탭(놀기·훈련·배우기·기록)으로 묶은 아래쪽 독에 둔다. 버튼은 모두 그려 두고 CSS로 고른 탭만 보인다
     let tab = 'play'
+    let dockOpen = false
     const TABS = [['play', '🎾 놀기'], ['train', '🎓 훈련'], ['learn', '🧠 배우기'], ['log', '📒 기록']]
     const B = (id, tb, icon, label, small = '') => `<button type="button" class="act" data-act="${id}" data-tab="${tb}"><span>${icon}</span>${label}${small ? `<small>${small}</small>` : ''}</button>`
     function draw() {
       const h = mode === 'house'
       U.setActions(`<div class="dock-cond">${EX.cond.html()}</div>
         <div class="dock-daily">${EX.daily.html()}</div>
-        <div class="dock-tabs" role="tablist"><span class="dock-place">${{ house: '🏠', park: '🚶', hall: '🛗', dogpark: '🌳', vet: '🏥', station: '🚉' }[mode]} ${esc(TOWN.label(mode) || ADV.label(mode) || '')} · ${SEASON.now().icon} ${SEASON.now().label}</span>${TABS.map(([k, l]) => `<button type="button" class="dock-tab ${k === tab ? 'on' : ''}" data-tab-go="${k}" role="tab">${l}</button>`).join('')}</div>
+        <div class="dock-tabs" role="tablist"><span class="dock-place">${{ house: '🏠', park: '🚶', hall: '🛗', dogpark: '🌳', vet: '🏥', station: '🚉' }[mode]} ${esc(TOWN.label(mode) || ADV.label(mode) || '')} · ${SEASON.now().icon} ${SEASON.now().label}</span>${TABS.map(([k, l]) => `<button type="button" class="dock-tab ${k === tab ? 'on' : ''}" data-tab-go="${k}" role="tab">${l}</button>`).join('')}<button type="button" class="dock-more" data-dock-more aria-expanded="${dockOpen}">${dockOpen ? '접기 ▾' : '전체 ▴'}</button></div>
         <div class="dock-row">
         ${B('pet', 'play', '🤚', '쓰다듬기', '클릭·P·E')}${B('ball', 'play', '🎾', '공 던지기', 'B')}${B('treat', 'play', '🦴', '간식 주기', 'T')}${B('photo', 'play', '📸', '포토 모드', '프레임·스티커')}${B('dress', 'play', '🎀', '꾸미기', '목줄·액세서리')}${B('season', 'play', SEASON.now().icon, '계절 이벤트', SEASON.holiday() ? SEASON.now().label + ' · 명절' : SEASON.now().label)}
         ${B('trick', 'train', '🐕', '개인기', '앉아·손·🎤')}${B('teach', 'train', '💡', '가르치기', '캡처링')}
@@ -1246,6 +1248,7 @@
         <button type="button" class="act act-end" data-act="credits" data-tab="all"><span>🎬</span>엔딩 크레딧</button></div>`)
       const el = $('actions')
       el.classList.add('dock')
+      el.classList.toggle('expanded', dockOpen)
       el.dataset.tab = tab
       const f = (S && S.fun) || {}
       const n = Object.values(f).reduce((a, b) => a + b, 0)
@@ -1612,6 +1615,20 @@
     // 활동이 끝나면 컨디션(에너지·심심함)에 반영한다. 산책은 길에 나갈 때만
     const USE = { pet: 'pet', treat: 'treat', ball: 'ball', trick: 'trick', nose: 'nose', quiz: 'quiz', lift: 'lift', walk: 'walk', rally: 'trick', nosetrial: 'nose', agility: 'ball' }
     $('actions').addEventListener('click', (e) => {
+      // 휴대폰: '전체' 버튼으로 활동 목록을 펼치고 접는다. 활동을 고르면 다시 접는다
+      const more = e.target.closest('[data-dock-more]')
+      if (more && off) {
+        dockOpen = !dockOpen
+        $('actions').classList.toggle('expanded', dockOpen)
+        more.setAttribute('aria-expanded', String(dockOpen))
+        more.textContent = dockOpen ? '접기 ▾' : '전체 ▴'
+        sfx.tick()
+        return
+      }
+      if (dockOpen && e.target.closest('[data-act]')) {
+        dockOpen = false
+        $('actions').classList.remove('expanded')
+      }
       const tg = e.target.closest('[data-tab-go]')
       if (tg && off) {
         tab = tg.dataset.tabGo
@@ -1879,5 +1896,5 @@
   // 첫 접속: 시네마틱 프롤로그 → 타이틀. ?skipintro 면 타이틀부터. 처음 화면 버튼으로 돌아올 때는 타이틀부터
   showTitle({ intro: !new URLSearchParams(location.search).has('skipintro') })
   // 개발용 화면 캡처 스크립트 (?devshot): 자유 교감 활동 화면을 바로 열어 멈춘다
-  if (new URLSearchParams(location.search).has('devshot')) { const sc = document.createElement('script'); sc.src = './dev/_shot.js'; document.body.appendChild(sc) }
+  if (new URLSearchParams(location.search).has('devshot')) { const sc = document.createElement('script'); sc.src = '/dev/_shot.js'; document.body.appendChild(sc) }
 })()

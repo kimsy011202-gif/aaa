@@ -26,6 +26,7 @@
       t0 = W.time
       const tab = Q.get('tab')
       if (tab) doc.querySelector(`[data-tab-go=${tab}]`).click()
+      if (Q.get('more')) doc.querySelector('[data-dock-more]').click()
       if (Q.get('park')) { doc.querySelector('[data-act=walk]').click() }
       if (Q.get('place')) { // 동네 지도로 장소 이동 (예: place=기차역)
         doc.querySelector('[data-act=map]').click()

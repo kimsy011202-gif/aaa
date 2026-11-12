@@ -710,6 +710,36 @@ html.touch .actions.dock .act small { display: none; }
   .cd-bar { width: 52px; }
   .cd-tip { display: none; }
 }
+/* 휴대폰 세로: 독을 3줄(컨디션 · 탭 · 활동 한 줄)로 줄인다.
+   탭 4개는 화면 너비를 똑같이 나눠 모두 보이고, '전체' 버튼을 누르면 고른 탭의 활동을 격자로 펼쳐 한눈에 본다 */
+.dock-more { display: none; }
+@media (max-width: 600px) {
+  html.touch .actions.dock {
+    left: 6px; right: 6px; bottom: calc(6px + env(safe-area-inset-bottom, 0px)); gap: 5px; padding: 6px 6px 4px;
+    border-radius: 20px; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #6b4b33, 0 8px 18px rgba(0, 0, 0, 0.22);
+  }
+  html.touch .dock-place, html.touch .dock-daily { display: none; }
+  html.touch .actions.dock .dock-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; gap: 4px; overflow: visible; }
+  html.touch .actions.dock .dock-tab { padding: 4px 0; border-width: 2px; font-size: 13px; white-space: nowrap; }
+  html.touch .dock-more { display: block; padding: 4px 9px; border-radius: 999px; border: 2px solid #c9ad84; background: #fff3d6; color: #5a3a22; font-family: var(--font-display); font-size: 13px; white-space: nowrap; cursor: pointer; }
+  /* 활동 한 줄: 오른쪽 끝을 흐리게 해서 옆으로 밀면 더 있다는 것을 보여 준다 */
+  html.touch .actions.dock .dock-row {
+    gap: 6px; padding: 3px 28px 7px 3px;
+    -webkit-mask-image: linear-gradient(90deg, #000 84%, transparent); mask-image: linear-gradient(90deg, #000 84%, transparent);
+  }
+  html.touch .actions.dock .act {
+    width: auto; min-width: 60px; height: 54px; padding: 0 7px; border-width: 2px; border-radius: 16px;
+    font-size: 12px; white-space: nowrap; box-shadow: 0 0 0 2px #6b4b33, 0 3px 0 2px #6b4b33;
+  }
+  html.touch .actions.dock .act span { font-size: 19px; }
+  /* 펼친 상태: 격자 + 세로 스크롤, 오늘의 목표도 함께 보인다 */
+  html.touch .actions.dock.expanded .dock-daily { display: flex; }
+  html.touch .actions.dock.expanded .dock-row {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow-x: hidden; overflow-y: auto;
+    max-height: min(46vh, 330px); padding: 3px 3px 7px; -webkit-mask-image: none; mask-image: none;
+  }
+  html.touch .actions.dock.expanded .act { min-width: 0; height: 62px; padding: 0 2px; white-space: normal; line-height: 1.15; }
+}
 
 /* 미니게임 피드백 줄 (클리커 타이밍 등) */
 .sk-fb { min-height: 22px; margin: 4px 0; font-size: 14px; }

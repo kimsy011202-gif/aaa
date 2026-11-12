@@ -67,6 +67,31 @@ th, td { padding: 8px 10px; border: 1px solid var(--line); text-align: left; ver
 th { background: var(--tag); }
 tr > :first-child { white-space: nowrap; }
 
+/* 자가 점검 체크리스트 */
+.check { list-style: none; padding: 0; }
+.check li { position: relative; padding-left: 1.7em; }
+.check li::before { content: "☐"; position: absolute; left: 0.1em; color: var(--honey-deep); }
+
+/* 주차별 연습 계획 표 */
+table.plan td:first-child { font-weight: 700; }
+
+/* 자주 묻는 질문 */
+.faq { display: grid; gap: 8px; margin: 0 0 12px; }
+.faq details { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; background: var(--bg); }
+.faq summary { cursor: pointer; font-weight: 700; }
+.faq details[open] summary { margin-bottom: 6px; }
+.faq details p:last-child { margin-bottom: 0; }
+
+/* 참고 자료 */
+.refs { font-size: 0.92rem; color: var(--muted); }
+
+/* 가이드 목록의 편집 원칙 안내 */
+.guide-meta { font-size: 0.9rem; color: var(--muted); }
+
+/* 404 */
+.notfound { text-align: center; }
+.notfound .big { font-size: 3rem; margin: 0; }
+
 .foot { padding: 20px 0 calc(28px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); font-size: 0.9rem; color: var(--muted); text-align: center; }
 .foot nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin-bottom: 8px; }
 .foot a { color: var(--ink); text-decoration: none; }
