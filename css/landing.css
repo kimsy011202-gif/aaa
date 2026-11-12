@@ -56,7 +56,9 @@ h1 span { color: var(--honey-deep); }
 .steps span { color: var(--muted); }
 
 .tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
-.tags li { padding: 4px 12px; border-radius: 999px; background: var(--tag); font-size: 0.93rem; }
+.tags li { border-radius: 999px; background: var(--tag); font-size: 0.93rem; }
+.tags a { display: block; padding: 4px 12px; color: var(--ink); text-decoration: none; }
+.tags a:hover { color: var(--link); text-decoration: underline; }
 
 .principles { margin: 0; }
 .principles dt { font-weight: 700; margin-top: 10px; }
