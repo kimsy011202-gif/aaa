@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="google-adsense-account" content="ca-pub-2271121954120322">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>우리 강아지 행복하개? 3D — 1인칭 반려견 행동교정 시뮬레이션</title>
+  <meta name="description" content="Three.js로 만든 3D 1인칭 반려견 행동교정 시뮬레이션. 관찰 카메라로 문제를 찾고, 훈련사의 방문 코칭과 숙제를 거쳐 해피엔딩까지.">
+  <meta name="theme-color" content="#fbe9c9">
+  <!-- 검색엔진 · 공유 -->
+  <meta name="naver-site-verification" content="fb8e825504a75079fc33beb2002a1949e5f9a8e1" />
+  <link rel="canonical" href="https://www.1q2w3e4r5t.com/play/">
+  <link rel="alternate" type="application/rss+xml" title="우리 강아지 행복하개? 3D 소식" href="https://www.1q2w3e4r5t.com/rss.xml">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="우리 강아지 행복하개? 3D">
+  <meta property="og:title" content="우리 강아지 행복하개? 3D — 1인칭 반려견 행동교정 시뮬레이션">
+  <meta property="og:description" content="관찰 카메라로 문제를 찾고, 훈련사의 방문 코칭과 숙제를 거쳐 해피엔딩까지. 브라우저에서 바로 플레이하는 3D 게임.">
+  <meta property="og:url" content="https://www.1q2w3e4r5t.com/play/">
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:image" content="https://www.1q2w3e4r5t.com/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="3D 거실 한가운데 앉은 강아지와 '우리 강아지 행복하개' 타이틀">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="우리 강아지 행복하개? 3D — 1인칭 반려견 행동교정 시뮬레이션">
+  <meta name="twitter:description" content="관찰 카메라로 문제를 찾고, 훈련사의 방문 코칭과 숙제를 거쳐 해피엔딩까지. 브라우저에서 바로 플레이하는 3D 게임.">
+  <meta name="twitter:image" content="https://www.1q2w3e4r5t.com/og-image.png">
+  <!-- 앱처럼 설치 (PWA): 홈 화면에 추가하면 전체 화면 · 오프라인으로 실행 -->
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="행복하개">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- 글꼴이 없어도(오프라인) 시스템 글꼴로 그대로 동작한다 -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/intro.css">
+  <link rel="stylesheet" href="/css/observer.css">
+  <link rel="stylesheet" href="/css/practice.css">
+  <style>
+    .site-links { display: none; position: fixed; z-index: 51; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom, 0px) + 6px); justify-content: center; flex-wrap: wrap; gap: 2px 12px; padding: 0 12px; font-size: 12px; pointer-events: none; }
+    #title:not([hidden]):not(.in-prologue) ~ .site-links { display: flex; }
+    .site-links a { pointer-events: auto; color: rgba(255, 248, 236, 0.92); text-decoration: none; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
+    .site-links a:hover, .site-links a:focus-visible { text-decoration: underline; }
+  </style>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body>
+  <div id="app" data-mode="world">
+    <!-- 3D 장면 (1인칭 / 관찰 카메라 공용) -->
+    <canvas id="scene3d" aria-label="3D 장면"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <!-- 관찰 카메라 오버레이 -->
+    <section class="cctv" id="cctv" hidden aria-label="관찰 카메라">
+      <div class="cc-scan" aria-hidden="true"></div>
+      <div class="cc-corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div class="cc-top"><span class="cc-rec"><b></b>REC</span><span class="cc-cam" id="ccCam"></span><span class="cc-time" id="ccTime">00:00:00</span></div>
+      <div class="cc-bottom"><span class="cc-batt" aria-hidden="true"><i></i><i></i><i></i></span><span id="ccDate"></span><span class="cc-tone" id="ccTone" hidden></span></div>
+      <div class="cc-cap" id="ccCap" aria-live="polite"></div>
+      <div class="cc-glitch" id="ccGlitch" aria-hidden="true"></div>
+      <!-- 문제 행동 클로즈업·리플레이 (js/observer.js) -->
+      <div class="cc-observe" id="ccObs" hidden>
+        <div class="cc-reticle" id="ccReticle" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="cc-obs-top">
+          <div class="cc-obs-banner" role="status" aria-live="polite"><span class="obs-ico" aria-hidden="true">⚠️</span><b>[관찰 중]</b><span id="ccObsText"></span></div>
+          <div class="cc-obs-meta"><span id="ccObsRep"></span><button type="button" id="ccObsSkip">건너뛰기 ▶</button></div>
+        </div>
+      </div>
+      <div class="cc-bar">
+        <div class="cc-cams" id="ccCams" role="group" aria-label="카메라 앵글"></div>
+        <div class="cc-tools">
+          <span class="cc-count" id="ccCount">📌 0</span>
+          <button class="btn btn-rose cc-catch" id="ccCatch" type="button">📌 문제 포착 <kbd>S</kbd></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 상단 HUD -->
+    <header class="hud">
+      <button class="brand" id="homeBtn" type="button" title="처음 화면으로"><span class="paw"></span><span class="brand-text">우리 강아지 행복하개?</span></button>
+      <ol class="steps" id="steps" aria-label="진행 단계"></ol>
+      <div class="gauges" id="gauges" hidden aria-label="게이지"></div>
+      <button class="view-btn" id="viewBtn" type="button" title="시점 전환 (V)" aria-label="시점 전환">👁<span class="hb-t"> 1인칭</span></button>
+      <button class="view-btn dog-btn" id="dogBtn" type="button" title="강아지 마음 시점 (G)" aria-label="강아지 시점">🐶<span class="hb-t"> 강아지 시점</span></button>
+      <button class="icon-btn" id="muteBtn" type="button" aria-label="소리 켜기/끄기">🔊</button>
+    </header>
+
+    <!-- 목적지 안내 화살표 (현관 등) -->
+    <div class="guide" id="guide" hidden><span class="gd-arrow">▲</span><span class="gd-label"></span></div>
+
+    <!-- 조작 가이드 + 손짓 버튼 -->
+    <aside class="controls" id="controls" hidden aria-label="조작 가이드">
+      <div class="ct-keys"><b>WASD</b> 이동 <i>·</i> <b>Shift</b> 빠르게 <i>·</i> <b>드래그</b> 시점 <i>·</i> <b>E/클릭</b> 상호작용 <i>·</i> <b>Space</b> 손짓 <i>·</i> <b>V</b> 1인칭/3인칭</div>
+      <div class="ct-gest">
+        <button type="button" data-g="palm" title="손바닥 거절 시그널 (Space / 1)">✋<small>1</small></button>
+        <button type="button" data-g="leash" title="리드줄 당김·완화 (2)">🦮<small>2</small></button>
+        <button type="button" data-g="treat" title="클리커·간식 보상 (3)">🔘<small>3</small></button>
+        <button type="button" data-g="pet" title="쓰다듬기 (4 / E)">🤚<small>4</small></button>
+      </div>
+    </aside>
+
+    <div class="hint" id="hint" hidden></div>
+    <section class="skill" id="skill" hidden aria-label="실습"></section>
+    <section class="panel" id="panel" hidden></section>
+    <!-- 안아 올리기 실습 (js/practice.js) -->
+    <section class="practice" id="practice" hidden aria-label="안아 올리기 실습"></section>
+
+    <!-- 대사창 (훈련사 얼굴은 작은 3D 렌더러로 그린다) -->
+    <div class="dialog" id="dialog" hidden>
+      <div class="portrait"><canvas id="portrait" width="128" height="146"></canvas></div>
+      <div class="dlg-box" id="dlgBox" role="status" aria-live="polite" tabindex="0">
+        <div class="dlg-name" id="dlgName"></div>
+        <div class="dlg-text" id="dlgText"></div>
+        <span class="dlg-next" aria-hidden="true">▼</span>
+      </div>
+    </div>
+    <div class="choices" id="choices" role="group" aria-label="선택지"></div>
+    <div class="actions" id="actions"></div>
+
+    <div class="night" id="night" aria-hidden="true"></div>
+    <div class="modal" id="modal" hidden></div>
+    <div class="wipe" id="wipe" aria-hidden="true"><div class="wipe-card" id="wipeCard"></div></div>
+    <div class="title-screen" id="title" hidden></div>
+    <!-- 사이트 링크: 타이틀 화면에서만 작게 보인다 (프롤로그·플레이 중에는 숨김) -->
+    <nav class="site-links" aria-label="사이트 메뉴">
+      <a href="/">홈</a><a href="/guide/">훈련 가이드</a><a href="/about.html">소개</a><a href="/contact.html">문의</a><a href="/privacy.html">개인정보처리방침</a><a href="/terms.html">이용약관</a>
+    </nav>
+    <div class="credits" id="credits" hidden></div>
+    <div class="toast" id="toast" role="status"></div>
+  </div>
+
+  <!-- 외부 의존성: Three.js(r149, MIT)만 저장소에 포함. 모델·텍스처·소리는 모두 코드로 만든다 -->
+  <script src="/vendor/three.min.js"></script>
+  <script src="/js/core/josa.js"></script>
+  <script src="/js/core/soha.js"></script>
+  <script src="/js/core/data.js"></script>
+  <script src="/js/core/rules.js"></script>
+  <script src="/js/core/audio.js"></script>
+  <script src="/js/three/kit.js"></script>
+  <script src="/js/three/blender.js"></script>
+  <script src="/js/three/world.js"></script>
+  <script src="/js/three/street.js"></script>
+  <script src="/js/three/town.js"></script>
+  <script src="/js/three/station.js"></script>
+  <script src="/js/three/dog.js"></script>
+  <script src="/js/three/human.js"></script>
+  <script src="/js/three/hands.js"></script>
+  <script src="/js/three/leash.js"></script>
+  <script src="/js/three/fx.js"></script>
+  <script src="/js/three/lifting.js"></script>
+  <script src="/js/three/portrait.js"></script>
+  <script src="/js/three/player.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/director.js"></script>
+  <script src="/js/minigames.js"></script>
+  <script src="/js/prologue.js"></script>
+  <script src="/js/intro.js"></script>
+  <script src="/js/observer.js"></script>
+  <script src="/js/practice.js"></script>
+  <script src="/js/extras.js"></script>
+  <script src="/js/season.js"></script>
+  <script src="/js/family.js"></script>
+  <script src="/js/photo.js"></script>
+  <script src="/js/dogview.js"></script>
+  <script src="/js/life.js"></script>
+  <script src="/js/adventure.js"></script>
+  <script src="/js/more.js"></script>
+  <script src="/js/deep.js"></script>
+  <script src="/js/game.js"></script>
+  <script>
+    // 오프라인 실행용 서비스 워커 (https 또는 localhost에서만, 자동 테스트 중에는 등록하지 않음)
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && window.parent === window && !/[?&](fast|timer|devshot)\b/.test(location.search)) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {}))
+    }
+  </script>
+</body>
+</html>

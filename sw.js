@@ -3,10 +3,10 @@
    - 우리 사이트 파일은 "네트워크 먼저": 온라인이면 항상 최신 코드를 받고, 오프라인이면 저장본으로 실행
    - Google Fonts는 "저장본 먼저 + 뒤에서 갱신": 없으면 시스템 글꼴로 대신한다
    - 게임 파일을 바꾸면 VERSION을 올려 예전 저장본을 지운다 */
-const VERSION = 'hg3d-v1'
+const VERSION = 'hg3d-v2' // v2: 게임을 /play/로 옮기고 / 는 소개(랜딩) 페이지로
 const FONT_CACHE = 'hg3d-fonts'
 const CORE = [
-  './', './index.html', './manifest.webmanifest',
+  './', './index.html', './css/landing.css', './play/', './play/index.html', './manifest.webmanifest',
   './favicon.ico', './icon-192.png', './icon-512.png', './apple-touch-icon.png',
   './vendor/three.min.js',
   './css/style.css', './css/intro.css', './css/observer.css', './css/practice.css',
@@ -50,13 +50,13 @@ self.addEventListener('fetch', (e) => {
   }
   if (url.origin !== location.origin) return
 
-  // 네트워크 먼저, 실패하면 저장본 (페이지 이동은 index.html로 대신)
+  // 네트워크 먼저, 실패하면 저장본 (저장본도 없는 페이지 이동은 게임 화면으로 대신)
   e.respondWith(
     fetch(req)
       .then((r) => {
         if (r && r.ok && r.type === 'basic') { const cp = r.clone(); caches.open(VERSION).then((c) => c.put(req, cp)) }
         return r
       })
-      .catch(async () => (await caches.match(req, { ignoreSearch: true })) || (req.mode === 'navigate' ? caches.match('./index.html') : Response.error()))
+      .catch(async () => (await caches.match(req, { ignoreSearch: true })) || (req.mode === 'navigate' ? caches.match('./play/index.html') : Response.error()))
   )
 })

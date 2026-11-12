@@ -3,7 +3,7 @@
   "short_name": "행복하개",
   "description": "3D 1인칭 반려견 행동교정 시뮬레이션. 관찰 카메라로 문제를 찾고, 훈련사의 방문 코칭과 숙제를 거쳐 해피엔딩까지.",
   "lang": "ko",
-  "start_url": "./?source=pwa",
+  "start_url": "./play/?source=pwa",
   "scope": "./",
   "display": "fullscreen",
   "display_override": ["fullscreen", "standalone"],

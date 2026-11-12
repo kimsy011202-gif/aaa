@@ -278,7 +278,7 @@
         w.addEventListener('error', (e) => errors.push(e.message))
         w.addEventListener('unhandledrejection', (e) => errors.push(String(e.reason && e.reason.stack || e.reason)))
       }
-      await load('index.html?fast=1&t=' + Date.now())
+      await load('play/index.html?fast=1&t=' + Date.now())
       hook()
       frame.contentWindow.localStorage.removeItem('hg.3d.v1')
       if (plan === PLANS.find((p) => !only || p.main === only)) {
@@ -318,7 +318,7 @@
             if (!$('#title').hidden) { ((reloaded && $('[data-t=resume]')) || $('[data-t=new]')).click(); return setTimeout(tick, 60) }
             if (plan.reloadAt && !reloaded && S && S.phase === 'homework' && S.hw && S.hw.day === plan.reloadAt + 1 && $('.panel.notebook')) {
               reloaded = true
-              await load('index.html?fast=1&t=' + Date.now())
+              await load('play/index.html?fast=1&t=' + Date.now())
               hook()
               ok(!!frame.contentDocument.querySelector('[data-t=resume]'), `${plan.main}: 새로고침 후 이어하기 버튼`)
               return setTimeout(tick, 60)
