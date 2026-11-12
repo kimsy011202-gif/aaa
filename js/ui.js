@@ -37,6 +37,10 @@
   // 3D 월드의 Promise를 이 실행에 묶는다
   U.hold = (p) => U.gate((done) => p.then(done))
 
+  /* ---------- 가이드 글 링크 (/guide/SLUG.html, 새 탭) ---------- */
+  U.guideURL = (slug) => `/guide/${slug}.html`
+  U.guideLink = (slug, text = '📘 자세히 읽기', cls = '') => (slug ? `<a class="btn btn-ghost glink ${cls}" href="${U.guideURL(slug)}" target="_blank" rel="noopener" data-guide="${slug}">${esc(text)}</a>` : '')
+
   /* ---------- 대사창 ---------- */
   const WHO = { trainer: () => D.TRAINER.name, me: () => '나 (보호자)', dog: () => (U.S ? U.S.dog.name : '강아지'), sys: () => '', grandma: () => '👵 할머니', kid: () => '🧒 동생', vet: () => '🩺 수의사', neighbor: () => '이웃', judge: () => '🏅 심판', staff: () => '🚉 역무원', client: () => '🙋 의뢰인' }
   let typing = null
@@ -53,6 +57,7 @@
     const text = U.F(l.text)
     const box = $('dlgText')
     clearInterval(typing)
+    setDlgGuide(l.guide, l.guideText)
     const talk = (on) => {
       if (U.portrait) U.portrait.set(l.mood, on)
       U.speakers.forEach((h) => { if (h.root.visible) { h.talking = on && isTrainer; if (isTrainer && l.mood) h.setMood(l.mood) } })
@@ -87,15 +92,24 @@
       }
     })
   }
+  // 대사 아래 작은 "자세히 읽기" 링크 (l.guide = 가이드 slug)
+  function setDlgGuide(slug, text) {
+    let g = $('dlgBox').querySelector('.dlg-guide')
+    if (!slug) { if (g) g.remove(); return }
+    if (!g) { g = document.createElement('div'); g.className = 'dlg-guide'; $('dlgBox').appendChild(g) }
+    g.innerHTML = U.guideLink(slug, text || '📘 자세히 읽기')
+  }
   U.say = async (lines) => { for (const l of lines) await U.showLine(l) }
   U.hideDialog = () => {
+    setDlgGuide(null)
     $('dialog').hidden = true
     U.advance = null
     clearInterval(typing)
     U.speakers.forEach((h) => (h.talking = false))
     if (U.portrait) U.portrait.visible = false
   }
-  $('dlgBox').addEventListener('click', () => U.advance && U.advance())
+  // 대사 아래 가이드 링크를 눌러도 대사가 넘어가지 않게 (패널·실습 패널의 클릭 처리는 data-* 버튼에만 반응한다)
+  $('dlgBox').addEventListener('click', (e) => { if (e.target.closest('a.glink')) return e.stopPropagation(); U.advance && U.advance() })
 
   /* ---------- 선택지 ---------- */
   U.choose = (options) => {
@@ -238,6 +252,7 @@
   /* ---------- 공통 키 ---------- */
   document.addEventListener('keydown', (e) => {
     if (isField(e.target)) return
+    if (e.target.closest && e.target.closest('a.glink')) return // 가이드 링크에서 Enter = 링크 열기
     const k = e.key
     if (!$('skill').hidden) return // 실습 중에는 미니게임이 키를 쓴다
     if (k === ' ' || k === 'Enter') {

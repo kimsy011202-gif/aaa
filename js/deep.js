@@ -544,7 +544,7 @@
       return f
     }
     function onFun(k) {
-      if (['playread', 'recall', 'go-dogpark', 'rally', 'nosetrial', 'agility', 'mission', 'sniff'].includes(k)) {
+      if (['playread', 'recall', 'recallgame', 'go-dogpark', 'rally', 'nosetrial', 'agility', 'mission', 'sniff'].includes(k)) {
         const f = bumpFriend(1)
         if (f) U.toast(`🤝 ${f.name}(${(BR[f.breed] || {}).label})와 조금 더 친해졌어요 · 사회성 ${R.socialScore(S())}`, 1800)
       }

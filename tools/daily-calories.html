@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="google-adsense-account" content="ca-pub-2271121954120322">
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2271121954120322" crossorigin="anonymous"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>강아지 하루 필요 열량·간식 한도 계산기 | 우리 강아지 행복하개? 3D</title>
+  <meta name="description" content="체중과 생활 단계를 넣으면 강아지의 휴식 에너지와 하루 필요 열량 추정치, 훈련 간식을 하루 몇 개까지 줄 수 있는지 계산해 드립니다.">
+  <meta name="theme-color" content="#fbe9c9">
+  <link rel="canonical" href="https://www.1q2w3e4r5t.com/tools/daily-calories.html">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="우리 강아지 행복하개? 3D">
+  <meta property="og:title" content="강아지 하루 필요 열량·간식 한도 계산기">
+  <meta property="og:description" content="체중과 생활 단계를 넣으면 강아지의 휴식 에너지와 하루 필요 열량 추정치, 훈련 간식을 하루 몇 개까지 줄 수 있는지 계산해 드립니다.">
+  <meta property="og:url" content="https://www.1q2w3e4r5t.com/tools/daily-calories.html">
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:image" content="https://www.1q2w3e4r5t.com/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="/css/pages.css">
+  <link rel="stylesheet" href="/css/tools.css">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body>
+  <header class="top">
+    <a class="logo" href="/">🐾 우리 강아지 행복하개?</a>
+    <nav class="top-nav" aria-label="사이트 메뉴">
+      <a href="/guide/">훈련 가이드</a>
+      <a href="/tools/">반려견 도구</a>
+      <a href="/about.html">소개</a>
+      <a class="nav-play" href="/play/">게임 시작</a>
+    </nav>
+  </header>
+  <main class="wrap">
+    <nav class="crumbs" aria-label="현재 위치"><a href="/">홈</a> › <a href="/tools/">반려견 도구</a> › <span>하루 필요 열량·간식 한도 계산기</span></nav>
+<article>
+<h1>강아지 하루 필요 열량·간식 한도 계산기</h1>
+<p class="meta">반려견 도구 · 2026-11-12 작성</p>
+<p class="lead">긍정 강화 훈련을 시작하면 하루에 주는 간식이 생각보다 훨씬 많아집니다. 앉아 한 번, 기다려 한 번, 초인종 연습 몇 번만 해도 작은 간식 수십 개가 금방 사라지지요. 간식은 훈련의 든든한 도구이지만, 사료와 따로 계산하지 않으면 어느새 체중이 늘어납니다. 이 계산기는 강아지의 체중과 생활 단계를 바탕으로 하루에 필요한 열량을 대략 추정하고, 그중 10%를 넘지 않도록 간식을 하루 몇 개까지 줄 수 있는지 알려 드립니다. 사료 봉투의 급여 안내와 수의사의 체형 평가를 대신하지는 않지만, 간식 계획을 세우는 출발점으로 쓰기에 좋습니다.</p>
+
+<section class="tool" aria-labelledby="tool-title">
+<p class="tool-title" id="tool-title">🍖 열량 계산하기</p>
+<form id="kcal-form" onsubmit="return false" novalidate>
+<div class="tool-grid">
+<div><label for="kcal-weight">현재 체중 (kg)</label><input id="kcal-weight" type="number" inputmode="decimal" min="0.5" max="100" step="0.1" value="5"></div>
+<div><label for="kcal-stage">생활 단계·활동량</label><select id="kcal-stage">
+<option value="neutered" selected>중성화한 성견</option>
+<option value="intact">중성화 안 한 성견</option>
+<option value="active">활동량 많음 (운동견·작업견)</option>
+<option value="loss">체중 감량 필요</option>
+<option value="puppy-young">4개월 미만 강아지</option>
+<option value="puppy-old">4개월 이상 강아지</option>
+<option value="senior">노령견</option>
+</select></div>
+<div><label for="kcal-treat">간식 1개 열량 (kcal)</label><input id="kcal-treat" type="number" inputmode="decimal" min="0.1" max="500" step="0.1" value="3"></div>
+</div>
+<p class="hint">체중 감량이 필요한 강아지는 수의사가 정해 준 목표 체중을 넣는 것이 일반적입니다. 간식 열량은 포장지의 "1개당 kcal" 또는 "100g당 kcal ÷ 100 × 1개 무게(g)"로 구할 수 있습니다.</p>
+</form>
+<div class="tool-result" id="kcal-result" aria-live="polite">
+<div class="result-row"><span>휴식 에너지 요구량(RER)</span><b>약 234 kcal</b></div>
+<div class="result-row"><span>하루 필요 열량 추정</span><b>약 374 kcal</b></div>
+<div class="result-row"><span>간식 한도 (10%)</span><b>약 37 kcal</b></div>
+<p>5kg 중성화한 성견 기준 예시입니다. 값을 바꾸면 결과가 바로 바뀝니다.</p>
+</div>
+</section>
+
+<h2>이렇게 계산해요</h2>
+<p>수의 영양학에서는 개가 하루에 쓰는 에너지를 두 단계로 나누어 추정합니다. 먼저 <b>휴식 에너지 요구량(RER, Resting Energy Requirement)</b>은 따뜻하고 조용한 곳에서 가만히 쉬고 있을 때 생명을 유지하는 데 드는 열량입니다. 몸집이 커질수록 필요한 열량이 늘지만 체중에 정비례하지는 않기 때문에, 체중(kg)을 0.75제곱한 값에 70을 곱하는 식을 씁니다. 즉 RER = 70 × 체중<sup>0.75</sup>입니다. 체중 5kg이면 약 234kcal, 10kg이면 약 394kcal, 30kg이면 약 897kcal가 나옵니다. 체중이 여섯 배가 되어도 필요한 열량은 네 배 정도에 그치는 셈입니다.</p>
+<p>다음으로 실제 생활에서 필요한 <b>하루 유지 에너지 요구량(MER)</b>은 RER에 생활 단계와 활동량에 따른 계수를 곱해 구합니다. 이 계산기는 수의 영양 참고 자료에서 널리 인용되는 다음 계수를 사용합니다.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>생활 단계·활동량</th><th>RER에 곱하는 값</th><th>설명</th></tr></thead>
+<tbody>
+<tr><td>중성화한 성견</td><td>1.6</td><td>가정에서 지내는 일반적인 성견</td></tr>
+<tr><td>중성화 안 한 성견</td><td>1.8</td><td>중성화하지 않으면 에너지 소비가 조금 더 많은 편</td></tr>
+<tr><td>활동량 많음</td><td>2.0~5.0</td><td>매일 긴 운동, 썰매견·작업견처럼 강도가 높을수록 위쪽 값</td></tr>
+<tr><td>체중 감량 필요</td><td>1.0</td><td>목표 체중 기준, 수의사 감독 아래에서</td></tr>
+<tr><td>4개월 미만 강아지</td><td>3.0</td><td>빠르게 자라는 시기</td></tr>
+<tr><td>4개월 이상 강아지</td><td>2.0</td><td>성장이 끝날 때까지</td></tr>
+<tr><td>노령견</td><td>1.4</td><td>활동량이 줄어든 경우가 많음</td></tr>
+</tbody></table></div>
+<p>예를 들어 5kg인 중성화한 성견이라면 234 × 1.6으로 하루 약 374kcal가 필요하다고 추정합니다. 활동량이 많은 30kg 강아지는 897 × 2.0에서 897 × 5.0까지, 즉 약 1,795~4,487kcal로 폭이 아주 넓게 나옵니다. 이렇게 범위가 넓다는 것 자체가 "활동량이 많은 개는 공식만으로 정하기 어렵다"는 뜻이므로, 이런 경우에는 낮은 값에서 시작해 체중과 체형 변화를 보며 조정하는 것이 일반적입니다.</p>
+<p>마지막으로 <b>간식 한도</b>는 하루 필요 열량의 10%로 계산합니다. 간식과 사람 음식으로 들어가는 열량을 하루 총열량의 10% 이내로 유지하라는 것은 여러 수의 영양 지침에서 공통으로 권하는 기준입니다. 나머지 90%를 영양 균형이 맞춰진 주식으로 채워야 필수 영양소가 부족해지지 않기 때문입니다. 간식 1개의 열량을 입력하면 이 한도 안에서 하루에 몇 개까지 줄 수 있는지 소수점 아래를 버린 개수로 보여 줍니다.</p>
+
+<h2>결과를 볼 때 주의할 점</h2>
+<ul>
+<li><b>계산 결과는 출발점일 뿐입니다.</b> 같은 체중, 같은 생활 단계라도 실제로 필요한 열량은 개체마다 꽤 큰 차이가 날 수 있습니다. 대사 속도, 털의 양, 실내외 온도, 산책 시간 같은 요인이 모두 영향을 줍니다.</li>
+<li><b>사료 봉투의 급여 안내를 먼저 확인하세요.</b> 사료마다 1컵, 100g당 열량이 크게 다르므로, 하루 열량을 사료 양으로 바꿀 때는 반드시 지금 먹이는 사료의 표시 열량을 기준으로 계산해야 합니다.</li>
+<li><b>가장 믿을 만한 기준은 몸 자체입니다.</b> 수의사는 갈비뼈가 만져지는 정도, 위에서 봤을 때 허리 라인, 옆에서 본 배의 올라감을 보고 체형 점수(BCS)를 매깁니다. 2~4주마다 체중을 재고 체형을 확인하며 급여량을 조금씩 조정하는 것이 공식보다 정확합니다.</li>
+<li><b>강아지, 임신·수유 중인 개, 질병이 있는 개는 수의사와 상의하세요.</b> 성장기 강아지는 열량뿐 아니라 칼슘과 인 같은 영양소 균형이 중요하고, 임신·수유 중에는 필요한 열량이 크게 늘어납니다. 신장·간 질환, 당뇨, 췌장염 병력이 있다면 간식 종류부터 제한될 수 있습니다.</li>
+<li><b>체중 감량은 천천히 해야 합니다.</b> 급격히 굶기면 근육이 빠지고 건강을 해칠 수 있으므로, 감량 계획은 반드시 수의사와 함께 세우세요.</li>
+</ul>
+<p>간식 한도를 지키면서도 훈련을 충분히 하고 싶다면 몇 가지 요령이 있습니다. 간식을 새끼손톱보다 작게 잘라 개수를 늘리고, 하루 사료의 일부를 덜어 훈련 보상으로 쓰면 총열량은 그대로 두고 보상 횟수만 늘릴 수 있습니다. 칭찬, 놀이, 냄새 맡기 허락 같은 생활 보상을 섞는 것도 좋은 방법입니다. 간식을 많이 쓴 날에는 그만큼 저녁 사료를 조금 줄여 하루 총량을 맞춰 주세요.</p>
+
+<h2>자주 묻는 질문</h2>
+<div class="faq">
+<details><summary>계산된 열량만큼 먹였는데 살이 쪄요.</summary><p>공식은 평균적인 개를 기준으로 하므로 우리 강아지에게는 많을 수 있습니다. 2~4주 동안 체중이 계속 늘면 급여량을 5~10% 정도 줄여 보고, 간식과 가족이 몰래 주는 음식까지 모두 기록해 보세요. 생각보다 많은 열량이 간식에서 나오는 경우가 흔합니다.</p></details>
+<details><summary>체중 감량 중에는 어떤 체중을 넣어야 하나요?</summary><p>감량용 계산은 보통 현재 체중이 아니라 목표 체중을 기준으로 합니다. 목표 체중은 체형 점수를 보고 수의사가 정해 주는 것이 가장 안전하며, 한 번에 크게 줄이기보다 몇 달에 걸쳐 천천히 내려가도록 계획합니다.</p></details>
+<details><summary>간식 열량은 어디서 확인하나요?</summary><p>포장지의 영양 성분 표시에서 "kcal/kg" 또는 "100g당 kcal"를 찾고, 간식 1개의 무게를 주방 저울로 재서 계산하면 됩니다. 열량 표시가 없는 간식이라면 제조사에 문의하거나, 열량이 표시된 제품으로 바꾸는 것이 관리하기 쉽습니다.</p></details>
+<details><summary>사람 음식도 간식 한도에 포함되나요?</summary><p>네, 닭가슴살이나 과일 조각처럼 사람 음식으로 주는 것도 모두 10% 한도에 포함됩니다. 또한 사람 음식 중에는 강아지에게 위험한 것이 많으므로, 주기 전에 음식 검색 도구나 위험 음식 가이드에서 먼저 확인해 주세요.</p></details>
+</div>
+
+<h2>참고 자료</h2>
+<ul class="refs">
+<li>WSAVA Global Nutrition Committee, 「Global Nutrition Guidelines」 (2011) — 모든 진료에서 영양 상태와 체형 점수(BCS)를 평가하도록 권하는 영양 평가 지침</li>
+<li>AAHA(미국동물병원협회), 「Canine Life Stage Guidelines」 (2019) — 생애 단계별 체중·영양 관리와 정기적인 체형 평가 권고</li>
+</ul>
+
+<p><a class="btn-play" href="/play/">▶ 게임에서 보상 타이밍 연습하기</a></p>
+<div class="related"><h2>함께 읽으면 좋은 글</h2><ul>
+<li><a href="/guide/reward-schedule.html">간식은 언제까지 줘야 할까? 보상 스케줄 이야기</a></li>
+<li><a href="/guide/toxic-foods.html">강아지가 먹으면 위험한 음식과 응급 대처</a></li>
+<li><a href="/tools/food-check.html">강아지가 먹어도 될까? 음식 검색</a></li>
+<li><a href="/tools/dog-age.html">강아지 나이 계산기</a></li>
+</ul><p><a href="/tools/">← 반려견 도구 전체 목록</a></p></div>
+<p class="disclaimer">이 글은 반려견 훈련에 관한 일반적인 정보이며, 수의학적 진단이나 전문 훈련사의 상담을 대신하지 않습니다. 강아지마다 성격과 건강 상태가 다르므로, 공격성이 심하거나 행동이 갑자기 바뀌었다면 동물병원이나 반려견 행동 전문가와 먼저 상담해 주세요.</p>
+</article>
+  </main>
+  <footer class="foot">
+    <nav aria-label="사이트 정보">
+      <a href="/">홈</a>
+      <a href="/guide/">훈련 가이드</a>
+      <a href="/tools/">반려견 도구</a>
+      <a href="/about.html">소개</a>
+      <a href="/updates.html">업데이트 내역</a>
+      <a href="/contact.html">문의</a>
+      <a href="/privacy.html">개인정보처리방침</a>
+      <a href="/terms.html">이용약관</a>
+    </nav>
+    <p>© 2026 우리 강아지 행복하개? 3D</p>
+  </footer>
+<script>
+(function () {
+  var wEl = document.getElementById('kcal-weight');
+  var sEl = document.getElementById('kcal-stage');
+  var tEl = document.getElementById('kcal-treat');
+  var out = document.getElementById('kcal-result');
+  // [낮은 계수, 높은 계수]
+  var FACTOR = {
+    neutered: [1.6, 1.6], intact: [1.8, 1.8], active: [2.0, 5.0], loss: [1.0, 1.0],
+    'puppy-young': [3.0, 3.0], 'puppy-old': [2.0, 2.0], senior: [1.4, 1.4]
+  };
+  var NOTE = {
+    loss: '체중 감량은 목표 체중을 기준으로, 반드시 수의사와 계획을 세워 진행해 주세요.',
+    'puppy-young': '성장기 강아지는 열량뿐 아니라 영양 균형이 중요합니다. 강아지용 사료의 급여 안내와 수의사 상담을 우선해 주세요.',
+    'puppy-old': '성장기 강아지는 열량뿐 아니라 영양 균형이 중요합니다. 강아지용 사료의 급여 안내와 수의사 상담을 우선해 주세요.',
+    active: '활동량이 많을수록 범위의 위쪽에 가깝지만, 낮은 값에서 시작해 체중과 체형을 보며 조정하는 것이 안전합니다.',
+    senior: '노령견은 질병 여부에 따라 필요한 열량이 크게 달라집니다. 체중 변화가 있으면 수의사와 상의해 주세요.'
+  };
+  function num(el) {
+    var raw = String(el.value).trim().replace(',', '.');
+    if (raw === '') return null;
+    var n = Number(raw);
+    return isFinite(n) ? n : null;
+  }
+  function fmt(n) { return Math.round(n).toLocaleString('ko-KR'); }
+  function rangeText(a, b) { return Math.round(a) === Math.round(b) ? '약 ' + fmt(a) + ' kcal' : '약 ' + fmt(a) + '~' + fmt(b) + ' kcal'; }
+
+  function render() {
+    var w = num(wEl);
+    if (w === null || w < 0.5 || w > 100) {
+      out.innerHTML = '<p>체중을 0.5~100kg 사이의 숫자로 입력해 주세요.</p>';
+      return;
+    }
+    var f = FACTOR[sEl.value] || FACTOR.neutered;
+    var rer = 70 * Math.pow(w, 0.75);
+    var lo = rer * f[0], hi = rer * f[1];
+    var tlo = lo * 0.1, thi = hi * 0.1;
+    var html = '<div class="result-row"><span>휴식 에너지 요구량(RER)</span><b>약 ' + fmt(rer) + ' kcal</b></div>';
+    html += '<div class="result-row"><span>하루 필요 열량 추정 (RER × ' + (f[0] === f[1] ? f[0].toFixed(1) : f[0].toFixed(1) + '~' + f[1].toFixed(1)) + ')</span><b>' + rangeText(lo, hi) + '</b></div>';
+    html += '<div class="result-row"><span>간식 한도 (하루 열량의 10%)</span><b>' + rangeText(tlo, thi) + '</b></div>';
+    var t = num(tEl);
+    if (t === null || t <= 0 || t > 500) {
+      html += '<p>간식 1개 열량을 0.1~500kcal 사이로 입력하면 하루 몇 개까지 줄 수 있는지 알려 드립니다.</p>';
+    } else {
+      var clo = Math.floor(tlo / t), chi = Math.floor(thi / t);
+      var cnt = clo === chi ? clo + '개' : clo + '~' + chi + '개';
+      html += '<p>간식 1개가 ' + t + 'kcal라면 하루 <b>' + cnt + '</b>까지가 한도입니다.';
+      if (chi === 0) html += ' 간식 1개가 한도보다 크므로 잘게 나눠 주세요.';
+      html += '</p>';
+    }
+    if (NOTE[sEl.value]) html += '<p class="result-sub">' + NOTE[sEl.value] + '</p>';
+    html += '<p class="result-sub">추정치일 뿐이며, 사료 표시 열량과 수의사의 체형 평가(BCS)를 기준으로 조정해 주세요.</p>';
+    out.innerHTML = html;
+  }
+  [wEl, sEl, tEl].forEach(function (el) {
+    el.addEventListener('input', render);
+    el.addEventListener('change', render);
+  });
+  render();
+})();
+</script>
+</body>
+</html>

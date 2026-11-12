@@ -501,7 +501,8 @@
     U.showPanel('board', `<div class="board-head">🔎 원인 분석 보드</div>
       <div class="board-sub">${esc(F('{name}'))} · ${esc(problemLabel())}${S.dog.extra.length ? ` 외 ${S.dog.extra.length}개` : ''}</div>
       <ol class="causes">${causes.map((c) => `<li>${esc(F(c))}</li>`).join('')}</ol>
-      <div class="board-foot">📌 포착한 신호 ${S.caught.length}개 · 심각도 <b>${R.severityLabel(S.sev)}</b></div>`)
+      <div class="board-foot">📌 포착한 신호 ${S.caught.length}개 · 심각도 <b>${R.severityLabel(S.sev)}</b></div>
+      <div class="board-guide">${U.guideLink(D.GUIDE[S.dog.problem], '📘 이 문제 행동 가이드 읽기')}</div>`)
     await U.say([{ who: 'trainer', mood: 'thinking', text: '보호자님이 직접 포착하신 장면들이 이 원인들을 말해 주고 있어요.' }])
     await U.say(D.LINES.cctvVisit)
     U.hidePanel()
@@ -1169,7 +1170,8 @@
       <p class="cert-body">반려견 <b>${esc(F('{name}'))}</b>(${D.BREEDS[S.dog.breed].label})와 보호자는<br><b>${esc(problemLabel())}</b> 교정 과정을<br>성실히 마쳤기에 이 증서를 드립니다.</p>
       <div class="gc-stamp">${ev.label}!</div>
       ${statsHTML(ev)}
-      <div class="cert-sign"><span>${now.getFullYear()}. ${now.getMonth() + 1}. ${now.getDate()}.</span><span>${D.TRAINER.name} 🐾</span></div></div>`
+      <div class="cert-sign"><span>${now.getFullYear()}. ${now.getMonth() + 1}. ${now.getDate()}.</span><span>${D.TRAINER.name} 🐾</span></div></div>
+      <p class="gc-guide">${U.guideLink(D.GUIDE[S.dog.problem], '📘 이 문제 행동 가이드 읽기')}</p>`
   }
 
   /* =========================================================
@@ -1604,7 +1606,7 @@
       U.hideDialog()
       ;(o.ok ? sfx.good : sfx.bad)()
       fx.emote(dog.emoteAnchor, o.ok ? 'star' : 'curious', { particles: o.ok })
-      await U.say([{ who: 'sys', text: (o.ok ? '⭕ 정답! ' : `❌ 정답은 "${q.ans}"예요. `) + q.tip }])
+      await U.say([{ who: 'sys', text: (o.ok ? '⭕ 정답! ' : `❌ 정답은 "${q.ans}"예요. `) + q.tip, guide: 'calming-signals', guideText: '📘 몸짓 읽기 가이드' }])
       U.hideDialog()
       if (o.ok) U.renderGauges(R.addGauges(S, { bond: 0.5 }))
       fun('quiz')

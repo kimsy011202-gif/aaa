@@ -1,4 +1,4 @@
-/* 함께 사는 법 더하기: 조사(Fear Free · AKC · ASPCA · 동물보호법 안내 등)를 바탕으로 더한 활동 12가지
+/* 함께 사는 법 더하기: 조사(Fear Free · AKC · ASPCA · 동물보호법 안내 등)를 바탕으로 더한 활동 14가지
    ① 🤚 쓰다듬기 동의 테스트   : 3초 쓰다듬고 멈춘 뒤, 다시 다가오면 "더 해 줘", 떠나면 "그만"
    ② 🚦 몸짓 도감 + 카드 맞추기 : 신호등 색(초록·노랑·빨강)으로 몸짓 14가지. 활동에서 본 몸짓이 저절로 모인다
    ③ 🏠 보호소 입양 이야기      : 맞는 아이 고르기 → 첫 만남 → 3일 · 3주 · 3개월 (3-3-3 가이드)
@@ -11,6 +11,8 @@
    ⑩ 🐶 두 마리 함께 살기       : 입양한 아이가 집에 산다. 간식·장난감·관심을 공평하게
    ⑪ 🧑‍🏫 훈련사 체험           : 내가 훈련사가 되어 이웃의 고민을 상담하고 솔루션을 짠다
    ⑫ 🏅 업적                    : 지금까지 해낸 것들을 한 화면에
+   ⑬ 🍫 위험한 음식 치우기      : 초콜릿·포도·자일리톨·양파·익힌 뼈는 치우고, 안전한 간식은 조금만 (→ /guide/toxic-foods.html)
+   ⑭ 📣 이리와 리콜 게임        : 놀이터에서 언제·어떻게 부를까? 성공할 때 한 번, 오면 크게 보상 (→ /guide/recall.html)
    법규·의학 내용은 일반적인 안내예요. 최신 내용은 국가동물보호정보시스템 · 수의사에게 확인해 주세요.
    #skill 패널의 data-want 'tap:<id>'는 지금 눌러야 할 [data-in=<id>] 버튼 (자동 테스트가 읽는다). */
 (function () {
@@ -42,7 +44,7 @@
       if (o.tip) { await U.say([{ who: 'sys', text: (o.ok ? '⭕ ' : '❌ ') + o.tip }]); U.hideDialog() }
       return o
     }
-    const line = async (text, who = 'sys') => { await U.say([{ who, text }]); U.hideDialog() }
+    const line = async (text, who = 'sys', guide) => { await U.say([{ who, text, guide }]); U.hideDialog() } // guide: 대사 아래 가이드 글 링크
     function panel(title, html, want = 'none') {
       sk.hidden = false
       sk.innerHTML = `<div class="sk-title">${title}</div>${html}`
@@ -339,7 +341,7 @@
       fun('kidsafe')
       dog.setPose('sit', 'happy')
       await line(score === KIDS.length ? '나 이제 강아지 마음 다 알아! 먹을 때·잘 때·숨었을 때는 그냥 두기!' : '헷갈렸던 건 다시 외울게. 먹을 때, 잘 때, 숨었을 때, 굳었을 때는 그냥 두기!', 'kid')
-      await line('👪 아이와 강아지만 따로 두지 않는 게 가장 중요한 규칙이에요. 어른이 늘 함께 지켜봐 주세요.')
+      await line('👪 아이와 강아지만 따로 두지 않는 게 가장 중요한 규칙이에요. 어른이 늘 함께 지켜봐 주세요.', 'sys', 'kids-and-dogs')
       return score
     }
 
@@ -393,17 +395,17 @@
         { ok: true, text: '❌ 아니다 — 아주 짧은 외출부터 천천히 늘린다', tip: '🚪 외출 연습처럼 짧게 시작해서 성공을 쌓아요.' },
       ] },
     ]
-    async function quizSet(key, list, intro, outro) {
+    async function quizSet(key, list, intro, outro, guide) {
       await line(intro)
       let score = 0
       for (const q of list) { const o = await ask(q.q, q.o); if (o.ok) score++ }
       best(key, score, list.length)
       fun(key)
-      await line(outro(score, list.length))
+      await line(outro(score, list.length), 'sys', guide)
       return score
     }
-    const law = () => quizSet('law', LAW, '📋 반려인이 꼭 알아야 할 규칙이에요. (2026년 동물보호법 안내를 바탕으로 했어요. 바뀔 수 있으니 국가동물보호정보시스템에서 최신 내용을 확인해 주세요.)', (s, n) => `📋 ${s}/${n}. 규칙은 강아지와 이웃 모두를 지키는 약속이에요.`)
-    const myth = () => quizSet('myth', MYTH, '❌ 예전엔 흔했지만 지금은 권하지 않는 훈련법이 많아요. 맞는 말일까요, 틀린 말일까요?', (s, n) => `❌ ${s}/${n}. 혼내기보다 "잘했을 때 보상"이 강아지와의 신뢰를 지켜요.`)
+    const law = () => quizSet('law', LAW, '📋 반려인이 꼭 알아야 할 규칙이에요. (2026년 동물보호법 안내를 바탕으로 했어요. 바뀔 수 있으니 국가동물보호정보시스템에서 최신 내용을 확인해 주세요.)', (s, n) => `📋 ${s}/${n}. 규칙은 강아지와 이웃 모두를 지키는 약속이에요.`, 'petiquette')
+    const myth = () => quizSet('myth', MYTH, '❌ 예전엔 흔했지만 지금은 권하지 않는 훈련법이 많아요. 맞는 말일까요, 틀린 말일까요?', (s, n) => `❌ ${s}/${n}. 혼내기보다 "잘했을 때 보상"이 강아지와의 신뢰를 지켜요.`, 'clicker-training')
 
     /* ---------- ⑧ 노리개 장난감 ---------- */
     const TOYS = [
@@ -566,6 +568,89 @@
       return score
     }
 
+    /* ---------- ⑬ 🍫 위험한 음식 치우기 ---------- */
+    async function hazard() {
+      const L = HG.data.HAZARD
+      front(1.4)
+      await line('🍫 식탁과 거실에 이것저것 놓여 있어요. {name:이/가} 먹으면 안 되는 건 치우고, 줘도 되는 건 조금만! 하나씩 골라 봐요.')
+      let score = 0
+      for (let i = 0; i < L.length; i++) {
+        const h = L[i]
+        dog.setPose('sniff', 'curious').lookAt(null)
+        panel(`🍫 ${i + 1}/${L.length}`, `<div class="sk-fb hz-q"><span class="hz-ico">${h.icon}</span><b>${esc(h.label)}</b><br>${esc(F('{name:이/가} 킁킁 냄새를 맡아요. 어떻게 할까요?'))}</div><div class="sk-btns">${btn('away', '🧺 치우기 <kbd>1</kbd>')}${btn('give', '🙆 줘도 돼요 (소량) <kbd>2</kbd>')}</div>`, 'tap:' + h.ok)
+        const a = await tap()
+        closePanel()
+        const good = a === h.ok
+        if (good) {
+          score++; sfx.good()
+          if (a === 'give') { dog.setPose('sit', 'happy').lookAt(W.fpCam); hands.setPose('treat'); sfx.crunch(); await wait(0.5); hands.setPose('rest') } else { dog.setPose('sit', 'calm').lookAt(W.fpCam); emo('star', { particles: false }) }
+        } else { sfx.bad(); emo(h.ok === 'away' ? 'anxious' : 'curious', { particles: false }) }
+        await line(`${good ? '⭕' : '❌'} ${h.icon} ${h.label}${h.ok === 'away' ? ' → 치우기' : ' → 조금은 괜찮아요'}. ${h.why}`)
+      }
+      best('hazard', score, L.length)
+      fun('hazard')
+      dog.setPose('sit', 'happy').lookAt(W.fpCam)
+      await line(`🍫 ${score}/${L.length}. ${score === L.length ? '완벽해요! 위험한 음식은 강아지 코가 닿지 않는 곳에 두어요.' : '헷갈린 건 다시 기억해요. 초콜릿·포도·자일리톨·양파·익힌 뼈는 치우기!'}`)
+      await line('🚨 혹시 먹었다면 바로 동물병원이나 24시 동물병원에 전화해요. 집에서 억지로 토하게 하지 말고, 무엇을 언제 먹었는지 알려 주세요.', 'sys', 'toxic-foods')
+      return score
+    }
+
+    /* ---------- ⑭ 📣 이리와 리콜 게임 (반려견 놀이터) ---------- */
+    async function recallgame() {
+      const L = HG.data.RECALL
+      const CH = HG.data.RECALL_CHOICES
+      const pal = town && town.pals[0]
+      const home = () => W.placePlayer(D(-8, 0), V3(DP.x, 0.4, DP.z))
+      town && town.setRoam(false)
+      home()
+      await line('📣 이리와 리콜 게임: 언제, 어떻게 불러야 {name:이/가} 달려올까요? 상황을 보고 가장 좋은 방법을 골라요.')
+      let score = 0
+      for (let i = 0; i < L.length; i++) {
+        const r = L[i]
+        home()
+        const at = D(-2 + (i % 2) * 1.5, -1.5 + i * 0.7)
+        dog.place(at.x, at.z, -Math.PI / 2).setPose(r.pose, r.mood).lookAt(null)
+        if (pal) {
+          if (r.pal) pal.place(at.x + 1.2, at.z + 0.2, Math.PI / 2).setPose('bow', 'excited')
+          else pal.place(DP.x + 8, DP.z + 6, Math.PI).setPose('sit', 'calm')
+        }
+        if (r.pal) dog.lookAt(pal ? pal.head : null)
+        if (r.id === 'look') dog.lookAt(W.fpCam)
+        if (r.id === 'squirrel') { dog.lookAt(V3(DP.x + 10, 0.6, DP.z - 7)); emo('❗', { particles: false }) }
+        panel(`📣 리콜 ${i + 1}/${L.length}`, `<div class="sk-fb">${esc(F(r.text))}</div><div class="sk-btns">${CH.map((c, k) => btn(c.id, `${c.label} <kbd>${k + 1}</kbd>`)).join('')}</div>`, 'tap:' + r.ok)
+        const a = await tap()
+        closePanel()
+        const good = a === r.ok
+        if (good) {
+          score++; sfx.chime()
+          if (a === 'fetch') {
+            // 신호 없이 조용히 다가가 줄을 채운다
+            await hold(W.walkTo(V(at.x - 0.9, at.z), { speed: 2.2, look: V3(at.x, 0.4, at.z) }))
+            dog.setPose('sit', 'calm').lookAt(W.fpCam); hands.setPose('leash'); await wait(0.5); hands.setPose('rest')
+          } else {
+            if (a === 'wait') { await wait(0.6); dog.setPose('stand', 'curious').lookAt(W.fpCam); emo('look', { particles: false }); await wait(0.4) }
+            const pl = W.player
+            const to = V(pl.pos.x - Math.sin(pl.yaw) * 0.8, pl.pos.z - Math.cos(pl.yaw) * 0.8)
+            dog.setPose('stand', 'happy')
+            await hold(dog.moveTo(to, { max: 2.8, face: pl.pos }))
+            dog.setPose('sit', 'happy').lookAt(W.fpCam); hands.setPose('treat'); sfx.crunch(); emo('love'); await wait(0.6); hands.setPose('rest')
+          }
+        } else {
+          sfx.bad()
+          if (a === 'repeat') dog.bark(1)
+          emo('curious', { particles: false })
+        }
+        await line(good ? `⭕ ${r.why}` : `❌ ${(r.no && r.no[a]) || CH.find((c) => c.id === a).wrong} 👉 ${r.why}`)
+      }
+      if (pal) pal.place(DP.x + 2, DP.z - 1, -Math.PI / 2).setPose('stand', 'happy')
+      town && town.setRoam(true)
+      best('recallgame', score, L.length)
+      fun('recallgame')
+      dog.setPose('sit', 'happy').lookAt(W.fpCam)
+      await line(`📣 리콜 ${score}/${L.length}. 성공할 수 있을 때 부르고, 신호는 한 번, 오면 크게 보상! 싫은 일 앞에서는 부르지 않아요.`, 'sys', 'recall')
+      return score
+    }
+
     /* ---------- ⑫ 업적 ---------- */
     async function trophy() {
       const list = R.trophies(S())
@@ -586,8 +671,10 @@
         { id: 'adopt', tab: 'train', icon: '🏠', label: '입양 이야기', small: '보호소 · 3-3-3' },
         { id: 'coach', tab: 'train', icon: '🧑‍🏫', label: '훈련사 체험', small: '이웃 고민 상담' },
         { id: 'kidsafe', tab: 'learn', icon: '🧒', label: '어린이 안전', small: '만져도 될까?' },
+        { id: 'hazard', tab: 'learn', icon: '🍫', label: '위험한 음식 치우기', small: '먹으면 안 돼요' },
       ],
       park: [{ id: 'sniff', tab: 'train', icon: '🐽', label: '냄새 산책', small: '줄 느슨히 · 기다리기' }],
+      dogpark: [{ id: 'recallgame', tab: 'train', icon: '📣', label: '이리와 리콜 게임', small: '부르면 달려와요' }],
       any: [
         { id: 'dex', tab: 'learn', icon: '📗', label: '몸짓 도감', small: '신호등 카드' },
         { id: 'law', tab: 'learn', icon: '📋', label: '반려인 법규', small: '등록·인식표·목줄' },
@@ -608,13 +695,15 @@
         s.law ? `<li>📋 반려인 법규 <b>${s.law.best}/${s.law.total}</b></li>` : '',
         s.myth ? `<li>❌ 잘못된 훈련법 <b>${s.myth.best}/${s.myth.total}</b></li>` : '',
         s.sniff ? `<li>🐽 냄새 산책 <b>${s.sniff.best}/${s.sniff.total}</b></li>` : '',
+        s.hazard ? `<li>🍫 위험한 음식 <b>${s.hazard.best}/${s.hazard.total}</b></li>` : '',
+        s.recallgame ? `<li>📣 리콜 게임 <b>${s.recallgame.best}/${s.recallgame.total}</b></li>` : '',
         `<li>🏅 업적 <b>${R.trophies(s).filter((t) => t.got).length}/${R.trophies(s).length}</b></li>`,
       ].join('')
     }
 
     return {
       ACTIONS, actionsFor, onFun, onPlace, todayToast, badgesHTML, dexAdd, calendarHTML,
-      run: { consent, dex, adopt, buddy, sniff, kidsafe, law, myth, toys, calendar, coach, trophy },
+      run: { consent, dex, adopt, buddy, sniff, kidsafe, law, myth, toys, calendar, coach, trophy, hazard, recallgame },
     }
   }
 })()

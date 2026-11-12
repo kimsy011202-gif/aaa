@@ -124,6 +124,16 @@
     ok(Object.values(D.BREEDS).every((b) => b.energy && b.sens && b.alone && b.trait), '견종 8종 모두 성향(활동량·경계심·혼자 있기)과 설명이 있음')
     ok(D.FAQ.length >= 12 && D.FAQ.every((x) => x.q && x.a), `훈련사 Q&A ${D.FAQ.length}개`)
     {
+      const SLUGS = 'barking leash-pulling separation-anxiety resource-guarding jumping noise-barking play-biting potty-training calming-signals clicker-training reward-schedule family-rules puppy-socialization crate-training nosework petiquette recall fear-reactivity multi-dog basic-cues scavenging chewing vet-handling grooming-care kids-and-dogs toxic-foods new-puppy car-travel senior-dog seasonal-walks'.split(' ')
+      ok(PIDS.every((id) => typeof D.GUIDE[id] === 'string' && D.GUIDE[id].length > 0 && SLUGS.includes(D.GUIDE[id])), `가이드 글: 문제 ${PIDS.length}종 모두 가이드 slug가 있음 (${PIDS.map((id) => D.GUIDE[id]).join(', ')})`)
+      ok(D.FAQ.filter((x) => x.g).length >= 12 && D.FAQ.every((x) => !x.g || SLUGS.includes(x.g)), `훈련사 Q&A: ${D.FAQ.filter((x) => x.g).length}개 답에 "자세히 읽기" 가이드`)
+      const HZ = D.HAZARD
+      ok(HZ.length >= 6 && HZ.length <= 8 && HZ.every((h) => h.id && h.label && h.icon && ['away', 'give'].includes(h.ok) && h.why && h.why.length > 10) && HZ.some((h) => h.ok === 'away') && HZ.some((h) => h.ok === 'give') && new Set(HZ.map((h) => h.id)).size === HZ.length, `위험한 음식 ${HZ.length}개: 모두 정답(치우기/소량)과 이유가 있음`)
+      ok(['choco', 'grape', 'xylitol', 'onion', 'bone'].every((id) => (HZ.find((h) => h.id === id) || {}).ok === 'away'), '위험한 음식: 초콜릿·포도·자일리톨·양파·익힌 뼈는 치우기')
+      const CI = D.RECALL_CHOICES.map((c) => c.id)
+      ok(D.RECALL.length === 5 && D.RECALL.every((r) => CI.includes(r.ok) && r.ok !== 'repeat' && r.text && r.why && Object.keys(r.no || {}).every((k) => CI.includes(k) && k !== r.ok)) && D.RECALL_CHOICES.every((c) => c.label && c.wrong), `리콜 게임 ${D.RECALL.length}라운드: 모두 정답·이유가 있고 "반복해서 부르기"는 정답이 아님`)
+    }
+    {
       const tw = (p, d) => R.hwTwist(p, d, '보리1')
       const run = PIDS.map((p) => Array.from({ length: 30 }, (_, i) => tw(p, i + 1)))
       ok(run.every((r) => r[0] === null && r.slice(1).every((t) => t && t.id && t.tip)), '오늘의 변수: 첫날은 없고 2일째부터 매일 있음')
@@ -486,11 +496,14 @@
           ok(doc.querySelectorAll('#actions .dock-daily .dd').length === 3 && fw.HGFP.S.daily && fw.HGFP.S.daily.picks.length === 3, `자유 교감: 오늘의 미션 3개 (${fw.HGFP.S.daily && fw.HGFP.S.daily.picks.join(', ')})`)
           // 훈련사 Q&A: 질문 하나 하고 "괜찮아요"
           doc.querySelector('#actions [data-act=faq]').click()
+          let faqLink = null
           ok(await new Promise((r) => {
             const t0 = Date.now()
             const go = () => {
               if ((fun().faq || 0) >= 1 && idle()) return r(true)
               if (Date.now() - t0 > 60000) return r(false)
+              const gl = doc.querySelector('#dlgBox .dlg-guide a.glink[target=_blank][rel=noopener]')
+              if (gl) faqLink = gl.getAttribute('href')
               if (doc.querySelector('#dialog.waiting')) doc.querySelector('#dlgBox').click()
               const bs = [...doc.querySelectorAll('#choices.show button')]
               if (bs.length) bs[(fun().faq || 0) >= 1 ? bs.length - 1 : 0].click()
@@ -498,6 +511,14 @@
             }
             go()
           }), '자유 교감: 훈련사 Q&A 질문하고 닫기')
+          ok(faqLink && /^\/guide\/[a-z-]+\.html$/.test(faqLink), `훈련사 Q&A: 답 아래 "자세히 읽기" 가이드 링크 (${faqLink})`)
+          doc.querySelector('#actions [data-act=cert]').click()
+          const cl = doc.querySelector('.panel.cert-view a.glink')
+          ok(cl && cl.getAttribute('href') === '/guide/' + fw.HG.data.GUIDE[fw.HGFP.S.dog.problem] + '.html' && cl.target === '_blank', `수료증: 이 문제 행동 가이드 링크 (${cl && cl.getAttribute('href')})`)
+          if (cl) cl.addEventListener('click', (ev) => ev.preventDefault(), { once: true }) // 새 탭은 열지 않고, 눌러도 패널이 그대로인지만 본다
+          if (cl) cl.click()
+          ok(!!doc.querySelector('.panel.cert-view') && !doc.querySelector('#panel').hidden, '수료증: 가이드 링크를 눌러도 패널이 닫히지 않음')
+          doc.querySelector('[data-cert=close]').click()
           doc.querySelector('#actions [data-act=recheck]').click()
           ok(await pumpX(() => (fun().recheck || 0) > 0 && idle() && doc.querySelector('#cctv').hidden), `자유 교감: 관찰 카메라 다시 보기 (${fw.HGFP.S.recheck && fw.HGFP.S.recheck.ok ? '유지' : '복습'})`)
           ok(!!doc.querySelector('#actions.dock .dock-tab[data-tab-go=train]') && !!doc.querySelector('#actions .dock-cond .cd-bar'), '자유 교감: 탭 독 + 컨디션(에너지·심심함) 표시')
@@ -613,6 +634,8 @@
             const go = () => {
               if (cond()) return r(true)
               if (Date.now() - t0 > ms) return r(false)
+              const gl = doc.querySelector('#dlgBox .dlg-guide a.glink')
+              if (gl) (hp.guides = hp.guides || new Set()).add(gl.getAttribute('href'))
               if (doc.querySelector('#dialog.waiting')) doc.querySelector('#dlgBox').click()
               const bs = [...doc.querySelectorAll('#choices.show button')]
               if (bs.length) bs[Math.max(0, fw.HGFP.hint)].click()
@@ -675,7 +698,7 @@
           doc.querySelector('#actions [data-act=walk]').click()
           ok(await pumpX(() => fw.HGFP.sandbox.mode === 'house' && idle(), 20000), '기차역에서 집으로')
           /* ---- 함께 사는 법: 동의 · 장난감 · 입양 → 두 마리 · 훈련사 · 어린이 안전 · 도감 · 법규 · 훈련법 · 캘린더 · 업적 · 냄새 산책 ---- */
-          for (const [act, label] of [['consent', '🤚 동의 테스트'], ['toys', '🧩 노리개 장난감'], ['adopt', '🏠 보호소 입양 이야기'], ['buddy', '🐶 두 마리 함께'], ['coach', '🧑‍🏫 훈련사 체험'], ['kidsafe', '🧒 어린이 안전'], ['dex', '📗 몸짓 카드'], ['law', '📋 반려인 법규'], ['myth', '❌ 잘못된 훈련법'], ['calendar', '🗓 돌봄 캘린더'], ['trophy', '🏅 업적']]) {
+          for (const [act, label] of [['consent', '🤚 동의 테스트'], ['toys', '🧩 노리개 장난감'], ['adopt', '🏠 보호소 입양 이야기'], ['buddy', '🐶 두 마리 함께'], ['coach', '🧑‍🏫 훈련사 체험'], ['kidsafe', '🧒 어린이 안전'], ['dex', '📗 몸짓 카드'], ['law', '📋 반려인 법규'], ['myth', '❌ 잘못된 훈련법'], ['hazard', '🍫 위험한 음식 치우기'], ['calendar', '🗓 돌봄 캘린더'], ['trophy', '🏅 업적']]) {
             await runAct(act, () => (fun()[act] || 0) > 0, label, 150000)
           }
           const X = S3()
@@ -683,6 +706,9 @@
           ok(X.adopt && X.adopt.done && X.adopt.best === 5 && X.buddy && X.buddy.name === '두부' && X.buddyQ.best === 3, `입양 3-3-3 ${X.adopt && X.adopt.best}/5 → 두부와 함께 · 두 마리 ${X.buddyQ && X.buddyQ.best}/3`)
           ok(X.coach && X.coach.best === X.coach.total && X.coach.total === 9, `훈련사 체험: 상담 ${X.coach && X.coach.best}/${X.coach && X.coach.total}`)
           ok(X.kidsafe.best === 6 && X.law.best === 5 && X.myth.best === 5 && X.dexgame.best === 8, `어린이 안전 ${X.kidsafe.best}/6 · 법규 ${X.law.best}/5 · 훈련법 ${X.myth.best}/5 · 몸짓 카드 ${X.dexgame.best}/8`)
+          ok(X.hazard && X.hazard.best === X.hazard.total && X.hazard.total === fw.HG.data.HAZARD.length, `위험한 음식 치우기 ${X.hazard && X.hazard.best}/${X.hazard && X.hazard.total}`)
+          const hg = [...(hp.guides || [])]
+          ok(['kids-and-dogs', 'petiquette', 'clicker-training', 'toxic-foods'].every((g) => hg.includes(`/guide/${g}.html`)), `활동 끝 가이드 링크: 어린이 안전·법규·훈련법·위험한 음식 (${hg.join(', ')})`)
           ok(Object.keys(X.dex || {}).length >= 10 && hp.mv && hp.mv.includes('몸짓 도감') && hp.mv.includes('돌봄 캘린더') && hp.mv.includes('업적'), `몸짓 도감 ${Object.keys(X.dex || {}).length}/14 (활동에서 저절로 모임) · 캘린더 · 업적 화면`)
           ok(fw.HGFP.town.pals[0].root.visible && fw.HG.world.location === 'house', '입양한 두부가 거실에서 함께 지냄')
           doc.querySelector('#actions [data-act=walk]').click()
@@ -703,6 +729,8 @@
           ok(await pumpX(() => fw.HGFP.sandbox.mode === 'dogpark' && doc.querySelector('#actions [data-act=rescue]') && idle(), 20000), '동네 지도 → 반려견 놀이터 (구조견 · 놀이 약속)')
           await runAct('rescue', () => (fun().rescue || 0) > 0, '🔎 구조견 아카데미', 150000)
           await runAct('playdate', () => (fun().playdate || 0) > 0, '🤝 놀이 약속', 150000)
+          await runAct('recallgame', () => (fun().recallgame || 0) > 0, '📣 이리와 리콜 게임', 150000)
+          ok(X.recallgame && X.recallgame.best === 5 && [...(hp.guides || [])].includes('/guide/recall.html'), `리콜 게임 ${X.recallgame && X.recallgame.best}/5 · 리콜 가이드 링크`)
           ok(X.rescue.best === 4 && fw.HG.rules.socialScore(X) > 20 && fw.HGFP.town.pals[1].breed === 'corgi', `구조견 ${X.rescue.best}/4 · 사회성 지수 ${fw.HG.rules.socialScore(X)} · 놀이터 친구 원래 견종으로`)
           await goPlace('소하로')
           ok(await pumpX(() => fw.HGFP.sandbox.mode === 'park' && doc.querySelector('#actions [data-act=patrol]') && idle(), 20000), '동네 지도 → 소하로 (순찰대)')

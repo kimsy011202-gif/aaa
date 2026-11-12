@@ -5,8 +5,16 @@
     <link>https://www.1q2w3e4r5t.com/</link>
     <description>Three.js로 만든 3D 1인칭 반려견 행동교정 시뮬레이션. 관찰 카메라로 문제를 찾고, 훈련사의 방문 코칭과 숙제를 거쳐 해피엔딩까지.</description>
     <language>ko</language>
-    <lastBuildDate>Thu, 12 Nov 2026 23:00:00 +0900</lastBuildDate>
+    <lastBuildDate>Thu, 12 Nov 2026 23:30:00 +0900</lastBuildDate>
     <atom:link href="https://www.1q2w3e4r5t.com/rss.xml" rel="self" type="application/rss+xml" />
+
+    <item>
+      <title>반려견 도구 4종 공개 · 게임 새 활동 2가지</title>
+      <link>https://www.1q2w3e4r5t.com/tools/</link>
+      <guid isPermaLink="false">1q2w3e4r5t-tools-2026-11-12</guid>
+      <pubDate>Thu, 12 Nov 2026 23:30:00 +0900</pubDate>
+      <description>강아지 나이 계산기, 하루 필요 열량·간식 한도 계산기, 문제 행동 자가 진단, "먹어도 될까?" 음식 검색을 공개했습니다. 게임에는 "위험한 음식 치우기"와 "이리와 리콜 게임"이 추가되고, 진단 결과와 수료증에서 해당 가이드로 바로 이동할 수 있습니다.</description>
+    </item>
 
     <item>
       <title>반려견 훈련 가이드 30편으로 확대 · 기존 글 보강</title>

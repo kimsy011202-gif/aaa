@@ -727,7 +727,7 @@
         U.hideDialog()
         if (o.id === 'no') break
         if (o.id === 'more') { off += 4; continue }
-        await U.say([{ who: 'me', text: o.x.q }, { who: 'trainer', mood: 'warm', text: o.x.a }])
+        await U.say([{ who: 'me', text: o.x.q }, { who: 'trainer', mood: 'warm', text: o.x.a, guide: o.x.g, guideText: '📘 자세히 읽기' }])
         U.hideDialog()
         fun('faq')
         off += 4
