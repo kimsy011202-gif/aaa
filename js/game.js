@@ -1202,12 +1202,14 @@
       }
       const pm = (e) => {
         if (e.target !== canvas || e.buttons) return
-        canvas.style.cursor = W.pick(e.clientX, e.clientY, [dog.root]) ? 'grab' : 'default'
+        canvas.style.cursor = W.pick(e.clientX, e.clientY, [dog.root]) ? 'grab' : onShelf(e) ? 'pointer' : 'default'
       }
+      const onShelf = (e) => mode === 'house' && W.shelf && W.location === 'house' && !!W.pick(e.clientX, e.clientY, [W.shelf])
       // 드래그가 아닌 짧은 클릭으로 강아지를 누르면 쓰다듬기 (Raycaster)
       const pu = (e) => {
         if (e.target !== canvas || player.dragMoved > 6) return
         if (W.pick(e.clientX, e.clientY, [dog.root])) act('pet')
+        else if (onShelf(e)) act('books') // 거실 책장을 누르면 📚 가이드 책장
       }
       document.addEventListener('keydown', kd)
       window.addEventListener('pointermove', pm)

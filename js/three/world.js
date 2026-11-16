@@ -331,7 +331,8 @@
     mesh(box(2.9, 0.6, 0.36), toon(0xf7e7cd), { pos: [-3.55, 2.1, 3.8], parent: house })
     mesh(box(0.8, 1.9, 0.7), toon(0xbfe6dd), { pos: [-1.7, 0.95, 3.6], parent: house })
     // 책장 · 화분 · 스탠드 · 액자
-    const shelf = group({ pos: [3.4, 0, -4.55], parent: house })
+    const shelf = group({ name: 'shelf', pos: [3.4, 0, -4.55], parent: house })
+    W.shelf = shelf // 자유 교감: 누르면 📚 가이드 책장
     mesh(box(1.4, 1.8, 0.4), toon(0xe9c999), { pos: [0, 0.9, 0], parent: shelf })
     ;[0.45, 0.95, 1.45].forEach((y, i) => {
       mesh(box(1.3, 0.04, 0.36), toon(0xd8b07c), { pos: [0, y - 0.2, 0.02], parent: shelf })

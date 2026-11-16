@@ -53,6 +53,29 @@
 
   /* ---------- 문제 행동 → 가이드 글 (/guide/SLUG.html). 직접 적은 고민('custom')은 고른 유형(S.dog.problem)으로 바뀌어 있다 ---------- */
   const GUIDE = { visitor: 'barking', leash: 'leash-pulling', alone: 'separation-anxiety', guard: 'resource-guarding', jump: 'jumping', noise: 'noise-barking', mouthing: 'play-biting', potty: 'potty-training' }
+  // 📚 가이드 책장: /guide/index.html과 같은 4묶음 · 32편 (slug, 짧은 제목). 글을 더하면 여기도 함께 더한다
+  const GUIDE_SHELF = [
+    { id: 'problem', label: '🐶 문제 행동별 가이드', list: [
+      ['barking', '초인종만 울리면 짖어요'], ['leash-pulling', '산책할 때 줄을 끌어요'], ['separation-anxiety', '혼자 두면 울어요 (분리불안)'],
+      ['resource-guarding', '밥그릇·장난감을 지켜요'], ['jumping', '사람만 보면 뛰어올라요'], ['noise-barking', '복도 발소리에 짖어요'],
+      ['play-biting', '놀다가 손발을 물어요'], ['potty-training', '배변 실수와 마킹'], ['fear-reactivity', '낯선 사람·개를 무서워해요'],
+      ['scavenging', '산책 중 아무거나 주워 먹어요'], ['chewing', '가구와 전선을 씹어요'],
+    ] },
+    { id: 'basics', label: '📚 훈련 기초', list: [
+      ['calming-signals', '몸짓 읽기: 카밍 시그널'], ['clicker-training', '클리커 훈련 기초'], ['reward-schedule', '간식은 언제까지? 보상 스케줄'],
+      ['basic-cues', '앉아·엎드려·기다려'], ['recall', '"이리와" 리콜 훈련'], ['family-rules', '가족 모두 같은 규칙'],
+      ['nosework', '노즈워크와 냄새 산책'],
+    ] },
+    { id: 'life', label: '🏡 함께 사는 법', list: [
+      ['new-puppy', '입양 첫 일주일 준비'], ['puppy-socialization', '아기 강아지 사회화'], ['crate-training', '켄넬·이동장 적응'],
+      ['multi-dog', '두 마리 이상 함께 키우기'], ['kids-and-dogs', '아이와 강아지 안전하게'], ['petiquette', '펫티켓과 기본 법규'],
+      ['car-travel', '차 타기·멀미 적응'], ['dog-greetings', '다른 개와 안전하게 인사하기'],
+    ] },
+    { id: 'health', label: '🩺 건강과 안전', list: [
+      ['vet-handling', '병원·발톱 깎기를 싫어해요'], ['grooming-care', '빗질·목욕·양치 연습'], ['toxic-foods', '먹으면 위험한 음식'],
+      ['seasonal-walks', '여름·겨울 계절별 산책'], ['senior-dog', '노견과 함께 사는 법'], ['weight-management', '비만 확인과 체중 관리'],
+    ] },
+  ]
 
   /* ---------- 🍫 위험한 음식 치우기 (ASPCA 등 일반 안내 · 양은 적지 않는다) ---------- */
   const HAZARD = [
@@ -756,5 +779,5 @@
     zero: '오늘은 숙제를 못 했어요. {name:이/가} 심심한지 현관 앞을 자꾸 서성여요.',
   }
 
-  HG.data = { FAQ, GUIDE, HAZARD, RECALL, RECALL_CHOICES, RECHECK, HW_TWISTS, TRAINER, PHASES, BREEDS, AGES, QUESTIONS, CAMS, RESPONSE, BOND_BEAT, PROBLEMS, LINES, MESSAGES }
+  HG.data = { FAQ, GUIDE, GUIDE_SHELF, HAZARD, RECALL, RECALL_CHOICES, RECHECK, HW_TWISTS, TRAINER, PHASES, BREEDS, AGES, QUESTIONS, CAMS, RESPONSE, BOND_BEAT, PROBLEMS, LINES, MESSAGES }
 })()

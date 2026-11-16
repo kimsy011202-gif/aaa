@@ -127,6 +127,9 @@
       const SLUGS = 'barking leash-pulling separation-anxiety resource-guarding jumping noise-barking play-biting potty-training calming-signals clicker-training reward-schedule family-rules puppy-socialization crate-training nosework petiquette recall fear-reactivity multi-dog basic-cues scavenging chewing vet-handling grooming-care kids-and-dogs toxic-foods new-puppy car-travel senior-dog seasonal-walks'.split(' ')
       ok(PIDS.every((id) => typeof D.GUIDE[id] === 'string' && D.GUIDE[id].length > 0 && SLUGS.includes(D.GUIDE[id])), `가이드 글: 문제 ${PIDS.length}종 모두 가이드 slug가 있음 (${PIDS.map((id) => D.GUIDE[id]).join(', ')})`)
       ok(D.FAQ.filter((x) => x.g).length >= 12 && D.FAQ.every((x) => !x.g || SLUGS.includes(x.g)), `훈련사 Q&A: ${D.FAQ.filter((x) => x.g).length}개 답에 "자세히 읽기" 가이드`)
+      const GS = D.GUIDE_SHELF, gsl = GS.reduce((a, g) => a.concat(g.list), []), gss = gsl.map((x) => x[0])
+      ok(GS.length === 4 && GS.every((g) => g.label && g.list.length) && gsl.length === 32 && new Set(gss).size === 32 && gsl.every((x) => /^[a-z-]+$/.test(x[0]) && x[1]), `가이드 책장: 4묶음 · ${gsl.length}편 · slug ${new Set(gss).size}개가 겹치지 않음`)
+      ok(Object.values(D.GUIDE).every((s) => gss.includes(s)) && SLUGS.every((s) => gss.includes(s)), '가이드 책장: 문제 행동 가이드와 Q&A 가이드 글이 모두 책장에 있음')
       const HZ = D.HAZARD
       ok(HZ.length >= 6 && HZ.length <= 8 && HZ.every((h) => h.id && h.label && h.icon && ['away', 'give'].includes(h.ok) && h.why && h.why.length > 10) && HZ.some((h) => h.ok === 'away') && HZ.some((h) => h.ok === 'give') && new Set(HZ.map((h) => h.id)).size === HZ.length, `위험한 음식 ${HZ.length}개: 모두 정답(치우기/소량)과 이유가 있음`)
       ok(['choco', 'grape', 'xylitol', 'onion', 'bone'].every((id) => (HZ.find((h) => h.id === id) || {}).ok === 'away'), '위험한 음식: 초콜릿·포도·자일리톨·양파·익힌 뼈는 치우기')
@@ -711,6 +714,39 @@
           ok(['kids-and-dogs', 'petiquette', 'clicker-training', 'toxic-foods'].every((g) => hg.includes(`/guide/${g}.html`)), `활동 끝 가이드 링크: 어린이 안전·법규·훈련법·위험한 음식 (${hg.join(', ')})`)
           ok(Object.keys(X.dex || {}).length >= 10 && hp.mv && hp.mv.includes('몸짓 도감') && hp.mv.includes('돌봄 캘린더') && hp.mv.includes('업적'), `몸짓 도감 ${Object.keys(X.dex || {}).length}/14 (활동에서 저절로 모임) · 캘린더 · 업적 화면`)
           ok(fw.HGFP.town.pals[0].root.visible && fw.HG.world.location === 'house', '입양한 두부가 거실에서 함께 지냄')
+          // 📚 가이드 책장: 32편 링크(새 탭) · 우리 아이에게 맞는 글이 맨 위 · 닫기
+          {
+            const b = doc.querySelector('#actions [data-act=books]')
+            ok(!!b && b.dataset.tab === 'learn', '독 버튼: 📚 가이드 책장 (배우기)')
+            if (b) {
+              b.click()
+              ok(await pumpX(() => doc.querySelector('.panel.books-view [data-cert=close]'), 20000), '가이드 책장 패널 열림')
+              const ls = [...doc.querySelectorAll('.panel.books-view a.glink')]
+              const mine = '/guide/' + fw.HG.data.GUIDE[fw.HGFP.S.dog.problem] + '.html'
+              const top = doc.querySelector('.panel.books-view .bk-mine a.glink')
+              ok(ls.length >= 32 && ls.every((a) => a.target === '_blank' && a.rel.includes('noopener')) && new Set(ls.map((a) => a.getAttribute('href'))).size === 32 && top && top.getAttribute('href') === mine, `가이드 책장: 링크 ${ls.length}개 모두 새 탭 · 맞는 글 ${top && top.getAttribute('href')}`)
+              const cb = doc.querySelector('.panel.books-view [data-cert=close]')
+              if (cb) cb.click()
+              ok(await pumpX(() => !doc.querySelector('.panel.books-view') && idle() && (fun().books || 0) > 0, 20000), '가이드 책장 닫기')
+              // 거실 3D 책장을 눌러도 열린다 (Raycaster, 강아지 쓰다듬기와 같은 방식)
+              const Wv = fw.HG.world, pl = Wv.player, cv = doc.querySelector('#scene3d')
+              fw.HGFP.cast.dog.place(-2, 2, 0)
+              pl.pos.x = 3.4; pl.pos.z = -2.5; pl.yaw = pl.yawT = 0; pl.pitch = pl.pitchT = 0
+              await pumpX(() => false, 800)
+              const sp = new fw.THREE.Vector3()
+              Wv.shelf.getWorldPosition(sp)
+              sp.y = 1
+              sp.project(Wv.active)
+              const rc = cv.getBoundingClientRect(), pe = { clientX: rc.left + ((sp.x + 1) / 2) * rc.width, clientY: rc.top + ((1 - sp.y) / 2) * rc.height, bubbles: true, pointerId: 1 }
+              const fb = fun().books
+              cv.dispatchEvent(new fw.PointerEvent('pointerdown', pe))
+              cv.dispatchEvent(new fw.PointerEvent('pointerup', pe))
+              ok(await pumpX(() => doc.querySelector('.panel.books-view [data-cert=close]') && fun().books > fb, 20000), `거실 책장 클릭 → 가이드 책장 (${Math.round(pe.clientX)}, ${Math.round(pe.clientY)})`)
+              const cb2 = doc.querySelector('.panel.books-view [data-cert=close]')
+              if (cb2) cb2.click()
+              ok(await pumpX(() => !doc.querySelector('.panel.books-view') && idle(), 20000), '가이드 책장 다시 닫기')
+            }
+          }
           doc.querySelector('#actions [data-act=walk]').click()
           ok(await pumpX(() => fw.HGFP.sandbox.mode === 'park' && idle(), 20000), '소하로로 산책')
           await runAct('sniff', () => (fun().sniff || 0) > 0, '🐽 냄새 산책', 150000)

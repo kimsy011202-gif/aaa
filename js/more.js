@@ -13,6 +13,7 @@
    ⑫ 🏅 업적                    : 지금까지 해낸 것들을 한 화면에
    ⑬ 🍫 위험한 음식 치우기      : 초콜릿·포도·자일리톨·양파·익힌 뼈는 치우고, 안전한 간식은 조금만 (→ /guide/toxic-foods.html)
    ⑭ 📣 이리와 리콜 게임        : 놀이터에서 언제·어떻게 부를까? 성공할 때 한 번, 오면 크게 보상 (→ /guide/recall.html)
+   ⑮ 📚 가이드 책장             : 사이트의 훈련 글 32편을 4묶음으로 (새 탭). 거실 책장을 눌러도 열린다
    법규·의학 내용은 일반적인 안내예요. 최신 내용은 국가동물보호정보시스템 · 수의사에게 확인해 주세요.
    #skill 패널의 data-want 'tap:<id>'는 지금 눌러야 할 [data-in=<id>] 버튼 (자동 테스트가 읽는다). */
 (function () {
@@ -663,6 +664,24 @@
       return got
     }
 
+    /* ---------- ⑮ 📚 가이드 책장: 사이트의 훈련 글(/guide/)을 새 탭으로. 거실 책장을 눌러도 열린다 ---------- */
+    function booksHTML() {
+      const G = HG.data.GUIDE_SHELF
+      const all = G.reduce((a, g) => a.concat(g.list), [])
+      const mine = all.find((x) => x[0] === HG.data.GUIDE[S().dog.problem])
+      const link = (slug, title) => U.guideLink(slug, title, 'bk-link')
+      return `<div class="gc-head">📚 가이드 책장 <small>훈련 글 ${all.length}편</small></div>
+        <p class="rp-sub">읽고 싶은 글을 누르면 새 탭에서 열려요. 게임은 여기서 기다릴게요.</p>
+        ${mine ? `<div class="bk-mine"><h4 class="bk-h">${esc(F('⭐ 우리 {name}에게 맞는 글'))}</h4>${link(mine[0], '📘 ' + mine[1])}</div>` : ''}
+        ${G.map((g) => `<h4 class="bk-h">${esc(g.label)} <small>${g.list.length}편</small></h4><div class="bk-list">${g.list.map(([s, t]) => link(s, t)).join('')}</div>`).join('')}
+        <p class="rp-note">글은 일반적인 안내예요. 아프거나 다칠 위험이 있으면 수의사·전문 훈련사와 상담해 주세요.</p>`
+    }
+    async function books() {
+      fun('books')
+      await bigPanel('books-view', booksHTML())
+      return true
+    }
+
     const ACTIONS = {
       house: [
         { id: 'consent', tab: 'play', icon: '🤚', label: '동의 테스트', small: '더 해 줘? 그만?' },
@@ -672,6 +691,7 @@
         { id: 'coach', tab: 'train', icon: '🧑‍🏫', label: '훈련사 체험', small: '이웃 고민 상담' },
         { id: 'kidsafe', tab: 'learn', icon: '🧒', label: '어린이 안전', small: '만져도 될까?' },
         { id: 'hazard', tab: 'learn', icon: '🍫', label: '위험한 음식 치우기', small: '먹으면 안 돼요' },
+        { id: 'books', tab: 'learn', icon: '📚', label: '가이드 책장', small: '훈련 글 32편' },
       ],
       park: [{ id: 'sniff', tab: 'train', icon: '🐽', label: '냄새 산책', small: '줄 느슨히 · 기다리기' }],
       dogpark: [{ id: 'recallgame', tab: 'train', icon: '📣', label: '이리와 리콜 게임', small: '부르면 달려와요' }],
@@ -703,7 +723,7 @@
 
     return {
       ACTIONS, actionsFor, onFun, onPlace, todayToast, badgesHTML, dexAdd, calendarHTML,
-      run: { consent, dex, adopt, buddy, sniff, kidsafe, law, myth, toys, calendar, coach, trophy, hazard, recallgame },
+      run: { consent, dex, adopt, buddy, sniff, kidsafe, law, myth, toys, calendar, coach, trophy, hazard, recallgame, books },
     }
   }
 })()

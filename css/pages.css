@@ -101,3 +101,40 @@ table.plan td:first-child { font-weight: 700; }
 @media (max-width: 600px) {
   article, .card { padding: 20px 16px 18px; }
 }
+/* 설명 그림 (인라인 SVG) */
+.fig { margin: 18px 0; }
+.fig svg { width: 100%; height: auto; display: block; }
+.fig figcaption { font-size: 0.9rem; color: var(--muted); margin-top: 6px; text-align: center; }
+.fig .t { fill: var(--ink); }
+.fig .m { fill: var(--muted); }
+.fig .wt { fill: #fff; }
+.fig .oac { fill: #3b2a1c; }
+.fig .bg { fill: var(--tag); }
+.fig .ac { fill: var(--honey); }
+.fig .ln { stroke: var(--ink); stroke-width: 3; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.fig .ml { stroke: var(--muted); stroke-width: 2; fill: none; stroke-linecap: round; }
+.fig .mlf { fill: var(--muted); }
+.fig .dash { stroke: var(--muted); stroke-width: 3; fill: none; stroke-dasharray: 7 6; stroke-linecap: round; }
+.fig .dashh { stroke: var(--honey-deep); stroke-width: 3; fill: none; stroke-dasharray: 7 6; stroke-linecap: round; }
+.fig .acdf { fill: var(--honey-deep); }
+.fig .pp { fill: var(--paper); stroke: var(--ink); stroke-width: 2.5; }
+.fig .dog { fill: var(--honey); stroke: var(--ink); stroke-width: 2.5; }
+.fig .acd { fill: #b97a26; stroke: var(--ink); stroke-width: 2; }
+.fig .nose { fill: #3b2a1c; }
+.fig .rib { stroke: #8a5a14; stroke-width: 2.5; fill: none; stroke-linecap: round; }
+.fig .treat { fill: #a8642e; stroke: var(--ink); stroke-width: 2; }
+.fig .bone { fill: var(--paper); stroke: var(--ink); stroke-width: 2.5; }
+.fig .lsh { stroke: var(--honey-deep); stroke-width: 4; fill: none; stroke-linecap: round; }
+.fig .wm { stroke: var(--honey-deep); stroke-width: 3; fill: none; stroke-linecap: round; }
+.fig .wmf { fill: var(--honey-deep); }
+.fig .sleeve { fill: var(--muted); }
+.fig .wl { stroke: #fff; stroke-width: 4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.fig .r { fill: #e0645a; }
+.fig .a { fill: #e9a53a; }
+.fig .g { fill: #5cb27a; }
+.fig .rs { stroke: #e0645a; stroke-width: 4; fill: none; stroke-linecap: round; }
+
+/* 가이드 속 게임 화면 */
+.box .shot { margin: 10px 0 12px; }
+.box .shot img { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); }
+.box .shot figcaption { margin-top: 6px; font-size: .88rem; color: var(--muted); }
