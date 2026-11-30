@@ -599,10 +599,10 @@
 
   /* ---------- 🤝 동네 강아지 친구 · 사회성 ---------- */
   const FRIENDS = [
-    { id: 'coco', name: '코코', breed: 'poodle', who: '3단지 102동 이웃' },
+    { id: 'coco', name: '코코', breed: 'poodle', who: '같은 단지 이웃' },
     { id: 'mong', name: '몽이', breed: 'corgi', who: '소하로 꽃집' },
     { id: 'choco', name: '초코', breed: 'shiba', who: '반려견 놀이터 단골' },
-    { id: 'gureum', name: '구름', breed: 'maltese', who: '8층 옆집' },
+    { id: 'gureum', name: '구름', breed: 'maltese', who: '옆집' },
     { id: 'tan', name: '탄이', breed: 'jindo', who: '동물병원 대기실 친구' },
   ]
   // 사회성 지수 0~100: 친구 친밀도 + 함께 사는 강아지 + 가족 규칙

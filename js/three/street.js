@@ -1,7 +1,7 @@
 /* 산책 장소: 경기도 광명시 소하동 「소하로」 길거리.
    js/core/soha.js(OpenStreetMap API에서 받은 실제 지도 데이터)를 읽어 소하로 한 구간을 3D로 세운다.
      - 건물 순서·이름·층수는 실측 데이터 그대로, 소하로를 따라 잰 거리는 게임용으로 0.3배로 줄인다
-     - 우리 집 단지(소하휴먼시아 3단지)의 담장·정문·아파트 동, 건너편 4단지
+     - 우리 집 단지(햇살마을 3단지)의 담장·정문·아파트 동, 건너편 4단지
      - 1층 상가 간판(OSM에 등록된 실제 가게 + 일반 업종), 위층 학원·병원 간판, 옥상 건물 이름
      - 왕복 4차로(중앙 황색 실선·차선·횡단보도·신호등), 오가는 자동차, 은행나무 가로수, 가로등, 도로명판
    좌표: park 그룹 로컬(그룹 원점 = W.PARK). x = 소하로 진행 방향, z = 길을 가로지르는 방향.
@@ -154,7 +154,7 @@
      짓기
      ========================================================= */
   function build(W, park) {
-    const D = HG.soha || { street: '소하로', home: { name: '소하휴먼시아 3단지아파트' }, buildings: [], shops: [] }
+    const D = HG.soha || { street: '소하로', home: { name: '햇살마을 3단지아파트' }, buildings: [], shops: [] }
     const STREET = D.street
     const HOME = D.home.name.replace(/아파트$/, '')
     const r = K.rng(17)
@@ -304,7 +304,7 @@
       if (side < 0) P(x - w / 2, fz, 0.1)
     }
 
-    // 소하휴먼시아 동은 소하로에 옆면(측벽)을 보이고 길게 안쪽으로 뻗어 있다(실측 폭 ≈12m, 깊이 ≈39m).
+    // 햇살마을 동은 소하로에 옆면(측벽)을 보이고 길게 안쪽으로 뻗어 있다(실측 폭 ≈12m, 깊이 ≈39m).
     // 길 쪽 측벽에는 창 대신 단지 브랜드 글자, 양 옆 긴 면에는 층마다 창·발코니가 있다
     function apartment({ b, x, w }, side, brand) {
       const lv = Math.max(8, Math.min(20, b.levels || 15))
@@ -371,16 +371,16 @@
       if (x > GATE[0] - 1.5 && x < GATE[1] + 1.5) continue
       zelkova(park, x, fenceZ - 2.5 - r() * 3.5, 0.75 + r() * 0.4, r)
     }
-    homeItems.forEach((o) => apartment(o, -1, '휴먼시아'))
+    homeItems.forEach((o) => apartment(o, -1, '햇살마을'))
     // 우리 집 단지 앞에 아파트가 데이터에 모자라면(먼 쪽 끝) 같은 단지 동을 이어 세운다
-    for (let x = homeItems.length ? Math.min(...homeItems.map((o) => o.x - o.w / 2)) - 14 : -30; x > X0 - 10; x -= 15) apartment({ b: { levels: 15, d: -50 }, x, w: 11 }, -1, '휴먼시아')
+    for (let x = homeItems.length ? Math.min(...homeItems.map((o) => o.x - o.w / 2)) - 14 : -30; x > X0 - 10; x -= 15) apartment({ b: { levels: 15, d: -50 }, x, w: 11 }, -1, '햇살마을')
 
     // 소하로 남쪽 상가 줄 (웅신아트 · 신성 · 한빛 · 제일 · 청학프라자 · 선우퓨처마크 …)
     nearShops.forEach((o, k) => commercial(o, -1, k))
     // 건너편: 4단지 아파트, 노블클래식 · 골든프라자 · 아이플렉스 · 광장프라자 · E-Mart …
     const farApt = row(far.filter((b) => b.kind === 'apartments'), 1)
-    farApt.forEach((o) => apartment(o, 1, '휴먼시아'))
-    for (let x = farApt.length ? Math.min(...farApt.map((o) => o.x - o.w / 2)) - 14 : -30; x > X0 - 10; x -= 15) apartment({ b: { levels: 12, d: 50 }, x, w: 11 }, 1, '휴먼시아')
+    farApt.forEach((o) => apartment(o, 1, '햇살마을'))
+    for (let x = farApt.length ? Math.min(...farApt.map((o) => o.x - o.w / 2)) - 14 : -30; x > X0 - 10; x -= 15) apartment({ b: { levels: 12, d: 50 }, x, w: 11 }, 1, '햇살마을')
     row(far.filter((b) => b.kind !== 'apartments' && Math.abs(b.d) < 50), 1).forEach((o, k) => commercial(o, 1, k + 3))
     // 먼 배경: 단지 너머로 보이는 아파트 숲 (안개에 잠긴다)
     for (let i = 0; i < 14; i++) {

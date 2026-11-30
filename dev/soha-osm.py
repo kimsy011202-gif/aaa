@@ -14,7 +14,8 @@ import json, math, os, sys, urllib.request
 
 BBOX = (126.8700, 37.4380, 126.8900, 37.4520)  # 서, 남, 동, 북 (소하2동 소하로 일대)
 STREET = '소하로'
-HOME = '소하휴먼시아 3단지아파트'  # 우리 집: 소하로 남쪽 상가 줄(웅신아트·신성·한빛·제일·청학프라자)과 같은 편에 맞닿은 단지
+FICTION_APT = '햇살마을'  # 게임에 보이는 가상의 단지 이름 (실제 이름 대신)
+HOME = '소하휴먼시아 3단지아파트'  # OSM에서 찾을 실제 단지. 우리 집: 소하로 남쪽 상가 줄(웅신아트·신성·한빛·제일·청학프라자)과 같은 편에 맞닿은 단지
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', 'js', 'core', 'soha.js')
 
@@ -151,10 +152,13 @@ def main():
         'buildings': blds, 'shops': shops, 'sideStreets': cross,
         'complexes': [h[1] for h in homes],
     }
+    # 실제 아파트 단지 이름은 게임에서 개인의 주소처럼 읽힐 수 있어 가상의 이름으로 바꿔 저장한다
+    data = json.dumps(out, ensure_ascii=False, indent=1).replace('소하휴먼시아', FICTION_APT)
     js = ('/* 자동 생성 파일 — dev/soha-osm.py 가 OpenStreetMap API에서 받은 경기도 광명시 소하동(소하로 일대) 실제 지도 데이터.\n'
           '   s: 소하로를 따라 잰 거리(m), d: 도로 중심선에서 떨어진 거리(m, 진행 방향 왼쪽 +), w/dep: 건물 폭·깊이(m)\n'
+          f'   아파트 단지 이름은 가상의 이름({FICTION_APT})으로 바꿨다 (배치·층수는 실제 데이터).\n'
           '   데이터 © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright) */\n'
-          '(function () {\n  const HG = (window.HG = window.HG || {})\n  HG.soha = ' + json.dumps(out, ensure_ascii=False, indent=1) + '\n})()\n')
+          '(function () {\n  const HG = (window.HG = window.HG || {})\n  HG.soha = ' + data + '\n})()\n')
     open(OUT, 'w', encoding='utf-8').write(js)
     print('wrote', OUT, 'street length', round(L), 'm,', len(blds), 'buildings, home =', home[1])
 

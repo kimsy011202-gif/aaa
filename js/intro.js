@@ -160,14 +160,16 @@
     }
 
     // 프롤로그 시네마틱 자막: 문제(빨강) / 솔루션·변화(초록) 꼬리표 + 큰 자막 한 줄
-    cinematic() {
+    // 인트로를 보는 동안에도 아래쪽 「바로 시작하기」로 곧장 게임에 들어갈 수 있다 (별도의 "터치하세요" 화면 없음)
+    cinematic(first) {
       this.root.className = 'title-screen intro-root in-prologue in-cine'
       this.root.innerHTML = `
         <div class="in-dim" aria-hidden="true"></div>
         <div class="in-bar in-bar-top" aria-hidden="true"></div>
         <div class="in-bar in-bar-bottom" aria-hidden="true"></div>
         <div class="in-cap" aria-live="polite"><span class="in-tag"></span><p class="in-say"></p></div>
-        <button type="button" class="in-skip" data-in="skip">건너뛰기 <span>SKIP ▶</span></button>`
+        <button type="button" class="in-skip" data-in="skip">건너뛰기 <span>SKIP ▶</span></button>
+        <button type="button" class="btn btn-honey in-go" data-in="${first.id}">${esc(first.label)}</button>`
       const box = this.root.querySelector('.in-cap')
       const tag = box.querySelector('.in-tag'), say = box.querySelector('.in-say')
       let n = 0
@@ -196,9 +198,10 @@
       return [...this.root.querySelectorAll('.in-line')]
     }
 
-    title(resumable) {
+    // 타이틀: 로고 + 시작 메뉴를 한 화면에 바로 보여 준다
+    title(menu) {
       const chars = (txt) => [...txt].map((c, i) => (c === ' ' ? '<i class="in-sp"></i>' : `<span class="in-ch" style="--i:${i}">${esc(c)}</span>`)).join('')
-      this.root.className = 'title-screen intro-root in-title'
+      this.root.className = 'title-screen intro-root in-title in-menu-open'
       this.root.innerHTML = `
         <div class="in-dim in-dim-title" aria-hidden="true"></div>
         <button type="button" class="in-mute" data-in="mute" aria-label="소리 켜기/끄기">${sfx.muted ? '🔇' : '🔊'}</button>
@@ -210,19 +213,10 @@
           <p class="in-sub">3D 반려견 행동 코칭 시뮬레이터</p>
         </div>
         <div class="in-foot">
-          <p class="in-press" data-in="press">화면을 터치하거나 스페이스바를 누르세요</p>
-          <div class="in-menu" hidden>
-            ${resumable ? `<button type="button" class="btn btn-honey big" data-in="resume">▶ 이어하기 <small>${esc(resumable.name)} · ${esc(resumable.phase)}</small></button>` : ''}
-            <button type="button" class="btn ${resumable ? '' : 'btn-honey'} big" data-in="new">🐾 새로 시작하기</button>
-            <button type="button" class="btn big" data-in="life">🌱 일생 모드 <small>아기 강아지 → 노견</small></button>
+          <div class="in-menu">
+            ${menu.map((m, i) => `<button type="button" class="btn big ${i === 0 ? 'btn-honey' : ''}" data-in="${m.id}">${esc(m.label)}${m.sub ? ` <small>${esc(m.sub)}</small>` : ''}</button>`).join('')}
           </div>
         </div>`
-    }
-
-    showMenu() {
-      this.root.querySelector('.in-press').hidden = true
-      this.root.querySelector('.in-menu').hidden = false
-      this.root.classList.add('in-menu-open')
     }
     setMute(m) { const b = this.root.querySelector('.in-mute'); if (b) b.textContent = m ? '🔇' : '🔊' }
     flashOn(on) { this.flash.classList.toggle('on', on) }
@@ -265,12 +259,11 @@
     later(ms, fn) { this.timers.push(setTimeout(fn, ms)) },
     clearTimers() { this.timers.forEach(clearTimeout); this.timers = [] },
 
-    // game.js가 호출. cfg = { intro:bool, resumable:{name,phase}|null, onStart:(choice)=>void }
+    // game.js가 호출. cfg = { intro:bool, menu:[{id,label,sub}] (첫 번째가 추천), onStart:(choice)=>void }
     show(cfg) {
       this.clearTimers()
       this.cfg = cfg
       this.launching = false
-      this.menuOpen = false
       this.ui.flashOn(false)
       $('title').hidden = false
       if (cfg.intro) this.enterIntro()
@@ -281,7 +274,7 @@
       this.setState(GameState.INTRO)
       this.ready = false
       if (this.prologue) {
-        const cap = this.ui.cinematic()
+        const cap = this.ui.cinematic(this.cfg.menu[0])
         this.cineOn = true
         this.prologue.play(cap).then((done) => { if (done && this.state === GameState.INTRO) this.skipToTitle() })
         return
@@ -314,16 +307,18 @@
       // 프롤로그에서 왔으면 궤도 파라미터를 그대로 이어받아 끊김 없이, 아니면 현재 카메라에서 출발
       if (!snapped) this.cam.start('TITLE', false)
       if (wasIntro) this.cam.fresh = false
-      this.ui.title(this.cfg.resumable)
+      this.ui.title(this.cfg.menu)
       this.later(READY_MS, () => { this.ready = true })
     },
 
     /* ---------- 입력 ---------- */
+    isChoice(act) { return !!act && this.cfg.menu.some((m) => m.id === act) },
     onClick(e) {
       const b = e.target.closest('[data-in]')
       const act = b ? b.dataset.in : null
       if (this.state === GameState.INTRO) {
         if (act === 'skip') this.skipToTitle()
+        else if (this.isChoice(act)) { sfx.click(); this.enterTitle(); this.launch(act) } // 인트로 중 「바로 시작하기」
         return
       }
       if (this.state !== GameState.TITLE) return
@@ -333,8 +328,7 @@
         this.ui.setMute(sfx.muted)
         return
       }
-      if (act === 'resume' || act === 'new' || act === 'life') { sfx.click(); this.launch(act); return }
-      this.press()
+      if (this.isChoice(act)) { sfx.click(); this.launch(act) }
     },
     onKey(e) {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
@@ -344,26 +338,16 @@
       } else if (this.state === GameState.TITLE && (e.key === ' ' || e.key === 'Enter')) {
         if (e.target && e.target.closest && e.target.closest('[data-in]')) return // 버튼 위의 Enter/Space는 버튼이 처리
         e.preventDefault()
-        this.press()
+        if (this.ready) this.launch(this.cfg.menu[0].id) // 첫 번째(추천) 메뉴로 시작
       }
     },
 
-    // 타이틀 입력: 여기서 처음으로 소리가 난다 (사용자 입력 직후라 브라우저가 허용)
-    press() {
-      if (!this.ready || this.launching || this.menuOpen) return
-      sfx.chime()
-      sfx.bark(2, 1.1)
-      sfx.bgm.start(1)
-      // 메뉴: 이어하기 · 새로 시작하기 · 🌱 일생 모드
-      this.menuOpen = true
-      this.ui.showMenu()
-    },
-
     /* ---------- Phase 3: 화이트아웃 → 인게임 ---------- */
+    // 메뉴를 누르는 순간 처음으로 소리가 난다 (사용자 입력 직후라 브라우저가 허용)
     launch(choice) {
       if (this.launching) return
       this.launching = true
-      this.menuOpen = false
+      sfx.chime()
       sfx.bgm.start(1)
       this.ui.leave()
       this.ui.flashOn(true)

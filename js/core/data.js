@@ -7,7 +7,7 @@
 
   const TRAINER = { name: '한결 훈련사', short: '한결' }
   // 우리 집과 산책 거리: js/core/soha.js (OpenStreetMap 실제 지도 데이터: 경기도 광명시 소하동)
-  const SOHA = HG.soha || { street: '소하로', home: { name: '소하휴먼시아 3단지아파트' } }
+  const SOHA = HG.soha || { street: '소하로', home: { name: '햇살마을 3단지아파트' } }
   const HOME = SOHA.home.name.replace(/아파트$/, '')
   const STREET = SOHA.street
 

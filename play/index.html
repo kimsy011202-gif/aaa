@@ -104,10 +104,11 @@
     <aside class="controls" id="controls" hidden aria-label="조작 가이드">
       <div class="ct-keys"><b>WASD</b> 이동 <i>·</i> <b>Shift</b> 빠르게 <i>·</i> <b>드래그</b> 시점 <i>·</i> <b>E/클릭</b> 상호작용 <i>·</i> <b>Space</b> 손짓 <i>·</i> <b>V</b> 1인칭/3인칭</div>
       <div class="ct-gest">
-        <button type="button" data-g="palm" title="손바닥 거절 시그널 (Space / 1)">✋<small>1</small></button>
-        <button type="button" data-g="leash" title="리드줄 당김·완화 (2)">🦮<small>2</small></button>
-        <button type="button" data-g="treat" title="클리커·간식 보상 (3)">🔘<small>3</small></button>
-        <button type="button" data-g="pet" title="쓰다듬기 (4 / E)">🤚<small>4</small></button>
+        <!-- PC에서는 단축키 숫자(small), 휴대폰(html.touch)에서는 행동 이름(.g-name)을 보여 준다 -->
+        <button type="button" data-g="palm" title="손바닥 거절 시그널 (Space / 1)">✋<small>1</small><span class="g-name">손바닥 거절</span></button>
+        <button type="button" data-g="leash" title="리드줄 당김·완화 (2)">🦮<small>2</small><span class="g-name">리드줄</span></button>
+        <button type="button" data-g="treat" title="클리커·간식 보상 (3)">🔘<small>3</small><span class="g-name">보상</span></button>
+        <button type="button" data-g="pet" title="쓰다듬기 (4 / E)">🤚<small>4</small><span class="g-name">쓰다듬기</span></button>
       </div>
     </aside>
 

@@ -1,5 +1,5 @@
-/* 오프닝 프롤로그 시네마틱: "문제 행동 → 훈련사의 솔루션 → 달라진 모습"을 세 막으로 보여 주고,
-   마지막에 보호자가 강아지를 품에 안아 달래는 장면으로 타이틀을 연다.
+/* 오프닝 프롤로그 시네마틱: "문제 행동 → 훈련사의 솔루션 → 달라진 모습".
+   첫 접속 때 한 번만 ① 현관 장면을 짧게 보여 준다(기본). 아래 ②~④는 ?scene=이름 으로 볼 수 있는 개발용 장면.
    ① 현관 돌진 → 보디블로킹 → 차분히 앉기
    ② 소하로 산책길 타견 흥분 → 거리 두기 + 눈 맞춤 칭찬 → 느슨한 J자 줄로 함께 걷기
    ③ 귀가 점핑 → 몸 돌려 기다리기(무관심 인사) → 스스로 앉으면 인사
@@ -57,7 +57,7 @@
       frame(V3(1.45, 1.6, 0.9), V3(0.9, 1.4, -1.7), 12, dogAt(0.55))
       cap('bad', '😣 띵동! 초인종만 울리면', '현관으로 돌진해 짖어요')
       await DR.ACTS.bellRush()
-      await wait(2.0)
+      await wait(1.4)
       trainer.show(true).place(0, -7.3, 0).setMood('warm')
       cap('good', '🛡 훈련사의 솔루션', '문 앞을 몸으로 막아 공간을 지켜 주면…')
       await DR.door(true, 0.9)
@@ -143,11 +143,12 @@
         const my = ++tok
         fit()
         W.active = cam
-        // 개발용: ?scene=walk 처럼 특정 장면부터 재생
+        // 첫 접속 인트로는 짧게: ① 현관 돌진 → 보디블로킹 → 차분히 앉기, 한 장면(약 15초)만 보여 준다.
+        // 나머지 장면은 개발용으로 남겨 둔다: ?scene=walk 처럼 주면 그 장면부터 끝까지 재생
         const from = new URLSearchParams(location.search).get('scene')
-        const list = [door, walk, jump, hug]
-        const at = Math.max(0, list.findIndex((f) => f.name === from))
-        for (const scene of list.slice(at)) {
+        const all = [door, walk, jump, hug]
+        const at = all.findIndex((f) => f.name === from)
+        for (const scene of at >= 0 ? all.slice(at) : [door]) {
           if (my !== tok) return false
           await scene(cap)
         }

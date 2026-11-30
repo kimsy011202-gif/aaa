@@ -614,6 +614,35 @@
   })
   $('viewBtn').addEventListener('click', () => player.toggleView())
 
+  /* ---------- 휴대폰: 지금 누르면 반응하는 버튼만 또렷하게 (touchFocus) ----------
+     손짓 버튼은 gesture()가 실제로 반응하는 조건과 같게 판단한다: 대사·패널·실습 중이거나 강아지가 멀면 흐리게.
+     🖐 버튼은 현관문 앞에서는 「문 열기」로 깜빡이고, 강아지 곁에서는 「쓰다듬기」로 켜진다. */
+  let touchFocusT = 0
+  W.add((dt) => {
+    if (!document.documentElement.classList.contains('touch')) return
+    touchFocusT -= dt
+    if (touchFocusT > 0) return
+    touchFocusT = 0.15
+    const busy = !player.enabled || W.player.scripted || W.active !== W.fpCam || !$('skill').hidden || !$('dialog').hidden || !$('panel').hidden || !$('modal').hidden || $('choices').classList.contains('show')
+    const near = dog.root.visible && W.player.pos.distanceTo(dog.root.position.clone().setY(W.EYE)) < 2.6
+    const petNear = near && W.player.pos.distanceTo(dog.headWorld()) < 1.5
+    const ok = { palm: !busy && near, treat: !busy && near, leash: !busy && !!leash.from, pet: !busy && petNear }
+    $('controls').querySelectorAll('[data-g]').forEach((b) => {
+      const k = !!ok[b.dataset.g]
+      b.classList.toggle('on', k)
+      b.classList.toggle('dim', !k)
+    })
+    const e = player.pad && player.pad.querySelector('.tp-e')
+    if (e) {
+      const door = !!knobWait
+      e.classList.toggle('on', door)
+      e.classList.toggle('dim', !door && !(!busy && petNear))
+      const lbl = e.querySelector('.tp-lbl')
+      const txt = door ? '문 열기' : '쓰다듬기'
+      if (lbl && lbl.textContent !== txt) lbl.textContent = txt
+    }
+  })
+
   /* =========================================================
      [Phase 3] 훈련사 가정 방문 & 1인칭 현장 솔루션
      ========================================================= */
@@ -628,7 +657,8 @@
       dog.place(-0.6, 0.6, 0.4)
       U.renderGauges()
     })
-    await U.say([{ who: 'sys', text: '며칠 뒤, 훈련사가 방문하기로 한 날.' }])
+    if (S.example) await U.say([{ who: 'sys', text: '처음이니까 예시 강아지 「보리」로 바로 해 볼게요. 보리는 초인종만 울리면 현관으로 달려가 짖는 아이예요. 오늘은 훈련사가 집에 오기로 한 날!' }])
+    else await U.say([{ who: 'sys', text: '며칠 뒤, 훈련사가 방문하기로 한 날.' }])
     DR.ring()
     dog.setPose('alert', 'angry')
     fx.emote(dog.emoteAnchor, 'alert')
@@ -1782,12 +1812,32 @@
     $('night').classList.remove('on', 'ff')
   }
 
+  // 첫 판: 설문 없이 미리 채워 둔 예시 강아지로 시작해, 초인종 → 현관 돌진 장면(방문 솔루션)을 먼저 겪는다.
+  // 내 강아지 설문은 두 번째 판부터 권한다 (타이틀 메뉴 순서가 바뀐다)
+  const EXAMPLE_DOG = { name: '보리', breed: 'golden', age: 'adult', problem: 'visitor', extra: [] }
+  const EXAMPLE_ANSWERS = { freq: 'often', since: 'year', response: 'mixed', walk: 'short' }
+  function exampleState() {
+    const s = R.newState(EXAMPLE_DOG, EXAMPLE_ANSWERS)
+    s.example = true
+    s.phase = 'visit'
+    return s
+  }
+  const flag = (k) => { try { return localStorage.getItem(k) === '1' } catch (e) { return false } }
+  const setFlag = (k) => { try { localStorage.setItem(k, '1') } catch (e) {} }
+  const SEEN_INTRO = 'hg.3d.intro' // 인트로는 첫 접속 때 한 번만
+  const PLAYED = 'hg.3d.played' // 한 번이라도 게임을 시작했는지
+
   async function start(saved) {
     resetAll()
     HG.intro.dismiss() // 타이틀을 거치지 않고 시작하는 경우(테스트·직접 호출)에도 상태를 PLAYING으로 맞춘다
     player.enabled = true
     $('controls').hidden = false
-    if (!saved) await phaseSurvey()
+    if (!saved || saved === 'quick') setFlag(PLAYED)
+    if (saved === 'quick') {
+      setS(exampleState())
+      dog.setBreed(S.dog.breed, S.dog.age)
+      save()
+    } else if (!saved) await phaseSurvey()
     else setS(saved)
     if (S.phase === 'done') return phaseFree()
     while (S && PHASE_FN[S.phase]) {
@@ -1837,13 +1887,28 @@
     if (!U.FAST) {
       // 인트로 카메라가 강아지를 정면으로 담도록 앉혀 두고 카메라(W.fpCam)를 바라보게 한다 (배회는 멈춘다)
       dog.setPose('sit', 'happy').lookAt(W.fpCam)
+      // 메뉴 첫 번째가 추천: 처음 온 사람은 「바로 시작하기」(예시 강아지), 해 본 사람은 「내 강아지로 시작하기」(설문)
+      const firstTime = !resumable && !flag(PLAYED)
+      const menu = []
+      if (resumable) menu.push({ id: 'resume', label: '▶ 이어하기', sub: `${saved.dog.name} · ${phaseLabel(saved.phase)}` })
+      if (firstTime) {
+        menu.push({ id: 'quick', label: '▶ 바로 시작하기', sub: '예시 강아지 보리 · 초인종에 짖어요' })
+        menu.push({ id: 'new', label: '📋 내 강아지로 시작하기', sub: '접수 설문' })
+      } else {
+        menu.push({ id: 'new', label: '🐾 내 강아지로 시작하기', sub: '접수 설문' })
+        menu.push({ id: 'quick', label: '⚡ 예시 강아지로 바로 하기' })
+      }
+      menu.push({ id: 'life', label: '🌱 일생 모드', sub: '아기 강아지 → 노견' })
+      // 인트로는 첫 접속 때 한 번만 보여 준다
+      const playIntro = intro && !flag(SEEN_INTRO)
+      if (playIntro) setFlag(SEEN_INTRO)
       HG.intro.show({
-        intro,
-        resumable: resumable ? { name: saved.dog.name, phase: phaseLabel(saved.phase) } : null,
+        intro: playIntro,
+        menu,
         onStart: (choice) => {
           if (choice === 'life') startLife()
           else if (choice === 'resume') start(load())
-          else { try { localStorage.removeItem(SAVE) } catch (err) {} start(null) }
+          else { try { localStorage.removeItem(SAVE) } catch (err) {} start(choice === 'quick' ? 'quick' : null) }
         },
       })
       return

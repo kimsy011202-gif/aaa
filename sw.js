@@ -3,7 +3,7 @@
    - 우리 사이트 파일은 "네트워크 먼저": 온라인이면 항상 최신 코드를 받고, 오프라인이면 저장본으로 실행
    - Google Fonts는 "저장본 먼저 + 뒤에서 갱신": 없으면 시스템 글꼴로 대신한다
    - 게임 파일을 바꾸면 VERSION을 올려 예전 저장본을 지운다 */
-const VERSION = 'hg3d-v2' // v2: 게임을 /play/로 옮기고 / 는 소개(랜딩) 페이지로
+const VERSION = 'hg3d-v3' // v3: 짧은 인트로 · 예시 강아지로 바로 시작 · 휴대폰 버튼 정리 (v2: /play/ 이전)
 const FONT_CACHE = 'hg3d-fonts'
 const CORE = [
   './', './index.html', './css/landing.css', './play/', './play/index.html', './manifest.webmanifest',

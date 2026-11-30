@@ -97,7 +97,7 @@
       pad.className = 'touchpad'
       pad.hidden = true
       pad.innerHTML = `<div class="tp-stick" aria-label="이동 조이스틱"><i class="tp-knob"></i></div>
-        <div class="tp-btns"><button type="button" class="tp-btn tp-e" aria-label="상호작용 (E)">🖐<small>E</small></button></div>`
+        <div class="tp-btns"><button type="button" class="tp-btn tp-e" aria-label="상호작용">🖐<small class="tp-lbl">행동</small></button></div>`
       root.appendChild(pad)
       this.pad = pad
       this.stick = { x: 0, y: 0 }

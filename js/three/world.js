@@ -104,6 +104,15 @@
     window.addEventListener('resize', resize)
   }
 
+  // 세로 화면 시야 보정: 화면비가 1보다 작을수록 세로 시야각을 키운다 (최대 100°)
+  function fitFov(fov, aspect) {
+    if (!(aspect < 1)) return fov
+    const k = Math.pow(1 / aspect, 0.55)
+    const v = (2 * Math.atan(Math.tan((fov * Math.PI) / 360) * k) * 180) / Math.PI
+    return Math.min(100, v)
+  }
+  W.fitFov = fitFov
+
   function resize() {
     const c = W.renderer.domElement
     const w = c.clientWidth || window.innerWidth
@@ -172,13 +181,13 @@
     })
 
     // 베란다 슬라이딩 이중창: 바닥~2.3m, 알루미늄 프레임 + 반투명 유리 두 짝(레일이 겹친다) + 바깥 베란다·난간·하늘
-    // 창밖: 소하휴먼시아 3단지 8층에서 내다본 풍경 — 맞은편 동들, 저 멀리 산 능선, 하늘, 아득히 아래 단지 마당
+    // 창밖: 햇살마을(가상의 단지) 우리 집에서 내다본 풍경 — 맞은편 동들, 저 멀리 산 능선, 하늘, 아득히 아래 단지 마당
     W.skyMat = K.basic(0x9fd6f5, { fog: false })
     mesh(new T.PlaneGeometry(260, 140), W.skyMat, { pos: [2, 25, 104], rot: [0, Math.PI, 0], cast: false, receive: false, parent: house })
     const silMat = K.basic(0x8cc9a0, { fog: false })
     W.silMat = silMat
     ;[[-46, 8, 34], [-10, 12, 40], [28, 9, 36], [62, 6, 30]].forEach(([x, y, r]) => mesh(sphere(r, 16, 10), silMat, { pos: [x, y - 21, 98], scale: [1.4, 0.55, 0.3], cast: false, receive: false, parent: house })) // 구름산 쪽 산 능선
-    const FLOOR = 21.5 // 우리 집 바닥 높이 (8층)
+    const FLOOR = 21.5 // 우리 집 바닥 높이 (고층)
     mesh(new T.PlaneGeometry(220, 120), K.basic(0x8fae7a, { fog: false }), { rot: [-Math.PI / 2, 0, 0], pos: [2, -FLOOR, 66], cast: false, receive: false, parent: house })
     W.aptMat = K.basic(0xd9d2c2, { map: K.aptTex([2, 3]), fog: false }) // 맞은편 아파트 동 (낮/밤에 따라 어두워진다)
     const sideApt = K.basic(0xcfc6b4, { fog: false })
@@ -242,7 +251,7 @@
     mesh(box(1.16, 0.08, 0.2), trimMat, { pos: [0, 2.14, -6], parent: house })
     // 초인종 (밖) + 호수 표지판 + 월패드 (안: 단지 이름이 뜬다)
     mesh(box(0.14, 0.22, 0.04), toon(0xf7f7f7), { pos: [0.85, 1.35, -6.1], parent: house })
-    const HOME_NAME = ((HG.soha && HG.soha.home.name) || '소하휴먼시아 3단지아파트').replace(/아파트$/, '')
+    const HOME_NAME = ((HG.soha && HG.soha.home.name) || '햇살마을 3단지아파트').replace(/아파트$/, '')
     const label = (txt, w, h, bg, fg, px = 0.62) => K.canvasTex(256, Math.round((256 * h) / w), (g, cw, ch) => {
       g.fillStyle = bg; g.fillRect(0, 0, cw, ch)
       g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'
@@ -652,7 +661,10 @@
     cam.position.copy(pl.pos)
     cam.position.y += pl.bob + Math.sin(W.time * 1.3) * 0.006
     cam.rotation.set(pl.pitch, pl.yaw, Math.sin(W.time * 0.9) * 0.004 + pl.bob * 0.15)
-    cam.fov = K.damp(cam.fov, pl.fovT, 9, dt)
+    // fovT는 가로 화면 기준 세로 시야각이다. 세로 화면(휴대폰)에서는 좌우가 너무 좁아져
+    // 가구가 화면을 채우고 강아지가 밖으로 밀려나므로, 화면비만큼 세로 시야를 넓혀 좌우 시야를 확보한다
+    pl.fovCur = K.damp(pl.fovCur == null ? pl.fovT : pl.fovCur, pl.fovT, 9, dt)
+    cam.fov = fitFov(pl.fovCur, cam.aspect)
     cam.updateProjectionMatrix()
     if (W.camHook) W.camHook(cam, dt)
 

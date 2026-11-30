@@ -634,6 +634,28 @@ html.touch .controls { left: auto; right: 14px; bottom: calc(100px + env(safe-ar
 html.touch .ct-keys { display: none; }
 html.touch .ct-gest { flex-direction: column; }
 html.touch .guide.near .gd-label::after { content: ' · 🖐 버튼으로 열기'; }
+
+/* ---------- 휴대폰: 키보드 표시 대신 행동 이름, 지금 쓸 버튼만 또렷하게 ----------
+   game.js의 버튼 상태 갱신(touchFocus)이 .on(지금 누르면 반응) / .dim(지금은 소용없음)을 붙인다 */
+.ct-gest .g-name { display: none; }
+html.touch kbd { display: none; } /* 대사·실습 버튼 속 Space · C · E · Enter 같은 키 표시 */
+html.touch .ct-gest small { display: none; }
+html.touch .ct-gest .g-name { display: block; font-family: var(--font-display); font-size: 12px; line-height: 1.1; color: #4a3426; white-space: nowrap; }
+html.touch .ct-gest button { width: auto; min-width: 64px; height: auto; min-height: 52px; padding: 4px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 20px; }
+html.touch .ct-gest button, html.touch .tp-btn, html.touch .hud .view-btn, html.touch .hud .icon-btn, html.touch .steps li { transition: opacity 0.25s, filter 0.25s, transform 0.2s; }
+html.touch .ct-gest button.dim { opacity: 0.35; filter: grayscale(0.7); }
+html.touch .ct-gest button.on { border-color: var(--honey); box-shadow: 0 3px 0 var(--honey-deep), 0 0 0 3px rgba(255, 200, 90, 0.55); }
+html.touch .controls:has(button.dim):not(:has(button.on)) { background: rgba(40, 28, 18, 0.25); }
+html.touch .tp-e { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; line-height: 1; }
+html.touch .tp-e .tp-lbl { position: static; margin-top: 3px; font-size: 12px; white-space: nowrap; }
+html.touch .tp-btn.dim { opacity: 0.4; filter: grayscale(0.6); }
+html.touch .tp-btn.on { animation: tpPulse 1.2s ease-in-out infinite; }
+@keyframes tpPulse { 0%, 100% { box-shadow: 0 5px 0 var(--honey-deep), 0 0 0 0 rgba(255, 200, 90, 0.7); } 50% { box-shadow: 0 5px 0 var(--honey-deep), 0 0 0 10px rgba(255, 200, 90, 0); } }
+/* 위쪽: 지금 단계만 또렷하게, 다른 단계와 보조 버튼(시점·강아지 시점·소리)은 흐리게 */
+html.touch .steps li:not(.now) { opacity: 0.45; }
+html.touch .hud .view-btn, html.touch .hud .icon-btn { opacity: 0.6; }
+html.touch .hud .view-btn:active, html.touch .hud .icon-btn:active { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { html.touch .tp-btn.on { animation: none; box-shadow: 0 5px 0 var(--honey-deep), 0 0 0 4px rgba(255, 200, 90, 0.7); } }
 /* 터치 기기: 자유 교감 독을 한 줄로 줄여 걸어 다닐 화면을 남긴다 (활동 버튼은 옆으로 밀어서 본다) */
 html.touch .actions.dock { gap: 4px; padding: 5px 6px 6px; }
 html.touch .dock-tabs, html.touch .dock-row { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
