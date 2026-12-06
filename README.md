@@ -100,7 +100,7 @@
 |---|---|
 | 3D | **Three.js r149** (툰 셰이딩, 그림자, 리깅한 강아지 · 사람 모델을 전부 코드로 생성) |
 | 소리 | Web Audio API로 실시간 합성 (초인종 · 짖음 · 클리커 · 발소리) |
-| 음성 명령 | Web Speech API (크롬 · 엣지, 한국어) |
+| 음성 명령 | Web Speech API (크롬 · 엣지 · 사파리, 한국어) |
 | 지도 | OpenStreetMap 실제 지도 데이터로 만든 광명시 소하동 동네 |
 | 화면 | 순수 HTML · CSS · JavaScript (빌드 없음) |
 | 저장 | 브라우저 localStorage (서버 · 회원가입 없음) |
